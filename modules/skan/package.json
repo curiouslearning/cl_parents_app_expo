@@ -1,0 +1,7 @@
+{
+  "name": "skan",
+  "version": "1.0.0",
+  "description": "iOS SKAdNetwork conversion-value updates (updatePostbackConversionValue) for privacy-preserving ad attribution.",
+  "main": "index.ts",
+  "private": true
+}

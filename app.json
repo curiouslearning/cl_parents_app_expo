@@ -1,0 +1,119 @@
+{
+  "expo": {
+    "name": "Curious Learning Parent",
+    "slug": "curious-reader",
+    "owner": "curiouslearning",
+    "extra": {
+      "eas": {
+        "projectId": "77342f9a-b665-4468-9c6e-5db3ab9c619e"
+      }
+    },
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "curiouslearningparent",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/images/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "org.curiouslearningparent.app",
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "infoPlist": {
+        "SKAdNetworkItems": [
+          { "SKAdNetworkIdentifier": "v9wttpbfk9.skadnetwork" },
+          { "SKAdNetworkIdentifier": "n38lu8286q.skadnetwork" },
+          { "SKAdNetworkIdentifier": "cstr6suwn9.skadnetwork" }
+        ]
+      }
+    },
+    "android": {
+      "package": "org.curiouslearningparent.app",
+      "versionCode": 6,
+      "googleServicesFile": "./google-services.json",
+      "blockedPermissions": [
+        "com.google.android.gms.permission.AD_ID",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_ADSERVICES_AD_ID",
+        "android.permission.ACCESS_ADSERVICES_TOPICS",
+        "android.permission.ACCESS_ADSERVICES_CUSTOM_AUDIENCE"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "crparentcontent.curiouslearning.net",
+              "pathPrefix": "/coach"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#FFF8F0",
+        "foregroundImage": "./assets/images/icon.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/images/favicon.png"
+    },
+    "assetBundlePatterns": [
+      "assets/images/**/*",
+      "assets/standalone-icons/**/*",
+      "assets/avatars/**/*",
+      "assets/fonts/**/*"
+    ],
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "origin": "https://cms.curiouslearning.net/"
+        }
+      ],
+      "expo-font",
+      "expo-web-browser",
+      "./plugins/withBundledContent.js",
+      "./plugins/withDebuggableAndroid.js",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "The camera is used to scan your Lit Coach's code.",
+          "recordAudioAndroid": false
+        }
+      ],
+      "@react-native-firebase/app",
+      "@react-native-firebase/crashlytics",
+      [
+        "react-native-fbsdk-next",
+        {
+          "appID": "0000000000000000",
+          "clientToken": "00000000000000000000000000000000",
+          "displayName": "Curious Learning Parent",
+          "scheme": "fb0000000000000000",
+          "advertiserIDCollectionEnabled": false,
+          "autoLogAppEventsEnabled": false,
+          "isAutoInitEnabled": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "static"
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

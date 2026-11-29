@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Curious Reader</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #F6F3F1; color: #000; }
+  main { max-width: 420px; margin: 0 auto; padding: 48px 24px; text-align: center; }
+  h1 { font-size: 24px; margin: 0 0 12px; }
+  p { font-size: 16px; line-height: 1.5; color: #5C5657; margin: 0 0 20px; }
+  a.button { display: block; padding: 16px; border-radius: 8px; background: #AA0050; color: #fff;
+             font-size: 17px; font-weight: 600; text-decoration: none; margin-bottom: 12px; }
+  a.plain { display: block; padding: 14px; color: #AA0050; font-size: 15px; font-weight: 600; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Curious Reader</h1>
+  <div id="android" class="hidden">
+    <p>Your Reading Coach has invited you. Tap the button to open the app, or to get it from the Play Store.</p>
+    <a id="open" class="button" href="#">Open Curious Reader</a>
+    <a id="store" class="plain" href="#">Get the app from the Play Store</a>
+    <p>If the app opens without your coach, update the app in the Play Store, then tap your coach's link again.</p>
+  </div>
+  <div id="other" class="hidden">
+    <p>Curious Reader is an app for Android phones. Open this link on your Android phone.</p>
+  </div>
+  <noscript><p>Curious Reader is an app for Android phones. Search for "Curious Reader" in the Play Store.</p></noscript>
+</main>
+<script>
+// Coach link landing page (docs/coach-link-format.md). No tracking, no
+// outside resources. Everything after "?" and after "#" is copied into the
+// Play Store referrer, so the app receives it on first open after install.
+(function () {
+  var PACKAGE = 'org.curiouslearningparent.app';
+  var parts = [location.search.replace(/^\?/, ''), location.hash.replace(/^#/, '')];
+  var params = parts.filter(function (p) { return p; }).join('&');
+  if (!/(^|&)utm_source=/.test(params)) params += (params ? '&' : '') + 'utm_source=litcoach&utm_medium=coach_link';
+  var store = 'https://play.google.com/store/apps/details?id=' + PACKAGE +
+    '&referrer=' + encodeURIComponent(params);
+  // Opens the app when it is installed; otherwise the browser goes to the store.
+  var open = 'intent://coach?' + params + '#Intent;scheme=curiouslearningparent;package=' + PACKAGE +
+    ';S.browser_fallback_url=' + encodeURIComponent(store) + ';end';
+  var isAndroid = /Android/i.test(navigator.userAgent);
+  document.getElementById(isAndroid ? 'android' : 'other').className = '';
+  if (!isAndroid) return;
+  document.getElementById('open').href = open;
+  document.getElementById('store').href = store;
+})();
+</script>
+</body>
+</html>

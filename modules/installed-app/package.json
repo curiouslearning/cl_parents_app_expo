@@ -1,0 +1,7 @@
+{
+  "name": "installed-app",
+  "version": "1.0.0",
+  "description": "Exposes the installed APK path on Android so the app can share itself.",
+  "main": "index.ts",
+  "private": true
+}

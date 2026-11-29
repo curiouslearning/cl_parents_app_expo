@@ -1,0 +1,5 @@
+{
+  "enabled": false,
+  "include": [],
+  "note": "DEPRECATED. Standalone (in-APK) game ZIP bundling is no longer supported. The container is now download-only: on first launch the onboarding wizard fetches /api/manifest and downloads the engine + language ZIPs the user picks. Kept as an empty stub for backwards compatibility with scripts/build-manifest.js."
+}

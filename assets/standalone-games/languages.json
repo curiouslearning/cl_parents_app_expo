@@ -1,0 +1,383 @@
+{
+  "note": "Per-language display metadata. The 'code' (key below) MUST match the suffix used in <engine>-lang-<code>.zip filenames. 'displayName' is what shows in the language picker; 'displayNameNative' is the same name written in the language itself; 'languageInEnglishName' is the canonical English-language name (used for filtering/grouping). 'tagId' is the unique stable identifier appearing in WebApp.language (kept human-readable for backwards-compat with existing AsyncStorage keys).",
+  "languages": {
+    "english": {
+      "tagId": "English - US",
+      "displayName": "English",
+      "displayNameNative": "English",
+      "languageInEnglishName": "English"
+    },
+    "spanish": {
+      "tagId": "Español",
+      "displayName": "Spanish",
+      "displayNameNative": "Español",
+      "languageInEnglishName": "Spanish"
+    },
+    "french": {
+      "tagId": "Français",
+      "displayName": "French",
+      "displayNameNative": "Français",
+      "languageInEnglishName": "French"
+    },
+    "hindi": {
+      "tagId": "हिन्दी",
+      "displayName": "Hindi",
+      "displayNameNative": "हिन्दी",
+      "languageInEnglishName": "Hindi"
+    },
+    "portuguese": {
+      "tagId": "Português",
+      "displayName": "Portuguese",
+      "displayNameNative": "Português",
+      "languageInEnglishName": "Portuguese"
+    },
+    "brazilianportuguese": {
+      "tagId": "Português - Brazilian",
+      "displayName": "Portuguese (Brazilian)",
+      "displayNameNative": "Português Brasileiro",
+      "languageInEnglishName": "BrazilianPortuguese"
+    },
+    "swahili": {
+      "tagId": "Kiswahili",
+      "displayName": "Swahili",
+      "displayNameNative": "Kiswahili",
+      "languageInEnglishName": "Kiswahili"
+    },
+    "somali": {
+      "tagId": "Af Soomaali",
+      "displayName": "Somali",
+      "displayNameNative": "Af Soomaali",
+      "languageInEnglishName": "Somali"
+    },
+    "zulu": {
+      "tagId": "isiZulu",
+      "displayName": "Zulu",
+      "displayNameNative": "isiZulu",
+      "languageInEnglishName": "Zulu"
+    },
+    "isixhosa": {
+      "tagId": "isiXhosa",
+      "displayName": "isiXhosa",
+      "displayNameNative": "isiXhosa",
+      "languageInEnglishName": "Isixhosa"
+    },
+    "malgache": {
+      "tagId": "Malagasy",
+      "displayName": "Malagasy",
+      "displayNameNative": "Malagasy",
+      "languageInEnglishName": "Malgache"
+    },
+    "afrikaans": {
+      "tagId": "Afrikaans",
+      "displayName": "Afrikaans",
+      "displayNameNative": "Afrikaans",
+      "languageInEnglishName": "Afrikaans"
+    },
+    "wolof": {
+      "tagId": "Wolof",
+      "displayName": "Wolof",
+      "displayNameNative": "Wolof",
+      "languageInEnglishName": "Wolof"
+    },
+    "shona": {
+      "tagId": "chiShona",
+      "displayName": "Shona",
+      "displayNameNative": "chiShona",
+      "languageInEnglishName": "Shona"
+    },
+    "tagalog": {
+      "tagId": "Tagalog",
+      "displayName": "Tagalog",
+      "displayNameNative": "Tagalog",
+      "languageInEnglishName": "Tagalog"
+    },
+    "haitiancreole": {
+      "tagId": "Kreyòl - Ayisyen",
+      "displayName": "Haitian Creole",
+      "displayNameNative": "Kreyòl - Ayisyen",
+      "languageInEnglishName": "HaitianCreole"
+    },
+    "georgian": {
+      "tagId": "ქართული",
+      "displayName": "Georgian",
+      "displayNameNative": "ქართული",
+      "languageInEnglishName": "Georgian"
+    },
+    "kinyarwanda": {
+      "tagId": "Kinyarwanda",
+      "displayName": "Kinyarwanda",
+      "displayNameNative": "Kinyarwanda",
+      "languageInEnglishName": "Kinyarwanda"
+    },
+    "ukrainian": {
+      "tagId": "українська",
+      "displayName": "Ukrainian",
+      "displayNameNative": "українська",
+      "languageInEnglishName": "Ukrainian"
+    },
+    "yoruba": {
+      "tagId": "Yorùbá",
+      "displayName": "Yoruba",
+      "displayNameNative": "Yorùbá",
+      "languageInEnglishName": "Yoruba"
+    },
+    "nepali": {
+      "tagId": "नेपाली",
+      "displayName": "Nepali",
+      "displayNameNative": "नेपाली",
+      "languageInEnglishName": "Nepali"
+    },
+    "siswati": {
+      "tagId": "siSwati",
+      "displayName": "siSwati",
+      "displayNameNative": "siSwati",
+      "languageInEnglishName": "Siswati"
+    },
+    "turkish": {
+      "tagId": "Türkçe",
+      "displayName": "Turkish",
+      "displayNameNative": "Türkçe",
+      "languageInEnglishName": "Turkish"
+    },
+    "englishwestafrican": {
+      "tagId": "English - West African",
+      "displayName": "West African English",
+      "displayNameNative": "English - West African",
+      "languageInEnglishName": "EnglishWestAfrican"
+    },
+    "tajik": {
+      "tagId": "тоҷикӣ",
+      "displayName": "Tajik",
+      "displayNameNative": "тоҷикӣ",
+      "languageInEnglishName": "Tajik"
+    },
+    "sesotho": {
+      "tagId": "Sesotho",
+      "displayName": "Sesotho",
+      "displayNameNative": "Sesotho",
+      "languageInEnglishName": "Sesotho"
+    },
+    "ndebele": {
+      "tagId": "isiNdebele",
+      "displayName": "isiNdebele",
+      "displayNameNative": "isiNdebele",
+      "languageInEnglishName": "Ndebele"
+    },
+    "sepedi": {
+      "tagId": "SePedi",
+      "displayName": "Sepedi",
+      "displayNameNative": "SePedi",
+      "languageInEnglishName": "Sepedi"
+    },
+    "tswana": {
+      "tagId": "Tswana",
+      "displayName": "Setswana",
+      "displayNameNative": "Tswana",
+      "languageInEnglishName": "Tswana"
+    },
+    "hausa": {
+      "tagId": "Hausa",
+      "displayName": "Hausa",
+      "displayNameNative": "Hausa",
+      "languageInEnglishName": "Hausa"
+    },
+    "southafricanenglish": {
+      "tagId": "English - South African",
+      "displayName": "SAenglish",
+      "displayNameNative": "English - South African",
+      "languageInEnglishName": "SAenglish"
+    },
+    "azerbaijani": {
+      "tagId": "Azarbaycan dili",
+      "displayName": "Azerbaijani",
+      "displayNameNative": "Azarbaycan dili",
+      "languageInEnglishName": "Azerbaijani"
+    },
+    "venda": {
+      "tagId": "Tshivenda",
+      "displayName": "Tshivenda",
+      "displayNameNative": "Tshivenda",
+      "languageInEnglishName": "Venda"
+    },
+    "twi": {
+      "tagId": "Twi",
+      "displayName": "Twi",
+      "displayNameNative": "Twi",
+      "languageInEnglishName": "Twi"
+    },
+    "malay": {
+      "tagId": "Malay",
+      "displayName": "Malay",
+      "displayNameNative": "Malay",
+      "languageInEnglishName": "Malay"
+    },
+    "igbo": {
+      "tagId": "Igbo",
+      "displayName": "Igbo",
+      "displayNameNative": "Igbo",
+      "languageInEnglishName": "Igbo"
+    },
+    "lugandan": {
+      "tagId": "Oluganda",
+      "displayName": "Luganda",
+      "displayNameNative": "Oluganda",
+      "languageInEnglishName": "Lugandan"
+    },
+    "pashto": {
+      "tagId": "پښتو",
+      "displayName": "Pashto",
+      "displayNameNative": "پښتو",
+      "languageInEnglishName": "Pashto"
+    },
+    "kurdish": {
+      "tagId": "کوردی",
+      "displayName": "Kurdish",
+      "displayNameNative": "کوردی",
+      "languageInEnglishName": "Kurdish"
+    },
+    "thai": {
+      "tagId": "ภาษาไทย",
+      "displayName": "Thai",
+      "displayNameNative": "ภาษาไทย",
+      "languageInEnglishName": "Thai"
+    },
+    "indianenglish": {
+      "tagId": "English - Indian",
+      "displayName": "Indian English",
+      "displayNameNative": "English - Indian",
+      "languageInEnglishName": "IndianEnglish"
+    },
+    "australianenglish": {
+      "tagId": "English - Australian",
+      "displayName": "Australian English",
+      "displayNameNative": "English - Australian",
+      "languageInEnglishName": "AustralianEnglish"
+    },
+    "javanese": {
+      "tagId": "Wong Jawa",
+      "displayName": "Javanese",
+      "displayNameNative": "Wong Jawa",
+      "languageInEnglishName": "Javanese"
+    },
+    "tsonga": {
+      "tagId": "Xitsonga",
+      "displayName": "Xitsonga",
+      "displayNameNative": "Xitsonga",
+      "languageInEnglishName": "Tsonga"
+    },
+    "vietnamese": {
+      "tagId": "Tiếng Việt",
+      "displayName": "Vietnamese",
+      "displayNameNative": "Tiếng Việt",
+      "languageInEnglishName": "Vietnamese"
+    },
+    "kirundi": {
+      "tagId": "Kirundi",
+      "displayName": "Kirundi",
+      "displayNameNative": "Kirundi",
+      "languageInEnglishName": "Kirundi"
+    },
+    "marathi": {
+      "tagId": "मराठी",
+      "displayName": "Marathi",
+      "displayNameNative": "मराठी",
+      "languageInEnglishName": "Marathi"
+    },
+    "oromo": {
+      "tagId": "Afaan Oromoo",
+      "displayName": "Oromo",
+      "displayNameNative": "Afaan Oromoo",
+      "languageInEnglishName": "Oromo"
+    },
+    "amharic": {
+      "tagId": "አማርኛ",
+      "displayName": "Amharic",
+      "displayNameNative": "አማርኛ",
+      "languageInEnglishName": "Amharic"
+    },
+    "tigragna": {
+      "tagId": "ትግርኛ",
+      "displayName": "Tigrinya",
+      "displayNameNative": "ትግርኛ",
+      "languageInEnglishName": "Tigragna"
+    },
+    "caboverdeportuguese": {
+      "tagId": "Português - Cape Verde",
+      "displayName": "CabOverdePortuguese",
+      "displayNameNative": "Português - Cape Verde",
+      "languageInEnglishName": "CabOverdePortuguese"
+    },
+    "bangla": {
+      "tagId": "বাংলা",
+      "displayName": "Bangla",
+      "displayNameNative": "বাংলা",
+      "languageInEnglishName": "Bangla"
+    },
+    "caboverdecreole": {
+      "tagId": "Kriolu - Cape Verde",
+      "displayName": "CapeVerdeanCreole",
+      "displayNameNative": "Kriolu - Cape Verde",
+      "languageInEnglishName": "CapeVerdeanCreole"
+    },
+    "telugu": {
+      "tagId": "తెలుగు",
+      "displayName": "Telugu",
+      "displayNameNative": "తెలుగు",
+      "languageInEnglishName": "Telugu"
+    },
+    "gujarati": {
+      "tagId": "ગુજરાતી",
+      "displayName": "Gujarati",
+      "displayNameNative": "ગુજરાતી",
+      "languageInEnglishName": "Gujarati"
+    },
+    "punjabi": {
+      "tagId": "ਪੰਜਾਬੀ",
+      "displayName": "Punjabi",
+      "displayNameNative": "ਪੰਜਾਬੀ",
+      "languageInEnglishName": "Punjabi"
+    },
+    "arabic": {
+      "tagId": "العربية",
+      "displayName": "Arabic",
+      "displayNameNative": "العربية",
+      "languageInEnglishName": "Arabic"
+    },
+    "tamil": {
+      "tagId": "தமிழ்",
+      "displayName": "Tamil",
+      "displayNameNative": "தமிழ்",
+      "languageInEnglishName": "Tamil"
+    },
+    "farsi": {
+      "tagId": "فارسی",
+      "displayName": "Farsi",
+      "displayNameNative": "فارسی",
+      "languageInEnglishName": "Farsi"
+    },
+    "kannada": {
+      "tagId": "ಕನ್ನಡ",
+      "displayName": "Kannada",
+      "displayNameNative": "ಕನ್ನಡ",
+      "languageInEnglishName": "Kannada"
+    },
+    "urdu": {
+      "tagId": "اردو",
+      "displayName": "Urdu",
+      "displayNameNative": "اردو",
+      "languageInEnglishName": "Urdu"
+    },
+    "dari": {
+      "tagId": "دری",
+      "displayName": "Dari",
+      "displayNameNative": "دری",
+      "languageInEnglishName": "Dari"
+    },
+    "mixe": {
+      "tagId": "Ayüük",
+      "displayName": "Mixe",
+      "displayNameNative": "Ayüük",
+      "languageInEnglishName": "Mixe"
+    }
+  }
+}

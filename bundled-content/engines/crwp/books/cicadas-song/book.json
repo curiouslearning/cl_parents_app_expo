@@ -1,0 +1,19 @@
+{
+  "bookSlug": "cicadas-song",
+  "engine": "crwp",
+  "engineVersion": "0.3.12",
+  "titleByLang": {
+    "english": "",
+    "ukrainian": ""
+  },
+  "coverImage": "books/cicadas-song/images/cover.webp",
+  "recommendedAgeRange": [
+    4,
+    8
+  ],
+  "pageCount": 16,
+  "languagesAvailable": [
+    "english",
+    "ukrainian"
+  ]
+}

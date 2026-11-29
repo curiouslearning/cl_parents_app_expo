@@ -1,0 +1,12 @@
+{
+  "projects": {},
+  "targets": {},
+  "etags": {
+    "crparent-cms": {
+      "extensionInstances": {
+        "bq-sessions": "05bf98b32e3484c588fc7b899fab6e49e4267f942c8d9f7afb48a370e87a5600",
+        "bq-summaries": "a9e9148dfd3964c86dc819eedb888fc0e2ea0af85cc9fe0fc0479b2f5230e9ae"
+      }
+    }
+  }
+}

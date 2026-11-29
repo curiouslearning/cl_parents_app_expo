@@ -1,0 +1,465 @@
+{
+  "generatedAt": "2026-11-17T23:46:30.732Z",
+  "baseUrl": "https://crparentcontent.curiouslearning.net",
+  "languages": [
+    "English - US"
+  ],
+  "manifests": [
+    {
+      "id": "dd465daf-57c3-4626-9c65-b1393517a25b",
+      "name": "English",
+      "displayName": "English",
+      "langCode": "english",
+      "type": "language",
+      "source": "PUBLIC",
+      "roles": [
+        "PRIMARY"
+      ]
+    }
+  ],
+  "engines": {
+    "ftm": {
+      "corePackId": "5bcd5eaa-37a2-4916-8dde-765ef67238ef"
+    },
+    "crwp": {
+      "corePackId": "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1"
+    }
+  },
+  "apps": [
+    {
+      "appId": 1,
+      "engine": "ftm",
+      "langCode": "english",
+      "bookSlug": null,
+      "language": "English - US",
+      "title": "Feed The Monster — English",
+      "appUrl": "https://feedthemonster.curiouscontent.org/?cr_lang=english",
+      "appIconUrl": "https://cms.curiouslearning.net/static/icons/c3734b9c-7923-44c9-8ff1-47100de0803d.png",
+      "iconPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/c3734b9c-7923-44c9-8ff1-47100de0803d-b03d0eb276c7b1ff5a8bc80aca883185.png",
+      "iconArtifact": {
+        "identity": "c3734b9c-7923-44c9-8ff1-47100de0803d:b03d0eb276c7b1ff5a8bc80aca883185",
+        "url": "https://cms.curiouslearning.net/static/icons/c3734b9c-7923-44c9-8ff1-47100de0803d.png",
+        "size": 336799,
+        "md5": "b03d0eb276c7b1ff5a8bc80aca883185",
+        "bundledPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/c3734b9c-7923-44c9-8ff1-47100de0803d-b03d0eb276c7b1ff5a8bc80aca883185.png"
+      },
+      "languageInEnglishName": "English",
+      "user_type": "child",
+      "orientation": "portrait",
+      "cacheable": true,
+      "development": false,
+      "packIds": [
+        "5bcd5eaa-37a2-4916-8dde-765ef67238ef",
+        "c3734b9c-7923-44c9-8ff1-47100de0803d"
+      ],
+      "zips": [
+        {
+          "name": "core",
+          "packId": "5bcd5eaa-37a2-4916-8dde-765ef67238ef"
+        },
+        {
+          "name": "lang-english",
+          "packId": "c3734b9c-7923-44c9-8ff1-47100de0803d"
+        }
+      ],
+      "manifestId": "dd465daf-57c3-4626-9c65-b1393517a25b",
+      "source": "PUBLIC"
+    },
+    {
+      "appId": 63,
+      "engine": "crwp",
+      "langCode": "english",
+      "bookSlug": "the-lost-doll",
+      "language": "English - US",
+      "title": "Curious Reader Web Player — the-lost-doll — English",
+      "appUrl": "https://crwebplayer.curiouscontent.org/?cr_book=the-lost-doll&cr_lang=english",
+      "appIconUrl": "https://cms.curiouslearning.net/static/icons/03d227ea-ca72-4840-8901-a1a10bc279de.png",
+      "iconPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/03d227ea-ca72-4840-8901-a1a10bc279de-d5c39e65fb7fd31bd1963d976ef7e56b.png",
+      "iconArtifact": {
+        "identity": "03d227ea-ca72-4840-8901-a1a10bc279de:d5c39e65fb7fd31bd1963d976ef7e56b",
+        "url": "https://cms.curiouslearning.net/static/icons/03d227ea-ca72-4840-8901-a1a10bc279de.png",
+        "size": 460338,
+        "md5": "d5c39e65fb7fd31bd1963d976ef7e56b",
+        "bundledPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/03d227ea-ca72-4840-8901-a1a10bc279de-d5c39e65fb7fd31bd1963d976ef7e56b.png"
+      },
+      "languageInEnglishName": "English",
+      "user_type": "child",
+      "orientation": "landscape",
+      "cacheable": true,
+      "development": false,
+      "packIds": [
+        "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1",
+        "7b819b38-292f-4856-a7e9-f90db4d03a2f",
+        "03d227ea-ca72-4840-8901-a1a10bc279de"
+      ],
+      "zips": [
+        {
+          "name": "core",
+          "packId": "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1"
+        },
+        {
+          "name": "book-the-lost-doll",
+          "packId": "7b819b38-292f-4856-a7e9-f90db4d03a2f"
+        },
+        {
+          "name": "lang-english",
+          "packId": "03d227ea-ca72-4840-8901-a1a10bc279de"
+        }
+      ],
+      "manifestId": "dd465daf-57c3-4626-9c65-b1393517a25b",
+      "source": "PUBLIC"
+    },
+    {
+      "appId": 72,
+      "engine": "crwp",
+      "langCode": "english",
+      "bookSlug": "cicadas-song",
+      "language": "English - US",
+      "title": "Curious Reader Web Player — cicadas-song — English",
+      "appUrl": "https://crwebplayer.curiouscontent.org/?cr_book=cicadas-song&cr_lang=english",
+      "appIconUrl": "https://cms.curiouslearning.net/static/icons/8bd00933-c605-4855-986e-201d26c7c52d.png",
+      "iconPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/8bd00933-c605-4855-986e-201d26c7c52d-124f7cecf2b2449d3930a0586184396c.png",
+      "iconArtifact": {
+        "identity": "8bd00933-c605-4855-986e-201d26c7c52d:124f7cecf2b2449d3930a0586184396c",
+        "url": "https://cms.curiouslearning.net/static/icons/8bd00933-c605-4855-986e-201d26c7c52d.png",
+        "size": 161267,
+        "md5": "124f7cecf2b2449d3930a0586184396c",
+        "bundledPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/8bd00933-c605-4855-986e-201d26c7c52d-124f7cecf2b2449d3930a0586184396c.png"
+      },
+      "languageInEnglishName": "English",
+      "user_type": "child",
+      "orientation": "landscape",
+      "cacheable": true,
+      "development": false,
+      "packIds": [
+        "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1",
+        "7f1bd914-8fe5-4b75-a3f6-c3bc09c2830d",
+        "8bd00933-c605-4855-986e-201d26c7c52d"
+      ],
+      "zips": [
+        {
+          "name": "core",
+          "packId": "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1"
+        },
+        {
+          "name": "book-cicadas-song",
+          "packId": "7f1bd914-8fe5-4b75-a3f6-c3bc09c2830d"
+        },
+        {
+          "name": "lang-english",
+          "packId": "8bd00933-c605-4855-986e-201d26c7c52d"
+        }
+      ],
+      "manifestId": "dd465daf-57c3-4626-9c65-b1393517a25b",
+      "source": "PUBLIC"
+    },
+    {
+      "appId": 75,
+      "engine": "crwp",
+      "langCode": "english",
+      "bookSlug": "colours-level-4",
+      "language": "English - US",
+      "title": "Curious Reader Web Player — colours-level-4 — English",
+      "appUrl": "https://crwebplayer.curiouscontent.org/?cr_book=colours-level-4&cr_lang=english",
+      "appIconUrl": "https://cms.curiouslearning.net/static/icons/e1afc115-0960-4655-9da2-6078b0fc33f7.png",
+      "iconPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/e1afc115-0960-4655-9da2-6078b0fc33f7-94a15cd79caca30b117f5c29887e1ea5.png",
+      "iconArtifact": {
+        "identity": "e1afc115-0960-4655-9da2-6078b0fc33f7:94a15cd79caca30b117f5c29887e1ea5",
+        "url": "https://cms.curiouslearning.net/static/icons/e1afc115-0960-4655-9da2-6078b0fc33f7.png",
+        "size": 251866,
+        "md5": "94a15cd79caca30b117f5c29887e1ea5",
+        "bundledPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/e1afc115-0960-4655-9da2-6078b0fc33f7-94a15cd79caca30b117f5c29887e1ea5.png"
+      },
+      "languageInEnglishName": "English",
+      "user_type": "child",
+      "orientation": "landscape",
+      "cacheable": true,
+      "development": false,
+      "packIds": [
+        "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1",
+        "a5ce4854-6ce5-429e-ad31-d5abb10d1fe2",
+        "e1afc115-0960-4655-9da2-6078b0fc33f7"
+      ],
+      "zips": [
+        {
+          "name": "core",
+          "packId": "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1"
+        },
+        {
+          "name": "book-colours-level-4",
+          "packId": "a5ce4854-6ce5-429e-ad31-d5abb10d1fe2"
+        },
+        {
+          "name": "lang-english",
+          "packId": "e1afc115-0960-4655-9da2-6078b0fc33f7"
+        }
+      ],
+      "manifestId": "dd465daf-57c3-4626-9c65-b1393517a25b",
+      "source": "PUBLIC"
+    },
+    {
+      "appId": 82,
+      "engine": "crwp",
+      "langCode": "english",
+      "bookSlug": "colours-of-nature",
+      "language": "English - US",
+      "title": "Curious Reader Web Player — colours-of-nature — English",
+      "appUrl": "https://crwebplayer.curiouscontent.org/?cr_book=colours-of-nature&cr_lang=english",
+      "appIconUrl": "https://cms.curiouslearning.net/static/icons/f202d16c-53e4-4b73-8d6f-dfbe9151d8bf.png",
+      "iconPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/f202d16c-53e4-4b73-8d6f-dfbe9151d8bf-28a4d5ca0af8451f9870d66e9aef58ed.png",
+      "iconArtifact": {
+        "identity": "f202d16c-53e4-4b73-8d6f-dfbe9151d8bf:28a4d5ca0af8451f9870d66e9aef58ed",
+        "url": "https://cms.curiouslearning.net/static/icons/f202d16c-53e4-4b73-8d6f-dfbe9151d8bf.png",
+        "size": 425309,
+        "md5": "28a4d5ca0af8451f9870d66e9aef58ed",
+        "bundledPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/f202d16c-53e4-4b73-8d6f-dfbe9151d8bf-28a4d5ca0af8451f9870d66e9aef58ed.png"
+      },
+      "languageInEnglishName": "English",
+      "user_type": "child",
+      "orientation": "landscape",
+      "cacheable": true,
+      "development": false,
+      "packIds": [
+        "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1",
+        "6ae3bc6f-bfff-4915-9fc5-6a24cf7da0a7",
+        "f202d16c-53e4-4b73-8d6f-dfbe9151d8bf"
+      ],
+      "zips": [
+        {
+          "name": "core",
+          "packId": "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1"
+        },
+        {
+          "name": "book-colours-of-nature",
+          "packId": "6ae3bc6f-bfff-4915-9fc5-6a24cf7da0a7"
+        },
+        {
+          "name": "lang-english",
+          "packId": "f202d16c-53e4-4b73-8d6f-dfbe9151d8bf"
+        }
+      ],
+      "manifestId": "dd465daf-57c3-4626-9c65-b1393517a25b",
+      "source": "PUBLIC"
+    },
+    {
+      "appId": 94,
+      "engine": "crwp",
+      "langCode": "english",
+      "bookSlug": "friends",
+      "language": "English - US",
+      "title": "Curious Reader Web Player — friends — English",
+      "appUrl": "https://crwebplayer.curiouscontent.org/?cr_book=friends&cr_lang=english",
+      "appIconUrl": "https://cms.curiouslearning.net/static/icons/407320bc-2bdc-410c-97bb-bd1c07f495dd.png",
+      "iconPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/407320bc-2bdc-410c-97bb-bd1c07f495dd-872e1a700c142f1f66c104f3d25185eb.png",
+      "iconArtifact": {
+        "identity": "407320bc-2bdc-410c-97bb-bd1c07f495dd:872e1a700c142f1f66c104f3d25185eb",
+        "url": "https://cms.curiouslearning.net/static/icons/407320bc-2bdc-410c-97bb-bd1c07f495dd.png",
+        "size": 325753,
+        "md5": "872e1a700c142f1f66c104f3d25185eb",
+        "bundledPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/407320bc-2bdc-410c-97bb-bd1c07f495dd-872e1a700c142f1f66c104f3d25185eb.png"
+      },
+      "languageInEnglishName": "English",
+      "user_type": "child",
+      "orientation": "landscape",
+      "cacheable": true,
+      "development": false,
+      "packIds": [
+        "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1",
+        "dca3b8cf-3b5e-4579-8898-6ba937cf1845",
+        "407320bc-2bdc-410c-97bb-bd1c07f495dd"
+      ],
+      "zips": [
+        {
+          "name": "core",
+          "packId": "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1"
+        },
+        {
+          "name": "book-friends",
+          "packId": "dca3b8cf-3b5e-4579-8898-6ba937cf1845"
+        },
+        {
+          "name": "lang-english",
+          "packId": "407320bc-2bdc-410c-97bb-bd1c07f495dd"
+        }
+      ],
+      "manifestId": "dd465daf-57c3-4626-9c65-b1393517a25b",
+      "source": "PUBLIC"
+    },
+    {
+      "appId": 112,
+      "engine": "crwp",
+      "langCode": "english",
+      "bookSlug": "hide-and-seek",
+      "language": "English - US",
+      "title": "Curious Reader Web Player — hide-and-seek — English",
+      "appUrl": "https://crwebplayer.curiouscontent.org/?cr_book=hide-and-seek&cr_lang=english",
+      "appIconUrl": "https://cms.curiouslearning.net/static/icons/ff6902a8-98db-4cae-a56b-fc7102d6ffa0.png",
+      "iconPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/ff6902a8-98db-4cae-a56b-fc7102d6ffa0-374980964450bc24454048a6093c68c1.png",
+      "iconArtifact": {
+        "identity": "ff6902a8-98db-4cae-a56b-fc7102d6ffa0:374980964450bc24454048a6093c68c1",
+        "url": "https://cms.curiouslearning.net/static/icons/ff6902a8-98db-4cae-a56b-fc7102d6ffa0.png",
+        "size": 217632,
+        "md5": "374980964450bc24454048a6093c68c1",
+        "bundledPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/ff6902a8-98db-4cae-a56b-fc7102d6ffa0-374980964450bc24454048a6093c68c1.png"
+      },
+      "languageInEnglishName": "English",
+      "user_type": "child",
+      "orientation": "landscape",
+      "cacheable": true,
+      "development": false,
+      "packIds": [
+        "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1",
+        "feffc17d-788b-4544-97f6-9448dd61ef37",
+        "ff6902a8-98db-4cae-a56b-fc7102d6ffa0"
+      ],
+      "zips": [
+        {
+          "name": "core",
+          "packId": "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1"
+        },
+        {
+          "name": "book-hide-and-seek",
+          "packId": "feffc17d-788b-4544-97f6-9448dd61ef37"
+        },
+        {
+          "name": "lang-english",
+          "packId": "ff6902a8-98db-4cae-a56b-fc7102d6ffa0"
+        }
+      ],
+      "manifestId": "dd465daf-57c3-4626-9c65-b1393517a25b",
+      "source": "PUBLIC"
+    },
+    {
+      "appId": 120,
+      "engine": "crwp",
+      "langCode": "english",
+      "bookSlug": "i-am-not-afraid",
+      "language": "English - US",
+      "title": "Curious Reader Web Player — i-am-not-afraid — English",
+      "appUrl": "https://crwebplayer.curiouscontent.org/?cr_book=i-am-not-afraid&cr_lang=english",
+      "appIconUrl": "https://cms.curiouslearning.net/static/icons/8fd020e8-c1a4-4457-b8ef-5702f7815292.png",
+      "iconPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/8fd020e8-c1a4-4457-b8ef-5702f7815292-706885560c3b7103df508302498c2b58.png",
+      "iconArtifact": {
+        "identity": "8fd020e8-c1a4-4457-b8ef-5702f7815292:706885560c3b7103df508302498c2b58",
+        "url": "https://cms.curiouslearning.net/static/icons/8fd020e8-c1a4-4457-b8ef-5702f7815292.png",
+        "size": 585103,
+        "md5": "706885560c3b7103df508302498c2b58",
+        "bundledPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/8fd020e8-c1a4-4457-b8ef-5702f7815292-706885560c3b7103df508302498c2b58.png"
+      },
+      "languageInEnglishName": "English",
+      "user_type": "child",
+      "orientation": "landscape",
+      "cacheable": true,
+      "development": false,
+      "packIds": [
+        "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1",
+        "33cadb35-0ddb-49bf-8188-c343621afae6",
+        "8fd020e8-c1a4-4457-b8ef-5702f7815292"
+      ],
+      "zips": [
+        {
+          "name": "core",
+          "packId": "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1"
+        },
+        {
+          "name": "book-i-am-not-afraid",
+          "packId": "33cadb35-0ddb-49bf-8188-c343621afae6"
+        },
+        {
+          "name": "lang-english",
+          "packId": "8fd020e8-c1a4-4457-b8ef-5702f7815292"
+        }
+      ],
+      "manifestId": "dd465daf-57c3-4626-9c65-b1393517a25b",
+      "source": "PUBLIC"
+    },
+    {
+      "appId": 124,
+      "engine": "crwp",
+      "langCode": "english",
+      "bookSlug": "lets-fly",
+      "language": "English - US",
+      "title": "Curious Reader Web Player — lets-fly — English",
+      "appUrl": "https://crwebplayer.curiouscontent.org/?cr_book=lets-fly&cr_lang=english",
+      "appIconUrl": "https://cms.curiouslearning.net/static/icons/8587bdac-c1ae-4417-8582-524c62cf1f71.png",
+      "iconPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/8587bdac-c1ae-4417-8582-524c62cf1f71-1fc2756af7d95adda6afc000ff843f6b.png",
+      "iconArtifact": {
+        "identity": "8587bdac-c1ae-4417-8582-524c62cf1f71:1fc2756af7d95adda6afc000ff843f6b",
+        "url": "https://cms.curiouslearning.net/static/icons/8587bdac-c1ae-4417-8582-524c62cf1f71.png",
+        "size": 366901,
+        "md5": "1fc2756af7d95adda6afc000ff843f6b",
+        "bundledPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/8587bdac-c1ae-4417-8582-524c62cf1f71-1fc2756af7d95adda6afc000ff843f6b.png"
+      },
+      "languageInEnglishName": "English",
+      "user_type": "child",
+      "orientation": "landscape",
+      "cacheable": true,
+      "development": false,
+      "packIds": [
+        "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1",
+        "95440d13-a497-4cf6-bdc5-e60e060399dc",
+        "8587bdac-c1ae-4417-8582-524c62cf1f71"
+      ],
+      "zips": [
+        {
+          "name": "core",
+          "packId": "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1"
+        },
+        {
+          "name": "book-lets-fly",
+          "packId": "95440d13-a497-4cf6-bdc5-e60e060399dc"
+        },
+        {
+          "name": "lang-english",
+          "packId": "8587bdac-c1ae-4417-8582-524c62cf1f71"
+        }
+      ],
+      "manifestId": "dd465daf-57c3-4626-9c65-b1393517a25b",
+      "source": "PUBLIC"
+    },
+    {
+      "appId": 142,
+      "engine": "crwp",
+      "langCode": "english",
+      "bookSlug": "tall-and-short",
+      "language": "English - US",
+      "title": "Curious Reader Web Player — tall-and-short — English",
+      "appUrl": "https://crwebplayer.curiouscontent.org/?cr_book=tall-and-short&cr_lang=english",
+      "appIconUrl": "https://cms.curiouslearning.net/static/icons/6329274a-06d1-485a-a1d4-9707191dddfe.png",
+      "iconPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/6329274a-06d1-485a-a1d4-9707191dddfe-e97e0265652d54f076305f9b429c4872.png",
+      "iconArtifact": {
+        "identity": "6329274a-06d1-485a-a1d4-9707191dddfe:e97e0265652d54f076305f9b429c4872",
+        "url": "https://cms.curiouslearning.net/static/icons/6329274a-06d1-485a-a1d4-9707191dddfe.png",
+        "size": 326502,
+        "md5": "e97e0265652d54f076305f9b429c4872",
+        "bundledPath": "icons/PUBLIC/dd465daf-57c3-4626-9c65-b1393517a25b/6329274a-06d1-485a-a1d4-9707191dddfe-e97e0265652d54f076305f9b429c4872.png"
+      },
+      "languageInEnglishName": "English",
+      "user_type": "child",
+      "orientation": "landscape",
+      "cacheable": true,
+      "development": false,
+      "packIds": [
+        "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1",
+        "c84c6ae0-8ec3-48d1-a380-4d662d2ca48b",
+        "6329274a-06d1-485a-a1d4-9707191dddfe"
+      ],
+      "zips": [
+        {
+          "name": "core",
+          "packId": "9fbd84f5-3c81-46ec-ae07-fd3c4d58d6c1"
+        },
+        {
+          "name": "book-tall-and-short",
+          "packId": "c84c6ae0-8ec3-48d1-a380-4d662d2ca48b"
+        },
+        {
+          "name": "lang-english",
+          "packId": "6329274a-06d1-485a-a1d4-9707191dddfe"
+        }
+      ],
+      "manifestId": "dd465daf-57c3-4626-9c65-b1393517a25b",
+      "source": "PUBLIC"
+    }
+  ]
+}

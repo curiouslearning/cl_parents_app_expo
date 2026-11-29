@@ -1,0 +1,33 @@
+{
+  "bookSlug": "colours-level-4",
+  "engine": "crwp",
+  "engineVersion": "0.3.12",
+  "titleByLang": {
+    "english": "",
+    "french": "",
+    "hindi": "",
+    "zulu": "",
+    "lugandan": "",
+    "nepali": "",
+    "pashto": "",
+    "ukrainian": "",
+    "wolof": ""
+  },
+  "coverImage": "books/colours-level-4/images/cover.webp",
+  "recommendedAgeRange": [
+    4,
+    8
+  ],
+  "pageCount": 21,
+  "languagesAvailable": [
+    "english",
+    "french",
+    "hindi",
+    "zulu",
+    "lugandan",
+    "nepali",
+    "pashto",
+    "ukrainian",
+    "wolof"
+  ]
+}

@@ -1,0 +1,38 @@
+name: Portable test toolchain
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node 20 portable checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.19.4
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify lockfile and local tools
+        run: |
+          npm run verify:lockfile
+          npm run verify:install
+
+      - name: Run client tests
+        run: npm run test:client
+
+      - name: Typecheck
+        run: npm run typecheck

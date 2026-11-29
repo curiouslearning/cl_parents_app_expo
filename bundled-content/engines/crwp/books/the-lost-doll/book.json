@@ -1,0 +1,31 @@
+{
+  "bookSlug": "the-lost-doll",
+  "engine": "crwp",
+  "engineVersion": "0.3.12",
+  "titleByLang": {
+    "english": "",
+    "hindi": "",
+    "zulu": "",
+    "lugandan": "",
+    "nepali": "",
+    "pashto": "",
+    "ukrainian": "",
+    "wolof": ""
+  },
+  "coverImage": "books/the-lost-doll/images/cover.webp",
+  "recommendedAgeRange": [
+    4,
+    8
+  ],
+  "pageCount": 17,
+  "languagesAvailable": [
+    "english",
+    "hindi",
+    "zulu",
+    "lugandan",
+    "nepali",
+    "pashto",
+    "ukrainian",
+    "wolof"
+  ]
+}

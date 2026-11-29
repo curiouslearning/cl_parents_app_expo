@@ -1,0 +1,31 @@
+{
+  "bookSlug": "lets-fly",
+  "engine": "crwp",
+  "engineVersion": "0.3.12",
+  "titleByLang": {
+    "english": "",
+    "hindi": "",
+    "zulu": "",
+    "lugandan": "",
+    "nepali": "",
+    "pashto": "",
+    "ukrainian": "",
+    "wolof": ""
+  },
+  "coverImage": "books/lets-fly/images/cover.webp",
+  "recommendedAgeRange": [
+    4,
+    8
+  ],
+  "pageCount": 14,
+  "languagesAvailable": [
+    "english",
+    "hindi",
+    "zulu",
+    "lugandan",
+    "nepali",
+    "pashto",
+    "ukrainian",
+    "wolof"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "bookSlug": "friends",
+  "engine": "crwp",
+  "engineVersion": "0.3.12",
+  "titleByLang": {
+    "bangla": "",
+    "caboverdeportuguese": "",
+    "english": "",
+    "french": "",
+    "hindi": "",
+    "hausa": "",
+    "lugandan": "",
+    "marathi": "",
+    "nepali": "",
+    "swahili": "",
+    "ukrainian": ""
+  },
+  "coverImage": "books/friends/images/cover.webp",
+  "recommendedAgeRange": [
+    4,
+    8
+  ],
+  "pageCount": 20,
+  "languagesAvailable": [
+    "bangla",
+    "caboverdeportuguese",
+    "english",
+    "french",
+    "hindi",
+    "hausa",
+    "lugandan",
+    "marathi",
+    "nepali",
+    "swahili",
+    "ukrainian"
+  ]
+}

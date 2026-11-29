@@ -1,0 +1,8 @@
+{
+  "extensions": {
+    "bq-sessions-v2": "firebase/firestore-bigquery-export@0.3.3",
+    "bq-summaries-v2": "firebase/firestore-bigquery-export@0.3.3",
+    "bq-profiles-legacy": "firebase/firestore-bigquery-export@0.3.3",
+    "bq-sessions-legacy": "firebase/firestore-bigquery-export@0.3.3"
+  }
+}

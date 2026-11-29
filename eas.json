@@ -1,0 +1,68 @@
+{
+  "cli": {
+    "version": ">= 10.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "preview": {
+      "environment": "preview",
+      "distribution": "internal",
+      "node": "20.19.4",
+      "env": {
+        "EXPO_PUBLIC_DOMAIN": "cms.curiouslearning.net",
+        "EXPO_PUBLIC_CMS_BUCKET_BASE_URL": "https://cms.curiouslearning.net/",
+        "EXPO_PUBLIC_PUBLIC_BUCKET_BASE_URL": "https://crparentcontent.curiouslearning.net/",
+        "EXPO_PUBLIC_FIRESTORE_SYNC": "on"
+      },
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": false
+      }
+    },
+    "preview-debuggable": {
+      "environment": "preview",
+      "distribution": "internal",
+      "node": "20.19.4",
+      "env": {
+        "EXPO_PUBLIC_DOMAIN": "cms.curiouslearning.net",
+        "EXPO_PUBLIC_CMS_BUCKET_BASE_URL": "https://cms.curiouslearning.net/",
+        "EXPO_PUBLIC_PUBLIC_BUCKET_BASE_URL": "https://crparentcontent.curiouslearning.net/",
+        "CR_ANDROID_DEBUGGABLE": "1",
+        "EXPO_PUBLIC_FIRESTORE_SYNC": "on"
+      },
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": false
+      }
+    },
+    "production": {
+      "environment": "production",
+      "node": "20.19.4",
+      "env": {
+        "EXPO_PUBLIC_DOMAIN": "cms.curiouslearning.net",
+        "EXPO_PUBLIC_CMS_BUCKET_BASE_URL": "https://cms.curiouslearning.net/",
+        "EXPO_PUBLIC_PUBLIC_BUCKET_BASE_URL": "https://crparentcontent.curiouslearning.net/",
+        "EXPO_PUBLIC_FIRESTORE_SYNC": "on"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "ios": {}
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "serviceAccountKeyPath": "../../secure/play-service-account.json",
+        "track": "beta",
+        "releaseStatus": "completed",
+        "changesNotSentForReview": false
+      },
+      "ios": {}
+    }
+  }
+}

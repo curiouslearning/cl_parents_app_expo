@@ -1,0 +1,50 @@
+rules_version = '2';
+
+// ---------------------------------------------------------------------------
+// Firestore security rules for the Curious Reader telemetry database
+// (Firebase project: crparent-cms — the same GCP project as the CMS).
+//
+// DOCUMENTATION ONLY — this file is the tracked source of truth for the rules
+// that must be published in the Firebase console. It is NOT auto-deployed by
+// the app build (the app uses only the client SDK). After editing, publish the
+// identical text via Firestore Database -> Rules -> Publish.
+//
+// Auth model: every device signs in with Firebase Anonymous Authentication on
+// the secondary "telemetry" app, so request.auth != null gates all writes.
+//
+// v2 model: devices are WRITE-ONLY. The device is authoritative for all
+// summary state and flushes idempotent full-replace documents — no
+// transactions, no pre-reads — so clients never need read access. Denying
+// reads means one (anonymous) device can never read another device's data.
+// Server-side access (Lit Coach API on Cloud Run, BigQuery export extension)
+// uses Admin credentials, which bypass these rules entirely.
+//
+// `create, update` (not `write`) because `write` would also grant delete;
+// session docs are re-issued by the outbox with identical content (doc id =
+// payload_id), so update must be allowed alongside create.
+// ---------------------------------------------------------------------------
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Append-only session telemetry (doc id = payload_id). Events are deleted
+    // from the DEVICE after server ack; server-side retention is governed by
+    // the Firestore TTL policy (BigQuery is the archive).
+    match /user_sessions_data/{docId} {
+      allow create, update: if request.auth != null;
+      allow read, delete: if false;
+    }
+
+    // Device-authoritative summaries: install / child / app_summary records,
+    // full-replace writes with deterministic doc ids.
+    match /summary_data/{docId} {
+      allow create, update: if request.auth != null;
+      allow read, delete: if false;
+    }
+
+    // Everything else: denied. (user_profiles is retired in the v2 model —
+    // its contents live in summary_data install/child records.)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

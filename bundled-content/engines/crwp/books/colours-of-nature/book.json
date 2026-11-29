@@ -1,0 +1,17 @@
+{
+  "bookSlug": "colours-of-nature",
+  "engine": "crwp",
+  "engineVersion": "0.3.12",
+  "titleByLang": {
+    "english": ""
+  },
+  "coverImage": "books/colours-of-nature/images/cover.webp",
+  "recommendedAgeRange": [
+    4,
+    8
+  ],
+  "pageCount": 18,
+  "languagesAvailable": [
+    "english"
+  ]
+}

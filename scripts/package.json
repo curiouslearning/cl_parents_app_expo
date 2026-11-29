@@ -1,0 +1,8 @@
+{
+  "name": "cr-dev-scripts",
+  "private": true,
+  "description": "Dev-only tooling (Firestore verification). NOT part of the mobile app build — kept out of the root package.json so EAS does not install the heavy firebase-admin server SDK into the APK.",
+  "dependencies": {
+    "firebase-admin": "^12.7.0"
+  }
+}

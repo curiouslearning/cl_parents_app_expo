@@ -1,0 +1,59 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native (anchored to top-level only; keep local Expo modules' android/ios sources tracked)
+/ios/
+/android/
+
+# Local Android / EAS output (source and documentation remain trackable)
+/.eas/
+/artifacts/android/
+/build-*.apk
+/build-*.aab
+/device-test-evidence/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+.vercel
+
+.env
+
+# Firebase config — NOT committed (kept out of git).
+# google-services.json (Android) is generated on the EAS builder at build time by
+# the eas-build-pre-install hook in package.json, from the GOOGLE_SERVICES_JSON
+# environment variable on expo.dev. The Admin SDK private key
+# (FIREBASE_SERVICE_ACCOUNT) is a secret and must never be committed.
+google-services.json
+GoogleService-Info.plist
+
+# Claude Code worktrees (created by EnterWorktree; .claude/skills IS tracked)
+.claude/worktrees/

@@ -1,0 +1,17 @@
+{
+  "bookSlug": "i-am-not-afraid",
+  "engine": "crwp",
+  "engineVersion": "0.3.12",
+  "titleByLang": {
+    "english": ""
+  },
+  "coverImage": "books/i-am-not-afraid/images/cover.webp",
+  "recommendedAgeRange": [
+    4,
+    8
+  ],
+  "pageCount": 13,
+  "languagesAvailable": [
+    "english"
+  ]
+}

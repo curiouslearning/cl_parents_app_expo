@@ -1,0 +1,43 @@
+{
+  "bookSlug": "tall-and-short",
+  "engine": "crwp",
+  "engineVersion": "0.3.12",
+  "titleByLang": {
+    "bangla": "",
+    "caboverdecreole": "",
+    "caboverdeportuguese": "",
+    "english": "",
+    "french": "",
+    "hausa": "",
+    "hindi": "",
+    "zulu": "",
+    "lugandan": "",
+    "marathi": "",
+    "nepali": "",
+    "swahili": "",
+    "ukrainian": "",
+    "pashto": ""
+  },
+  "coverImage": "books/tall-and-short/images/cover.webp",
+  "recommendedAgeRange": [
+    4,
+    8
+  ],
+  "pageCount": 21,
+  "languagesAvailable": [
+    "bangla",
+    "caboverdecreole",
+    "caboverdeportuguese",
+    "english",
+    "french",
+    "hausa",
+    "hindi",
+    "zulu",
+    "lugandan",
+    "marathi",
+    "nepali",
+    "swahili",
+    "ukrainian",
+    "pashto"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "projects": {},
+  "targets": {},
+  "etags": {
+    "curious-reader-parent": {
+      "extensionInstances": {
+        "bq-profiles-legacy": "352e3216dbedaf92e4e26d9fab799bcfb17a20d0fc15670d51f3a399ef2551d9",
+        "bq-sessions-legacy": "c04b2797bb705f7ad0bc61364d5e845e7ddc355a5319e3439b1acc81d015ae62",
+        "bq-sessions-v2": "a725c1d9d8456728ccc1650c37e60041f7ecea0863e6f890af7f691bfd49a25e",
+        "bq-summaries-v2": "b95ca33dbd2a74e1136b3c861d6a0eb1f9832731b8312e6a7636df42fa2b4cb8"
+      }
+    }
+  }
+}
