@@ -71,8 +71,10 @@ content and reporting identity only if these stay as they are:
 `docs/specs/` holds the four specifications (`PRD.md`, `DEVSPEC.md`,
 `UISPEC.md`, `TESTSPEC.md`). They are the source of truth for how the app
 behaves, and a change to behaviour updates them in the same pull request.
-Sections marked "**Scope: CMS server**" describe the old combined repository's
-server and are kept for reference.
+The sections that described the CMS server of the source repository were
+removed on 2026-11-30; each heading remains with a one-line note, so section
+numbers cited elsewhere still resolve. What the app needs from a content
+server is DEVSPEC §14.4.
 
 ## Differences from the source repository
 

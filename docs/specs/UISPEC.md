@@ -1,7 +1,7 @@
 # UISPEC — Curious Reader
 
-**Status:** v1.39 (first-run rules and the Server-Free default, S1, S1.1, S6.5, S9; v1.38 single-child mood and the Block Outside Traffic caption restated after the app fixes; v1.37 checked against the screens in the app code on `main` 2026-11-29 and rewritten to match; not re-run on a device; earlier status notes are in the change log) · **Last updated:** 2026-11-29
-**Trace targets:** PRD v1.37 (S1–S7, R-21, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.56 (§3–§15B)
+**Status:** v1.40 (S7 CMS admin removed, heading kept; v1.39 first-run rules and the Server-Free default, S1, S1.1, S6.5, S9; v1.38 single-child mood and the Block Outside Traffic caption restated after the app fixes; v1.37 checked against the screens in the app code on `main` 2026-11-29 and rewritten to match; not re-run on a device; earlier status notes are in the change log) · **Last updated:** 2026-11-30
+**Trace targets:** PRD v1.38 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.58 (§3–§15B)
 
 This document defines every user-facing surface — every screen, every
 state, every status-dependent visibility rule, and every acceptance
@@ -1022,115 +1022,15 @@ Scenario: Block Outside Traffic is off by default
 
 ## S7. CMS admin — Publish tab (`server/adminUi.ts`, `/admin`)
 
-**Scope: CMS server.** This section describes the content management site in `server/`, not the mobile app.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### S7.0a Global delivery banner
 
-The shared authenticated shell renders one compact persistent banner above the
-active panel on **every tab**. It is absent when signed out. One shell-owned
-poller (never one poller per tab or action) loads
-`GET /api/admin/static/status`; it polls every 2 seconds while queued,
-rebuilding, publishing, or failed and may slow to 10 seconds while current.
-Tab switches and repeated action clicks reuse the in-flight request and cannot
-create duplicate loops.
-
-The banner renders **Current**, **Queued**, **Rebuilding**, or **Failed**, plus
-targeted/full reconciliation, request ID, completion ID, phase/current item,
-pending reasons, started/finished timestamps, and **DB revision represented**.
-When the database has advanced, latest DB revision is also shown; the UI never
-claims unrepresented edits are delivered. A useful server error is shown
-inline. **Publish detail** opens S7 without changing authentication or role.
-On failure, editor/admin roles also see **Retry**, which requests a fresh full
-reconciliation; contributors see the same status read-only.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### S7.0 Signed-out and expired-session state
 
-The signed-out CMS shows the existing **Sign in with Google** action. If any
-CMS API request returns 401 while the signed-in shell is open, the shell and
-all content panels are hidden immediately and the sign-in state shows:
-**"Your session has expired. Sign in again to continue."** The user never has
-to infer session expiry from a raw panel-level "Not authenticated" error.
-
-```gherkin
-Scenario: An expired CMS request returns to sign-in
-  Given the CMS shell is open
-  When a CMS API request reports that the session is unauthenticated
-  Then the CMS shell is hidden
-  And "Your session has expired. Sign in again to continue." is shown
-  And "Sign in with Google" is directly available
-```
-
-The only CMS admin surface documented in this spec (the other admin tabs
-remain documented in DEVSPEC §6.9); it is a web dashboard for staff, so
-the device visual-language baseline and S8 rules do not apply. The
-**Publish** tab is the "go live" control for static content publishing
-(DEVSPEC §6.9e, PRD §6).
-
-- **Explanatory copy** at the top: every CMS mutation automatically
-  regenerates the static artifacts in the **CMS bucket**; "Publish to
-  PUBLIC bucket" syncs those artifacts to the **PUBLIC bucket** —
-  "nothing reaches production devices until you publish."
-- **Status display** (`#publish-status`, loaded on tab open from
-  `GET /api/admin/static/status`): a table of
-  - **CMS bucket** — backend + static artifact count;
-  - **PUBLIC bucket** — backend + artifact count; the local-filesystem
-    backend is labeled as a stub ("real R2 bucket not provisioned"),
-    the R2 backend as "Cloudflare R2";
-  - **CDN cache purge** — "✓ configured" (with the public base URL) when
-    zone purge is set up, otherwise a muted explanation of what to
-    configure (custom domain + Cloudflare zone; r2.dev can't be
-    zone-purged) and that manifest/icon TTLs expire naturally meanwhile;
-  - below the table, the PUBLIC URL and the CMS static URL base.
-- **Two action buttons**:
-  - **"Start fresh full reconciliation"** (secondary) — editor/admin roles;
-  - **"Publish to PUBLIC bucket"** (primary) — staff-only
-    (server-enforced; the endpoint 403s non-staff).
-- **Background-job model** — both endpoints return **202 immediately**
-  and the job runs server-side, so the buttons can never hit a browser
-  timeout. Manual reconciliation is never described as resuming a checkpoint:
-  it creates a fresh request with `scope=full`; mutation-triggered work remains
-  targeted where safe. On click: a truthful request toast, a muted
-  "this can take a while for large libraries" note in `#publish-result`,
-  the button disables and relabels ("Rebuilding…" / "Publishing…"), and
-  the tab **polls status every 2 s** until `running` is false. Opening
-  the tab while a job started earlier (or from another session) is still
-  running **resumes polling**, so button state and result stay live.
-- **Result reporting** (`#publish-result` card, from the job's
-  `lastResult`, titled with ✓ OK / ✗ FAILED): rebuild shows
-  Written / Skipped (unchanged) / Deleted; publish shows Copied /
-  Up to date / Deleted plus a **CDN paths purged** row (count, purge
-  failure message, or "—" when purge is not configured); both show Total
-  artifacts, Duration (seconds), and any Error. A summary toast fires
-  when the job finishes, and the status table reloads.
-
-```gherkin
-Scenario: Publish runs in the background without timing out
-  Given I am staff on the Publish tab
-  When I press "Publish to PUBLIC bucket"
-  Then the endpoint returns 202 and the button shows "Publishing…" disabled
-  And the tab polls /api/admin/static/status every 2 seconds
-  When the job finishes
-  Then a result card shows Copied / Up to date / Deleted / CDN paths purged / Duration
-  And the status table refreshes
-
-Scenario: Reopening the tab during a running job resumes polling
-  Given a publish job is running (started in another session)
-  When I open the Publish tab
-  Then the status load detects publish.running and resumes polling
-  And the Publish button is disabled until the job completes
-
-Scenario: Delivery remains visible away from Publish
-  Given an authenticated contributor is viewing Inventory
-  And a targeted reconciliation is queued for a manifest mutation
-  Then the shared banner shows Queued, targeted, its request ID and pending reason
-  And no rebuild or retry action is exposed
-
-Scenario: Retry a failed reconciliation
-  Given an editor sees Failed with a useful error in the global banner
-  When the editor presses Retry
-  Then a fresh full reconciliation request is submitted
-  And the same global poller reports its new request through completion
-```
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ## S8. Cross-cutting UI rules
 
@@ -1496,3 +1396,4 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 - 2026-11-29 — Claude Code — Bump to v1.37: every section checked against the code and rewritten to match: interface text quoted from `en.json`; S0 gains deep links, return from background, coach link, the download screen, error fallback, not-found screen and the reporting-disabled notice; S1–S5 layouts, states and strings corrected; S3.1 Change language popup added; S6 reordered to the screen order (S6.2 Children, S6.3 Games and books) with the full Developer section; S6.6 About and other UI that no longer exists removed; S2.1 moved under S2; S8 gains a token reference and Known deviations lists; S8.8 moved inside S8; S9 visibility matrix rebuilt; S7 marked CMS server.
 - 2026-11-29 — Claude Code — Bump to v1.38: S2 the single Child button's avatar mood follows that child's own play; S6.5 quotes the corrected Block Outside Traffic caption ("Default OFF. Turn ON only for testing.").
 - 2026-11-29 — Claude Code — Bump to v1.39: S1 first run: a baked first language goes straight to Choose Avatar online and offline, and with none baked a spinner of up to 2 s precedes the language screen with a coach link's language marked; S1.1 "More languages" shown by default; S6.5 Server-Free switch default OFF; S9 rows updated.
+- 2026-11-30 — Claude Code — Bump to v1.40: removed S7 (with S7.0a and S7.0), which described the CMS admin site of the source repository `tinsleygalyean/Curious-Learning-Deploy`, leaving the headings with a removal note, and brought the trace targets up to PRD v1.38 and DEVSPEC v2.58.
