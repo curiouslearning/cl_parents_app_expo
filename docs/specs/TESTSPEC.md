@@ -1,6 +1,6 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.65 (tests for removed dead code and the intro-video URL dropped, client run 48 suites / 435 tests, §1, §3.2, §3.10, §3.16, §3.17, §3.29, §3.30, §11; v1.64 CMS-server test sections §5.7 and §8.4–§8.6 removed, headings kept; v1.63 app-only repository `cl_parents_app_expo`: the pack ZIPs and the §3.6a ratchet were left in the source repository, client run 49 suites / 443 tests; v1.62: Server-Free default and first-run rules; device pass of 2026-11-29 recorded in §10.18; client run 50 suites / 572 tests; v1.60 checked against the tests in the repo on `main` 2026-11-29: inventory, commands and CI corrected; sections with no test file marked not automated; every section tagged app or CMS server; earlier status notes are in the change log) · **Last updated:** 2026-11-30
+**Status:** v1.65 (tests for removed dead code and the intro-video URL dropped, new length check on the English strings, client run 48 suites / 436 tests, §1, §3.2, §3.10, §3.16, §3.17, §3.29, §3.30, §11; v1.64 CMS-server test sections §5.7 and §8.4–§8.6 removed, headings kept; v1.63 app-only repository `cl_parents_app_expo`: the pack ZIPs and the §3.6a ratchet were left in the source repository, client run 49 suites / 443 tests; v1.62: Server-Free default and first-run rules; device pass of 2026-11-29 recorded in §10.18; client run 50 suites / 572 tests; v1.60 checked against the tests in the repo on `main` 2026-11-29: inventory, commands and CI corrected; sections with no test file marked not automated; every section tagged app or CMS server; earlier status notes are in the change log) · **Last updated:** 2026-11-30
 **Trace targets:** PRD v1.38 · DEVSPEC v2.60 · UISPEC v1.41
 
 This document defines how to verify the requirements in the DEVSPEC and
@@ -28,7 +28,7 @@ unless a subsection explicitly overrides it.
 | Suggested-language harness | Plain Node script | `scripts/test-suggested-languages.js` (§3.8) | By hand |
 | Manual / device | Checklist | §10 | By hand on an Android phone |
 
-On 2026-11-30 the client run in this repository is **48 suites, 435 tests**, all passing. (The source repository ran 50 suites, 572 tests; the difference is the pack test of §3.6a.)
+On 2026-11-30 the client run in this repository is **48 suites, 436 tests**, all passing. (The source repository ran 50 suites, 572 tests; the difference is the pack test of §3.6a.)
 
 The client suite runs in plain Node. React Native, AsyncStorage, Firebase and
 Expo modules are replaced by the stubs in `test/mocks/` (`reactNative.ts`,
@@ -862,6 +862,9 @@ file was deleted with the code.
 **Scope: app.**
 
 - Every language table has every English key.
+- Every English string keeps to the UISPEC S8.8 length limits: at most two
+  sentences, no sentence over 15 words, and six words or fewer for a
+  string that does not end in `.`, `?` or `!`.
 - No English string uses a dropped word
   ("Lit Coach", "pre-loaded", "content", "apps", "avatar", "onboarding",
   "synced", "primary", "secondary", "min", "Retry", "Abort").
@@ -1986,7 +1989,7 @@ the refresh on the child-home banner is tapped.
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (48 suites, 435 tests on
+1. The client suite is green: `npm test` (48 suites, 436 tests on
    2026-11-30), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
@@ -2098,4 +2101,4 @@ the change log of every doc they touch.
 - 2026-11-29 — Claude Code — Bump to v1.62: client run is 50 suites / 572 tests; §3.13 and §3.30 cover the first-run rule helpers and the Server-Free default; §10.1 gains first-run items; new §10.18 records the device pass for the nine fixes and the start-up rules.
 - 2026-11-29 — Claude Code — Bump to v1.63: moved to the app-only repository `cl_parents_app_expo`; the pack ZIPs and `lib/__tests__/crwpPackImageRefs.test.ts` stayed in the source repository, so §3.6a is marked not automated and the client run is 49 suites / 443 tests.
 - 2026-11-30 — Claude Code — Bump to v1.64: removed §5.7 (all subsections) and §8.4–§8.6 and the server half of §3.1a, which described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`, leaving each heading with a removal note, and dropped the server rows, commands and gate items from §1, §1.1, §2.1, §8 and §11.
-- 2026-11-30 — Claude Code — Bump to v1.65: removed the coverage of functions deleted as dead code (`orphanSweep.test.ts`, the `isLanguageFullyBundled` and `getBundledManifestForRole` cases) and of the intro-video URL the app no longer loads, restated the read-aloud test as a read of the legacy key, dropped the enrolment-screen exception from the wording test, and set the client run to 48 suites, 435 tests.
+- 2026-11-30 — Claude Code — Bump to v1.65: removed the coverage of functions deleted as dead code (`orphanSweep.test.ts`, the `isLanguageFullyBundled` and `getBundledManifestForRole` cases) and of the intro-video URL the app no longer loads, restated the read-aloud test as a read of the legacy key, dropped the enrolment-screen exception from the wording test, added a §3.29 check that every English string keeps to the UISPEC S8.8 length limits, and set the client run to 48 suites, 436 tests.

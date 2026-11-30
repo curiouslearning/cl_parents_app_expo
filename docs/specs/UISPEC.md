@@ -1,6 +1,6 @@
 # UISPEC — Curious Reader
 
-**Status:** v1.41 (unused `enrol.*`, `common.continue` and `common.skip` keys removed from the string table, S8.8; v1.40 S7 CMS admin removed, heading kept; v1.39 first-run rules and the Server-Free default, S1, S1.1, S6.5, S9; v1.38 single-child mood and the Block Outside Traffic caption restated after the app fixes; v1.37 checked against the screens in the app code on `main` 2026-11-29 and rewritten to match; not re-run on a device; earlier status notes are in the change log) · **Last updated:** 2026-11-30
+**Status:** v1.41 (S8.8 wording rules made binding for every new or changed string, with length limits and rules for words that translate well; unused `enrol.*`, `common.continue` and `common.skip` keys removed from the string table, S8.8; v1.40 S7 CMS admin removed, heading kept; v1.39 first-run rules and the Server-Free default, S1, S1.1, S6.5, S9; v1.38 single-child mood and the Block Outside Traffic caption restated after the app fixes; v1.37 checked against the screens in the app code on `main` 2026-11-29 and rewritten to match; not re-run on a device; earlier status notes are in the change log) · **Last updated:** 2026-11-30
 **Trace targets:** PRD v1.38 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.60 (§3–§15B)
 
 This document defines every user-facing surface — every screen, every
@@ -1249,8 +1249,35 @@ round badges).
 the Developer section, and is what translators work from. Where a string
 quoted elsewhere in this document differs from that file, the file is right.
 
+These rules came out of a full wording pass and apply to **every new or
+changed string**, not only to the text as it stands. A change to the UI
+text keeps to them; if a screen seems to need a longer or less plain
+string, change the design, not the rule. The test in TESTSPEC §3.29 checks
+the length limits and the dropped words.
+
 Rules the English follows:
 
+- **Short.** At most two sentences in one string, and no sentence over
+  15 words. Buttons, titles and labels (strings that do not end in `.`,
+  `?` or `!`) are six words or fewer. Cut words before adding a line.
+- **Concise.** One idea per sentence; no filler ("please", "simply",
+  "just", "in order to"); no repeating what the title or the button
+  already says.
+- **Words that translate well.** The English table is what translators
+  work from, so:
+  - everyday words a parent would use, in their plainest form; no idioms,
+    slang, jokes or figures of speech ("you're all set", "hang tight");
+  - full, ordinary sentences: subject and verb present, active voice, no
+    stacked nouns ("language download status screen");
+  - no abbreviations, symbols or ampersands in place of words;
+  - every string is a whole phrase or sentence. Never build a sentence by
+    joining strings, because word order differs between languages; put
+    the changing part in a `{param}` inside one string, and use
+    `key_one` / `key_other` for counts;
+  - no reference that only works in one culture or one language (puns,
+    rhymes, holidays, gendered wording about the parent or child);
+  - leave room: a translation is often a third longer than the English,
+    so a string must not fill its space in English.
 - **Say what to do, not what happened**: "Connect to the internet", not
   "Internet connection required".
 - **A parent's words.** "Games and books", never "apps" or "content";
@@ -1394,4 +1421,4 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 - 2026-11-29 — Claude Code — Bump to v1.38: S2 the single Child button's avatar mood follows that child's own play; S6.5 quotes the corrected Block Outside Traffic caption ("Default OFF. Turn ON only for testing.").
 - 2026-11-29 — Claude Code — Bump to v1.39: S1 first run: a baked first language goes straight to Choose Avatar online and offline, and with none baked a spinner of up to 2 s precedes the language screen with a coach link's language marked; S1.1 "More languages" shown by default; S6.5 Server-Free switch default OFF; S9 rows updated.
 - 2026-11-30 — Claude Code — Bump to v1.40: removed S7 (with S7.0a and S7.0), which described the CMS admin site of the source repository `tinsleygalyean/Curious-Learning-Deploy`, leaving the headings with a removal note, and brought the trace targets up to PRD v1.38 and DEVSPEC v2.58.
-- 2026-11-30 — Claude Code — Bump to v1.41: S8.8 no longer lists `enrol.*`, `common.continue` and `common.skip` as unused keys, because they were removed from all seven string tables; no screen changed.
+- 2026-11-30 — Claude Code — Bump to v1.41: S8.8 now says its wording rules apply to every new or changed string and adds rules for short, concise text in words that translate well (at most two sentences of 15 words, labels of six words or fewer, no idioms, no strings joined into sentences, room for longer translations), and no longer lists `enrol.*`, `common.continue` and `common.skip` as unused keys, because they were removed from all seven string tables; no screen changed.

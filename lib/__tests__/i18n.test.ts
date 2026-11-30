@@ -54,6 +54,22 @@ describe('i18n', () => {
     expect(offenders).toEqual([]);
   });
 
+  // UISPEC S8.8: short strings translate better and leave room for languages
+  // that run longer than English. These limits apply to every new string.
+  it('keeps every English string short', () => {
+    setLocaleOverride(null);
+    const tooLong = allKeys().filter((k) => {
+      const text = t(k).trim();
+      const sentences = text.split(/(?<=[.?!])\s+/).filter(Boolean);
+      const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
+      if (sentences.length > 2) return true;
+      if (sentences.some((s) => words(s) > 15)) return true;
+      const isLabel = !/[.?!]$/.test(text);
+      return isLabel && words(text) > 6;
+    });
+    expect(tooLong).toEqual([]);
+  });
+
   it('every study locale table is complete', () => {
     for (const loc of SUPPORTED_LOCALES) {
       if (loc === 'en') continue;
