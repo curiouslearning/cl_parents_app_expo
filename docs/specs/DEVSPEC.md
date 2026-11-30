@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.57 (app-only repository `cl_parents_app_expo`: the §6.1 image-reference ratchet and the pack ZIPs are not in this repository; v2.56: Server-Free Mode off by default; a baked first language rules on first run and a coach link's language applies only when none is baked, after a wait of up to 2 s for the Play Store, §5, §7D.6, §14; v2.55 eight defects found in the 2026-11-29 check fixed in the app, §6.5, §6A, §7A.3, §11, §14.4, §15; v2.54 checked against the app code on `main` 2026-11-29 and corrected throughout; new §14.4 states what the app requests from the content server; CMS-only subsections marked; earlier status notes are in the change log) · **Last updated:** 2026-11-29
-**Trace target:** PRD v1.37 (R-01…R-27, G1…G6) · UISPEC v1.39 · TESTSPEC v1.63
+**Status:** v2.58 (CMS-server sections §3.0, §6.3 and §6.9–§6.9f removed, headings kept; v2.57 app-only repository `cl_parents_app_expo`: the §6.1 image-reference ratchet and the pack ZIPs are not in this repository; v2.56: Server-Free Mode off by default; a baked first language rules on first run and a coach link's language applies only when none is baked, after a wait of up to 2 s for the Play Store, §5, §7D.6, §14; v2.55 eight defects found in the 2026-11-29 check fixed in the app, §6.5, §6A, §7A.3, §11, §14.4, §15; v2.54 checked against the app code on `main` 2026-11-29 and corrected throughout; new §14.4 states what the app requests from the content server; CMS-only subsections marked; earlier status notes are in the change log) · **Last updated:** 2026-11-30
+**Trace target:** PRD v1.38 (R-01…R-27, G1…G6) · UISPEC v1.40 · TESTSPEC v1.64
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -17,8 +17,8 @@ the TESTSPEC.
 | Language | TypeScript (strict), React 19, React Compiler enabled |
 | Native modules (app) | From `package.json`, all imported by app code: `react-native-webview`, `expo-file-system` (imported as `expo-file-system/legacy`), `expo-screen-orientation`, `@react-native-async-storage/async-storage`, `expo-camera` (Reading Coach code scanner only, §7D.3), `rive-react-native` (animated avatars), `react-native-qrcode-svg` + `react-native-svg` (visit code, §7C), `expo-image`, `expo-linear-gradient`, `expo-haptics`, `expo-linking`, `expo-localization` (device locale and country), `expo-application` (app version), `expo-constants`, `expo-splash-screen`, `expo-status-bar`, `expo-font` with `@expo-google-fonts/fira-sans` and `@expo-google-fonts/montserrat`, `@expo/vector-icons`, `react-native-safe-area-context`, `react-native-gesture-handler`, `react-native-keyboard-controller`, `react-native-reanimated` (loading skeleton), `@tanstack/react-query`, `@react-native-firebase/{app,auth,firestore,analytics,crashlytics}`, `react-native-fbsdk-next`. Two local Expo modules: `modules/installed-app` (`InstalledApp`, Kotlin, Android only, §16) and `modules/skan` (`Skan`, Swift, iOS only, §16A). Config plugins: `plugins/withBundledContent.js` (§12.2), `plugins/withDebuggableAndroid.js` (only when `CR_ANDROID_DEBUGGABLE=1`), `expo-build-properties` (iOS static frameworks). `package.json` is shared with the CMS server, so it also lists server-only packages (Express, `pg`, Drizzle, `multer`, `@aws-sdk/client-s3`, `@google-cloud/storage`, `@replit/object-storage` and others) that the app does not import, and Expo packages no app file imports (`expo-blur`, `expo-glass-effect`, `expo-symbols`, `expo-system-ui`, `expo-asset`; `expo-web-browser` is present only as a config plugin). `fflate` is imported by `lib/crwpPackIntegrity.ts`, which only a test and a script use, not the running app |
 | Data reporting | `@react-native-firebase/app` + `@react-native-firebase/firestore` with the destination chosen by build type (§15.0): **main builds use the default Firebase app → project `curious-reader-parent`**; **study builds use a secondary `telemetry` app → project `crparent-cms`** (JS-initialised from `lib/crEvents/telemetryConfig.ts`). The default app / `googleServicesFile` also serves §15A ads + Crashlytics. **Requires an EAS / dev-client build.** In Expo Go, on web, or while the telemetry config holds placeholders, reporting is disabled by the §15 capability gate and a one-time warning is shown; the rest of the app runs normally. A build made with `EXPO_PUBLIC_FIRESTORE_SYNC=off` disables Firestore reporting and anonymous sign-in on purpose, with no warning (§15.6; every `eas.json` profile sets it to `on`). |
-| ZIP | `fflate` — **server-side only** (pack extraction §6.9a, preview §6.9). The client has no ZIP pipeline: server content arrives per file (§6.5) and APK-preloaded content is baked in at build time (§12) |
-| Server | Express + TypeScript, port `5000` locally. Production is a container on **Google Cloud Run** (`PORT` injected) at `https://cms.curiouslearning.net`, backed by Cloud SQL PostgreSQL 16 and a Cloud Storage editable bucket; the PUBLIC bucket stays on Cloudflare R2 (§6.9f) |
+| ZIP | `fflate` — Node-only, in `lib/crwpPackIntegrity.ts` and `scripts/update-crwp-image-baseline.ts` (§6.1); never imported by app code. The client has no ZIP pipeline: server content arrives per file (§6.5) and APK-preloaded content is baked in at build time (§12) |
+| Content server | Not in this repository. The app reads the hosts set per profile in `eas.json` (today `https://cms.curiouslearning.net` for the CMS and `https://crparentcontent.curiouslearning.net` for the PUBLIC bucket on Cloudflare R2); what it requests is §14.4 |
 | Client dev port | Expo packager on `8081` |
 | Persistence | AsyncStorage for state; `FileSystem.documentDirectory/cr-offline/` for content |
 | Bundle ID | `org.curiouslearningparent.app` (iOS + Android) |
@@ -30,8 +30,9 @@ the TESTSPEC.
 
 ## 2. High-level architecture
 
-**Scope: app** (the tree below). The CMS server in `server/` is described
-in §6.9 and is not needed to run the app.
+**Scope: app** (the tree below). The content server is not in this
+repository and is not needed to run the app; what the app requests from it
+is §14.4.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -139,19 +140,12 @@ packages ship is the two local modules above: Android-only code in
 
 ## 3. Persistent state
 
-**Scope: app** (§3.1 and §3.2). §3.0 is about the CMS server only.
+**Scope: app.** §3.0 described the CMS server of the source repository and
+was removed on 2026-11-30.
 
 ### 3.0 CMS browser sessions
 
-CMS browser logins are stored durably in PostgreSQL rather than server memory.
-They use secure, HTTP-only, same-site cookies, expire after **12 hours of
-inactivity**, and roll on authenticated activity without ever exceeding a
-**seven-day absolute lifetime** from Google sign-in. Every authenticated
-request still rechecks the allowlist and current role, so removal and role
-changes take effect immediately. An expired, revoked, or invalid session is
-treated as signed out by the CMS UI and presents a direct Google sign-in action.
-Logout/revocation leaves a bounded server-side tombstone so an older concurrent
-request cannot recreate the session after access has ended.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### 3.1 AsyncStorage keys
 
@@ -815,10 +809,12 @@ own `OfflineSetup` overlay.
 
 **How this section is divided.** §6.4–§6.8 describe the mobile app.
 §6.1–§6.2 describe content source files and a build script kept in this
-repo. §6.3 and §6.9–§6.9f describe the content management server in
-`server/`. Each subsection carries a **Scope** line. The complete list of
-what the app requests from a content server, and the fields it reads, is
-§14.4; a replacement content server has to reproduce §14.4, not §6.9.
+repo. §6.3 and §6.9–§6.9f described the CMS server of the source
+repository `tinsleygalyean/Curious-Learning-Deploy` and were removed on
+2026-11-30; their headings remain so that older references still resolve.
+Each subsection carries a **Scope** line. The complete list of what the app
+requests from a content server, and the fields it reads, is §14.4; a
+replacement content server has to reproduce §14.4.
 
 ### 6.1 Inputs (hand-edited)
 
@@ -948,7 +944,7 @@ One output:
 
 | Output | Purpose |
 |--------|---------|
-| `assets/standalone-games/games-index.json` | Bundled offline-fallback manifest (§14). Shape `{ version, games[] }`; each game has the §6.4 fields except `iconArtifact`, and its `zips[]` carries `{ name, filename, size }` with no `packId`, so these entries can never be downloaded (§6.5). Not the server's manifest source since v1.4 (see §6.3). |
+| `assets/standalone-games/games-index.json` | Bundled offline-fallback manifest (§14). Shape `{ version, games[] }`; each game has the §6.4 fields except `iconArtifact`, and its `zips[]` carries `{ name, filename, size }` with no `packId`, so these entries can never be downloaded (§6.5). |
 
 The script no longer writes Metro `require()` maps of ZIPs or icons; those
 generated files were removed with standalone bundling.
@@ -975,7 +971,7 @@ Operator notes:
   dangling `.jpg`/`.png` references until 2026-10-17, when the pack was
   rewritten in place (same entries, extensions only) and the § 6.1
   image-reference invariant was added. A repaired lang ZIP is a new
-  development version of that language item in the CMS (§ 6.9): upload
+  development version of that language item in the CMS: upload
   it there, confirm the preview, promote, publish (§ 14), and rebuild
   any build that bakes it (§ 12, § 18A).
 - On 2026-10-21 the remaining drift (32 language packs across 12 books)
@@ -998,49 +994,7 @@ Operator notes:
 
 ### 6.3 Server `/api/manifest` compatibility path
 
-**Scope: CMS server.** This subsection describes the content management server in `server/`, not the mobile app. What the app requests is in §14.4.
-
-**Superseded as of v1.4.** The server no longer reads
-`games-index.json` from disk. `GET /api/manifest` now assembles the
-manifest **on demand from Postgres** via `server/contentStore.ts`
-(`buildManifest(channel, baseUrl)`) and serves it as JSON. Current clients
-consume published static artifacts first (§14); this dynamic route is a
-CMS-bucket fallback only and is never a PUBLIC fallback.
-
-- **Channel filter.** Default channel is `production`; the route also
-  accepts `?channel=development`. The app never sends a `channel`
-  parameter, so it always gets production from this route. Production returns, per logical item,
-  the single row whose `status = 'production'`. Development returns the
-  highest-version `development` row per logical item, falling back to
-  the production row when no development version exists. A "logical
-  item" is keyed by `(kind, engineSlug, bookSlug, langCode)` — see §6.9.
-- **ZIP / icon URLs.** Each `zips[].url` and `appIconUrl` now points at
-  an object-storage-backed download route on the same server
-  (`/api/content/zip/:id`, `/api/content/icon/:id` — see §6.9), not a
-  bundled-asset path, and every `zips[]` entry also carries `packId` for
-  the per-file pack routes (§6.5, §6.9a). The server extracts each ZIP
-  once into a pack (§6.9a) but never alters the durable ZIP itself.
-- **Back-compat routes.** `GET /api/games` returns the production
-  manifest in the legacy `{ version, games }` shape; `GET /games`
-  redirects to the admin UI at `/admin` (§6.9).
-- **Onboarding video embed (legacy).** No longer loaded by the app —
-  onboarding plays a self-hosted MP4 natively (§5.5); the route and
-  artifact are retained until removed. `GET /api/video-embed` (public,
-  unauthenticated) and `static/video-embed.html` use one canonical
-  minimal HTML wrapper for the onboarding YouTube iframe. The video ID
-  comes from `?v=` and is whitelist-sanitized in browser JS
-  (`/^[A-Za-z0-9_-]{5,20}$/`, falling back to the default intro video
-  on mismatch). The page builds the iframe `src` from `location.origin`
-  so the `origin` param exactly matches the real document origin. A
-  wrapper-only CSP blocks the deployment-injected external feedback
-  script, and a body-child CSS guard hides any unexpected injected host
-  without affecting the YouTube iframe or React Native progress bridge.
-  Native onboarding consumes the static artifact; the API route remains
-  as a byte-identical legacy endpoint (§5.5).
-
-The bundled `games-index.json` (still produced by §6.2) remains only as
-the on-device offline fallback (§14); it is no longer the server's
-source of truth.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### 6.4 Manifest schema
 
@@ -1387,8 +1341,8 @@ assets under a `file://` base URL, and root-absolute `src`/`href`
 attributes in the entry HTML break the same way. Both must already be
 rewritten to relative form in the published pack files; the app downloads
 and verifies the bytes as published and applies only `patchGameHtml`
-(§6.6). The current server does this at pack extraction time (§6.9a). A
-replacement content server must publish packs with these rewrites applied.
+(§6.6). The server of the source repository did this when it extracted
+each uploaded ZIP into a pack. A replacement content server must publish packs with these rewrites applied.
 
 ### 6.8 Sentinel versioning
 
@@ -1401,765 +1355,31 @@ engine + lang downloads again on the next download pass.
 
 ### 6.9 Server content CMS (G6, R-08)
 
-**Scope: CMS server.** This subsection describes the content management server in `server/`, not the mobile app. What the app requests from a content server is in §14.4.
-
-As of v1.4 the server is a stateful **content management system**, not a
-static file server. It owns the catalog in Postgres, stores every ZIP
-and icon in object storage, exposes a Google-login admin UI and an MCP
-interface, and assembles `/api/manifest` on demand (§6.3). Content moves
-through a `development → production` lifecycle; the app sees production
-content by default.
-
-**Data model (`shared/schema.ts`, Drizzle ORM):**
-
-| Table | Purpose |
-|-------|---------|
-| `engines` | Shared runtime per engine. Cols: `slug` (PK), `title`, `urlTemplate` (`{lang}`/`{book}` interpolation), `hasCoreLevel` (2-tier vs 3-tier). |
-| `languages` | Canonical language list — source of truth for which codes exist (§6.9c). Cols: `code` (PK, **immutable**), `tagId`, `displayName`, `displayNameNative`, `languageInEnglishName`, `description`. `description` is a v2.12 additive column ensured at boot by `ensureSchemaUpgrades()` (§6.9d). |
-| `manifests` | Admin-curated static manifest documents (§6.9b, §14.1). Cols: `id` (uuid PK), `type` (`language`/`other`), `name`, `langCode` (`""` for `other`), `displayName`, `displayNameNative`, `description`, `enabled`, `entries` (jsonb `ManifestEntry[]`), `updatedBy`, timestamps. **Partial unique index** `manifests_language_lang_code_unique` on `(type, langCode) WHERE type = 'language'` — at most one language manifest per code. |
-| `books` | Core-tier (mid) content for book engines. Cols: `id`, `engineSlug`, `bookSlug`, `title`. Unique `(engineSlug, bookSlug)`. |
-| `apps` | Stable numeric tile mapping (replaces `games-index.json`'s appId map). Cols: `appId` (serial PK), `engineSlug`, `bookSlug`, `langCode`. |
-| `content_items` | Every uploaded ZIP/icon. Cols: `id`, `kind` (`engine`/`core`/`lang`), `engineSlug`, `bookSlug`, `langCode`, `version` (auto-incrementing per logical item), `status` (`development`/`production`), `versionNotes` (free text, default `""` — optional human notes recorded at upload or edited later, §6.9 routes), `storageKey`, `iconStorageKey` (lang items only), `size`, `filename`, uploaded-by, timestamps. |
-| `admin_users` | Profile rows from Google sign-in. |
-| `allowlist` | Emails permitted to sign in (non-staff). Cols: `email` (PK), `role` (`admin`/`user`/`contributor`), `autoAddManifest` (manifest id that receives this user's language uploads, see **Auto-add manifest** below; defaults to the protected all-development manifest), `note`, `addedBy`, `createdAt`. |
-
-The `content_kind` enum uses **logical** tier names (`engine`/`core`/`lang`)
-while the wire/disk identifiers keep their physical tokens (`-core`,
-`-book-`, `-lang-`) — see the tier-naming table in `docs/architecture/cms-overview.md`.
-
-**Manifest assembly (`server/contentStore.ts`).** `buildManifest(channel,
-baseUrl)` groups `content_items` by logical key
-`(kind, engineSlug, bookSlug, langCode)`, resolves the active version per
-channel (§6.3), joins `apps`/`engines`/`languages`, and emits the §6.4
-schema with `zips[].url` / `appIconUrl` pointing at the download routes
-below.
-
-**Version retention.** Uploading a new version of a logical item **keeps
-the old versions** — nothing is auto-deleted after uploads or re-seeds, so
-every stored version stays resolvable when a manifest entry pins it
-(§6.9b). Reclaiming space is an explicit, staff-only operation:
-`POST /api/content/cleanup-superseded` (`?dryRun=1` to preview) runs
-`cleanupSupersededDev` (single-flight — a concurrent call errors
-"already in progress"), which deletes only **development** rows that are
-below the highest version of their logical group AND are not pinned by
-any manifest entry (pins are collected across all manifests first; a
-pinned version always survives). Production rows and the highest version
-per group are never touched. Deletion is DB-first (rows removed in one
-transaction, committed before blobs), then best-effort blob deletion that
-skips any storage key still referenced by a surviving row — a failure can
-only leave a harmless orphaned blob, never a row pointing at a missing
-blob.
-
-**Content download routes (`server/routes.ts`).**
-- `GET /api/content/pack/:id/manifest` — the per-file pack manifest for a
-  `content_items` row (§6.9a). The device requests the static copy
-  `static/packs/<id>/manifest.json` first and this route only as a
-  fallback (§14.4).
-- `GET /api/content/pack/:id/file/*splat` — streams one file from the
-  extracted pack (Express 5 named wildcard; `Cache-Control: public,
-  max-age=31536000, immutable` — pack contents are immutable per item id
-  because a new upload gets a new id; served with `dotfiles: 'allow'`
-  since the pack cache lives under the dot-directory `.data/`). The
-  pack's own `.cr-pack.json` manifest file is never served by this route.
-  **HTML is served as `application/octet-stream`, never `text/html`**:
-  a hosting platform may inject scripts into `text/html` responses (the
-  former Replit host injected a feedback widget), which would corrupt the bytes
-  relative to the pack manifest's size/md5 and fail every device's
-  finalize verification (§6.5). The device saves raw bytes to disk and
-  never inspects the content type, so the octet-stream override is safe.
-  Non-HTML files keep their real mime.
-- `GET /api/content/zip/:id` — streams the whole ZIP for a `content_items`
-  row from object storage (with `Content-Disposition`). Retained for
-  tooling/back-compat; devices on current builds use the pack routes.
-- `GET /api/content/icon/:id` — streams the PNG icon for a lang item.
-- `POST /api/content/core` — upload an engine runtime ZIP (`kind: engine`).
-- `POST /api/content/book` — upload a core-tier book ZIP (`kind: core`).
-- `POST /api/content/lang` — upload a language pack (`kind: lang`) plus its
-  app-icon PNG. New uploads always land in `development`. All three upload
-  routes accept an optional `versionNotes` form field (default `""`)
-  stored on the new `content_items` row.
-- `PATCH /api/content/:id/notes` — staff-only post-upload edit of an
-  item's `versionNotes` (body `{ versionNotes: string }`; rejects
-  non-string). Backed by `updateVersionNotes` in `server/contentStore.ts`;
-  also exposed as the MCP `update_version_notes` tool.
-- `POST /api/content/cleanup-superseded` — staff-only explicit space
-  reclamation (`?dryRun=1` preview); see **Version retention** above.
-- `POST /api/content/:id/promote` — flips one item to `production` and
-  demotes the previously-production version of the same logical item.
-- `POST /api/content/:id/demote` — staff-only. Flips one **production**
-  item back to `development` (clears `promotedBy`/`promotedAt`); errors
-  if the item is not in production. Demoting an **engine** cascades to
-  every production core and lang item under that engine; demoting a
-  **core** (book) cascades to every production lang item under that
-  engine+book — dependent packs must never outlive the tier they run on.
-  `?dryRun=1` (or `true`) returns the would-be `item` + `cascaded[]` list
-  without changing anything; the admin UI always runs this preview first
-  and shows a second confirmation listing the cascade before committing.
-
-**In-browser preview routes (`server/routes.ts`, `server/contentStore.ts`,
-`server/previewStore.ts`).** The admin UI can play any language pack
-directly in the browser without the device:
-- `GET /api/preview/:id/info` — preflight. `resolvePreviewForLangItem`
-  resolves the ordered ZIP set for the clicked lang item (engine core +
-  optional core/book pack + the exact lang item) on the requested channel
-  and returns `{ title, engineTitle, langCode, bookSlug, entryQuery,
-  channel, zips[] }` without extracting. Surfaces a descriptive error when
-  a required tier is missing.
-- `GET /api/preview/:id/` — extracts (cached by item-id+version key) and
-  serves the entry HTML at a trailing-slash base so document-relative
-  asset paths resolve; `/api/preview/:id` redirects to it and
-  `/api/preview/:id/*splat` streams the extracted assets.
-- **`entryQuery`** is the player query string the iframe must load with,
-  derived from the engine's `urlTemplate` using the same `{lang}`/`{book}`
-  substitution as `buildManifest` — e.g. `?cr_book=<slug>&cr_lang=<code>`
-  for a book engine, `?cr_lang=<code>` for a flat engine, `""` when the
-  template has no query. The admin UI (`server/adminUi.ts`) appends it to
-  the iframe `src` (`/api/preview/:id/` + `entryQuery`), so the in-browser
-  preview receives the exact `cr_book`/`cr_lang` params the on-device
-  WebView uses. Without it, book engines defaulted to the wrong book/
-  language selection.
-
-**Object storage (`server/objectStore.ts`).** A small `put/get/exists/
-delete` interface with two backends in use: **Google Cloud Storage** when
-`GCS_CMS_BUCKET` names the editable CMS bucket (production; credentials come
-from Application Default Credentials — the Cloud Run runtime service account,
-or `gcloud auth application-default login` locally — never key files),
-and a **local filesystem** store under an explicit `OBJECT_STORE_DIR` for
-development and tests. The file also still contains the backend for the
-former Replit host (selected by `OBJECT_STORAGE_BUCKET_ID` /
-`REPLIT_DEFAULT_BUCKET_ID`, with `REPLIT_DEPLOYMENT=1` counted as
-production); the CMS left Replit on 2026-09-05 (§6.9f) and
-`scripts/deploy-cms.sh` and `.env.defaults` set none of those variables. A
-runtime counts as production when
-`NODE_ENV=production` **and** `CMS_DEPLOYMENT=production`; in that mode the resolver refuses to fall back to
-local disk for either the CMS or the PUBLIC store and throws at startup, so a
-misconfigured deployment fails visibly instead of silently losing uploads or
-"publishing" into the container's ephemeral filesystem. The PUBLIC store's R2
-client is cached per configuration, so removing credentials from the
-environment is observed as "no R2 store".
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 #### 6.9a Server-side pack store (`server/packStore.ts`)
 
-**Scope: CMS server.** This subsection describes the content management server in `server/`, not the mobile app. The pack manifest shape and the rule that published bytes must match it are part of the app contract and are restated in §14.4.
-
-The server half of the per-file delivery (§6.5). Each `content_items`
-row's durable ZIP is extracted **once, server-side** into an immutable
-"pack" that devices download file-by-file:
-
-- **Lazy, single-flight extraction.** `ensurePack(itemId)` extracts on
-  first request (an in-process promise map deduplicates concurrent
-  requests), into a temp dir that is atomically renamed to the final
-  cache dir `.data/pack-cache/<itemId>-v<version>-hp<PACK_PATCH_VERSION>`
-  — a crashed extraction never leaves a half-usable pack. `warmPack` is
-  fired (fire-and-forget) after every upload/import so the first device
-  usually hits a warm cache; `deletePackCache` runs when an item is
-  deleted.
-- **Static rewrites at extraction time.** The pack is what the device
-  puts on disk verbatim, so the two *static* transforms the client used
-  to run after unzip happen here instead: `rewriteHtmlRootPaths` on the
-  entry `index.html` (root-absolute `src`/`href` → relative) and the
-  webpack `publicPath: "/"` → `"./"` patch on root-level and
-  `static/js/` runtime bundles (§6.7). The *dynamic* HTML patch
-  (`patchGameHtml`) remains on-device (§6.6).
-- **Pack manifest.** A `.cr-pack.json` written into the pack dir:
-  `{ itemId, version, patchVersion, indexRel, files[{path, size, md5,
-  sha256}], totalBytes }`. `indexRel` is the entry HTML the client must
-  patch; per-file `md5` drives the client's finalize verification.
-- **`PACK_PATCH_VERSION`** (currently the string `"2"`) is baked into the cache-dir
-  name and the manifest: bumping it after changing any server-side
-  rewrite invalidates every cached pack at once.
-- **Deploy durability.** In bucket mode the extracted pack is also
-  persisted to object storage under `packs/<itemId>/hp<ver>/` and
-  restored from there on a fresh deploy (deploy filesystems are
-  ephemeral), so packs survive redeploys without re-extraction.
-- Path safety: `resolvePackFile` resolves a requested relative path
-  inside the pack dir and rejects anything escaping it (or the
-  `.cr-pack.json` itself).
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 #### 6.9b Static manifests — CMS side (`server/manifestStore.ts`)
 
-**Scope: CMS server.** This subsection describes the content management server in `server/`, not the mobile app. The listing and manifest document shapes the app reads are in §14.4.
-
-The `manifests` table stores admin-curated manifest **documents** that
-the device consumes (§14.1). Two `type`s: one `language` manifest per
-production language, and optional `other` manifests (tests / studies /
-pilots, flagged `devOnly`). Entries store **logical** references
-(`{ engineSlug, bookSlug, langCode, channel, pinnedVersion, title?,
-userType?, cacheable }`), resolved live against the content inventory at
-serve/inspect time — so channel-tracking entries follow promote/demote
-automatically and pinned/orphaned entries surface as validity problems
-rather than silently breaking. Pinning is reliable because uploads retain
-old versions and the cleanup pass skips manifest-pinned versions (§6.9
-Version retention); the editor's pinned-version dropdown offers only
-"track latest" plus versions actually retained in the system (each
-annotated with its status and version notes; a pin that no longer matches
-a stored version renders as "missing!" and badges the entry broken).
-
-- **CRUD.** `listManifestRecords` / `getManifestRecord` /
-  `createManifestRecord` / `updateManifestRecord` / `deleteManifestRecord`
-  back the `/api/admin/manifests[/:id]` routes; `sanitizeEntries`
-  normalizes raw editor input (defaults channel `production`, coerces
-  `pinnedVersion` to a positive int or `null`, `cacheable` default true).
-- **Validation dry-run.** `resolveEntry` / `resolveManifestEntries`
-  resolve each entry against `loadResolveCtx()` (engines, languages,
-  books, apps, and the active production/development item sets) and return
-  per-entry `{ valid, development, problems[], packs[], appId, title }`.
-  `POST /api/admin/manifests/validate` runs this without saving so the
-  editor can badge `broken` (unknown engine/language, missing tier on the
-  channel, or a pin that no longer exists / is not eligible for the
-  entry's channel) and `dev pack` (resolves to development content).
-  `summarizeManifests` feeds the list view's entry / dev / broken counts.
-- **Device-facing document.** `buildStaticManifest` emits the exact
-  `web_apps` / `zips` shape as `/api/manifest` — `valid: false` entries
-  are dropped (never served half-built), `development: true` is stamped
-  on dev-resolving entries (static manifests are NOT channel-filtered
-  server-side). The app shows such entries with a DEV badge on the tile;
-  it does not hide them. The document also carries `manifestId`, `name`
-  and `type`. `version` is the record's `updatedAt` as `YYYY.MM.DD`.
-- **Seeding — manual script only, advisory-locked, deduped.**
-  `seedLanguageManifests()` (run only via
-  `npx tsx scripts/seed-language-manifests.ts`; the old CMS button, seed
-  endpoint, and boot-time auto-seed were removed — manifests are
-  hand-curated now) creates one
-  language manifest per production language that lacks one, from what
-  `buildManifest("production")` emits — **idempotent** (skips languages
-  already covered). It takes a **Postgres session advisory lock**
-  (`SEED_LOCK_KEY`, checked out on a dedicated pooled client) so two
-  concurrently-booting backend processes can't double-seed a
-  check-then-insert race, and first runs `dedupeLanguageManifests()`
-  which drops duplicate language rows left by past races — keeping the
-  **oldest** row per `langCode` and only deleting rows still marked
-  `updatedBy = "seed"` (a hand-edited manifest is never dropped).
-- **DB uniqueness guard.** Beyond the app-layer `assertLanguageUnique`
-  check and the advisory lock, the schema enforces a **partial unique
-  index** `manifests_language_lang_code_unique` on `(type, langCode)
-  WHERE type = 'language'` — at most one language manifest per code even
-  if a future code path bypasses the guards. A raw `23505` violation is
-  translated back into the same friendly "already exists" error by
-  `rethrowLanguageUniqueViolation`.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 #### 6.9c Languages tab (`server/contentStore.ts`, `server/adminUi.ts`)
 
-**Scope: CMS server.** This subsection describes the content management server in `server/`, not the mobile app.
-
-The `languages` table is the **canonical source of truth** for which
-language codes the CMS knows about; content uploads may only target a
-code that already exists here (§6.9, MCP + web upload rejection).
-
-- **Listing + counts.** `GET /api/admin/languages` returns every
-  language joined with `languageGameCounts()` — per-language
-  `gamesInProduction` / `gamesInDevelopment`, where a "game" is a
-  distinct `(engine, book, lang)` tile that has language content and
-  counts as production when any of its lang items is in production.
-- **Add (staff only).** `POST /api/admin/languages` validates the code
-  (`^[a-z0-9][a-z0-9-]*$`, lowercased) and requires a display name;
-  `createLanguage` inserts with `tagId` / `languageInEnglishName`
-  defaulted to the display name and `onConflictDoNothing` (throws
-  "already exists" on a taken code). The **Lang Code is immutable** once
-  created.
-- **Edit (staff only).** `PUT /api/admin/languages/:code` →
-  `updateLanguage` touches **only** Display Name, Native Name, and
-  Description; it **never rewrites `tagId` or `languageInEnglishName`**,
-  so a CMS edit can't silently change other manifest fields on devices.
-- **Delete (staff only, zero-content).** `DELETE /api/admin/languages/:code`
-  → `deleteLanguage` refuses (with a production/development item count)
-  when any `kind: lang` content item still references the code, and
-  otherwise removes the row (dropping it from the upload + manifest
-  dropdowns).
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 #### 6.9d Startup schema guard (`ensureSchemaUpgrades`)
 
-**Scope: CMS server.** This subsection describes the content management server in `server/`, not the mobile app. The paragraphs after the first one (auth and roles, auto-add manifest, admin UI, MCP interface, seeding) are also CMS server only.
-
-Schema is applied by `drizzle-kit push` in development, but the deployed
-database has **no automatic migration step** (the Replit post-merge hook that
-force-pushed the schema was retired with the host), so additive columns are
-ensured at boot before routes serve. The rule for schema changes is therefore:
-edit `shared/schema.ts` **and** add an idempotent statement to
-`ensureSchemaUpgrades()`; `npm run db:push` against Cloud SQL (through the
-Auth Proxy, `npm run db:proxy`) is a deliberate operator action, never part of
-a deploy. `server/index.ts` calls `ensureSchemaUpgrades()`
-first in the startup IIFE; it runs
-`ALTER TABLE languages ADD COLUMN IF NOT EXISTS description text NOT NULL
-DEFAULT ''` (idempotent), which is what makes the v2.12 `languages.description`
-column safe on an already-deployed database.
-
-**Auth + roles (`server/auth.ts`).** Google OAuth / OpenID Connect. An
-`@curiouslearning.org` email signs in automatically and is **staff**;
-any other email may sign in only if present in `allowlist` and is
-**non-staff**. Staff can promote development→production, demote
-production→development and add/remove
-allowlist entries; non-staff can upload (into development) and view
-inventory but cannot promote or edit the allowlist. OAuth secrets live
-in the secrets manager. The `/admin/auth/callback` handler treats two
-conditions as **stale attempts, not server faults**, and answers each with a
-302 to `/admin/auth/login` so the operator simply signs in again: a `state`
-that does not match the pending session state (a second sign-in started in
-another tab overwrote it, or the session expired), and a token exchange that
-Google rejects with `invalid_grant` (the authorization code was already
-consumed — Google issues each code exactly once, so reloading or navigating
-back to the callback URL replays a spent code). Any other token-exchange
-failure is still logged as `[auth] callback error` and returned as 500.
-
-**Auto-add manifest on language upload (`server/autoAddManifest.ts`).**
-Every allowlist row carries an `autoAddManifest` id, set on the Allowlist
-tab ("Auto-add manifest" column) and defaulted at boot and at row
-creation to the protected all-development manifest. Whenever that user
-uploads a **language pack** — through the web form (`POST
-/api/content/lang`) **or** through the MCP `upload_language_pack` tool on
-a personal token they own — the server appends a development-channel
-entry `{engineSlug, bookSlug, langCode, channel: "development",
-pinnedVersion: null, cacheable: true}` for the uploaded tile to that
-manifest, skipping an entry that already matches the tile (a re-upload
-creates a new version but never a duplicate entry). Both upload paths
-call the same `autoAddUploadedLanguagePack()` helper so they cannot
-drift; the MCP path resolves the manifest from the **token owner's**
-allowlist row, not from any shared identity. Engine and core uploads do
-not auto-add. Rules: a `language` manifest only accepts its own
-`langCode` (a mismatch is silently skipped); when the configured target
-is the protected all-development manifest the entry is not hand-appended
-— the post-upload reconciliation owns that manifest and `autoAdded`
-reports whether reconciliation surfaced the tile; a user whose setting
-was cleared to null gets no auto-add; an identity with no allowlist row
-falls back to the protected manifest. The append is non-fatal (logged,
-upload still succeeds) and reconciliation of the protected manifest
-always runs. Deleting a manifest re-points every allowlist row that used
-it back to the protected manifest. Responses report the outcome: the web
-route returns `{ ok, item, autoAdded }`, the MCP tool returns the item
-plus `autoAdded` and `autoAddManifestId`.
-
-**Admin UI (`server/adminUi.ts`, served at `/admin`).** Signed-in
-single-page dashboard with six tabs — **Inventory**, **Manifests**,
-**Languages**, **Upload**, **Publish**, **Allowlist** (Allowlist visible
-to staff only):
-- **Inventory** — tree engine → (core →) lang, each item tagged
-  development/production with version + size; a promote control on
-  development items and a demote control on production items (staff only;
-  demote confirms via the dry-run cascade preview). Each item line shows
-  its version notes when present; staff see an inline edit control that
-  prompts for new notes and saves via `PATCH /api/content/:id/notes`.
-- **Manifests** — the static-manifest editor (§6.9b). Lists every
-  manifest with entry/dev/broken counts (there is no seed button —
-  seeding is the manual script, §6.9b). The editor depends on the
-  manifest `type`:
-  - **`language` manifests** use a per-language **content checklist**:
-    every content combo in the inventory for the manifest's language
-    appears as a row with an **Include** checkbox (no "Add content
-    entry" panel and no per-entry Remove buttons). Ticking includes the
-    app with defaults (channel `production`, track latest, cacheable);
-    unticking removes the entry but stashes its settings for the editor
-    session so re-ticking restores them. Entries that no longer match
-    inventory stay visible as "(not in inventory)" rows so they can be
-    unticked. Each included row has an inline **Edit** expansion (title
-    override, user type, channel, pinned lang version, cacheable) with a
-    per-row **Save**; the pinned-version control is a dropdown of "track
-    latest" plus retained versions annotated with status + version notes
-    (a vanished pin shows "missing!"). Checklist changes persist
-    immediately on saved manifests and every change re-runs the
-    validation dry-run.
-  - **`other` manifests** keep the ordered entry-list editor: an "Add
-    content entry" panel, per-entry move/Remove controls, and inline
-    per-entry fields (title override / user type / channel / pinned
-    version / cacheable).
-  In both editors the validation dry-run badges each entry `broken`
-  (with the resolver's problem list) or `dev pack`; switching an entry
-  to the development channel requires a double confirmation.
-- **Languages** — the canonical language list (§6.9c): per-language
-  production/development game counts, staff-only add/edit (Lang Code
-  immutable / not editable when editing) and staff-only delete (only at
-  zero content).
-- **Upload** — upload forms for a new core game (two-tier or book) and
-  for a language pack; the language-pack form picks the code from a
-  dropdown driven by the Languages tab. Every upload form has an
-  optional "Version notes" field stored on the uploaded item.
-- **Publish** — the static publishing controls (§6.9e, UISPEC S7):
-  bucket/CDN status, "Rebuild CMS bucket artifacts", and the staff-only
-  "Publish to PUBLIC bucket".
-- **Tokens** — personal MCP token management (see *MCP interface*
-  below): a create form (name + upload/edit permission, contributors
-  capped to upload), the caller's own tokens with delete, and for admins
-  an "All tokens" card that can delete anyone's token. Pressing **Create
-  token** with an empty name does not call the API: the message "Give the
-  token a name" is written in red (`var(--danger)`) into a `role="alert"`
-  line (`#tk-create-error`) directly to the right of the button, focus
-  returns to the name field, and the line clears as soon as the user
-  types. This validation error is **not** shown as a toast — the
-  bottom-of-window toast was easy to miss. Creating a token
-  opens a one-time **reveal dialog** (`#tkreveal-ov`) showing the raw
-  value with a **Copy token** button (`#tkreveal-copy`). The button gives
-  in-place feedback: on success it turns green and reads "✓ Copied!" for
-  about 2 s and a `role="status"` line beside it
-  (`#tkreveal-copy-status`) reads "Token copied to clipboard"; the shared
-  toast fires too and is stacked above the modal overlay (`z-index` 100 vs
-  50) so it is not hidden behind the dialog. Copy uses the async
-  Clipboard API, falls back to selecting the token and
-  `document.execCommand('copy')` in non-secure contexts (plain-http LAN
-  use), and if both fail leaves the token text selected with the status
-  line "Copy failed — the token is selected, press Ctrl+C / ⌘C to copy
-  it". Closing the dialog clears the value and resets the button.
-- **Allowlist** — allowlist management (staff only): per-row role
-  selector and the **Auto-add manifest** selector (every stored manifest,
-  language manifests suffixed with their code) that chooses where that
-  user's language uploads are auto-added (§6.9 Auto-add manifest).
-
-**MCP interface (`server/mcp.ts`, served at `/mcp`).** The shared
-`MCP_API_KEY` credential is retired. `/mcp` accepts only personal tokens
-created in the CMS admin **Tokens** tab: `crmcp_` + 48 hexadecimal
-characters, shown once, with only the SHA-256 digest stored. Clients send
-the token as `Authorization: Bearer <token>` or `x-api-key`. Every request
-re-checks the token owner's current allowlist membership and role.
-Upload-permission tokens may upload and read; promote, demote, notes, and
-manifest edits require edit permission. Tools mirror the API:
-`list_inventory`, `upload_core_game`, `upload_language_pack`,
-`promote_content`, `demote_content`, `update_version_notes`,
-`list_manifests`, `get_manifest`, `update_manifest`.
-`upload_language_pack` auto-adds the uploaded tile to the **token
-owner's** auto-add manifest exactly as the web upload form does (§6.9
-Auto-add manifest) and returns the item plus `autoAdded` /
-`autoAddManifestId`. The two upload
-tools accept an optional `versionNotes` string (stored on the new item,
-like the web upload forms) and `update_version_notes({ itemId,
-versionNotes })` edits notes post-upload via the same
-`updateVersionNotes` path as `PATCH /api/content/:id/notes`.
-`update_manifest` entries accept `pinnedVersion`, resolvable against
-retained versions (§6.9b). `demote_content({ itemId, dryRun? })`
-mirrors the admin demote exactly (same `demoteContentItem` code path):
-engine/core demotions cascade to dependent production items, and
-`dryRun: true` returns the impact preview (`item`, `cascaded[]`,
-`cascadedCount`) without changing anything.
-
-Large files use token-owned `begin_upload` / `upload_chunk` sessions:
-200 MB maximum per file, 16 MB maximum decoded chunk, sequential chunks,
-and expiration after 60 minutes of inactivity.
-
-**MCP uploads reject unknown language codes.** `upload_language_pack`
-(like the web `POST /api/content/lang`) reads `listLanguages()` and
-throws `Unknown language code "<code>". Languages are managed by humans
-in the CMS Languages tab; valid codes: …` when the `langCode` is not in
-the canonical `languages` table. Uploads can **no longer create a
-language as a side effect** — a language row must first be hand-created
-in the CMS Languages tab (§6.9c).
-
-**Seeding production content (`scripts/seed-prod-content.mjs`).** A fresh
-deployment starts with an **empty catalog** — no `content_items`, so
-`/api/manifest` returns zero web apps, `/admin` shows an empty inventory
-tree, and the device's onboarding "Online?" gate treats the empty
-manifest like a connectivity failure ("You need to be online to
-continue"). Both symptoms are the same root cause: nothing has been
-uploaded to the production DB + object-storage bucket yet. The seeder
-populates a **live** deployment by calling its own authenticated REST API
-over HTTPS (never writing the prod DB directly): for every logical item
-it `POST`s to `/api/content/{core,book,lang}` (uploads land in
-`development`) and then `/api/content/:id/promote`. It is built to survive
-interruption:
-
-- **Idempotent / resumable.** It reads `/api/inventory` first and skips
-  any logical item already in `production`; an item stuck in `development`
-  from a prior partial run is promoted rather than re-uploaded. A local
-  `.seed-progress.json` checkpoint (overridable via `SEED_PROGRESS`)
-  records every logicalKey finished this run so a process killed
-  mid-way resumes instead of restarting from item 1 (each key
-  is checked against the checkpoint before any work).
-- **Phased ordering.** Engine (engine-row) uploads run **first and
-  serially** (they create the engine rows other tiers reference), then
-  core (book) packs, then per-language packs — so a language pack is
-  never promoted before the tiers it depends on exist.
-- **Bounded concurrency.** Within a phase, cores and langs fan out
-  through a small worker pool sized by `CONCURRENCY` (default `1`), so a
-  re-seed of the large ZIP set can be sped up without overwhelming the
-  live deployment.
-- **Retry / backoff.** Each authenticated HTTPS call retries on network
-  blips and retryable statuses with backoff (honoring `Retry-After`),
-  so transient failures don't abort the whole run.
-- **`FORCE` re-seed.** `FORCE=1` uploads a fresh content-item version for
-  every logical item and promotes it, ignoring existing production rows —
-  required after a blob-backend change (e.g. switching from the ephemeral
-  local-FS store to the bucket) so every production row points at a
-  `storageKey` that actually exists in the new store. Versioning makes
-  this safe: promote demotes the stale prior version.
-- **`DRYRUN`.** Prints the upload plan without touching the network.
-
-Configured via `SEED_TARGET` (the deployment URL) and `MCP_API_KEY`,
-where the latter now holds a personal `crmcp_…` token with edit permission,
-not the retired shared key.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 #### 6.9e Static publishing pipeline (`server/staticPublisher.ts`, `server/r2Store.ts`)
 
-**Scope: CMS server.** This subsection describes the content management server in `server/`, not the mobile app. Two parts bear on the app: the `static/` artifact paths in the list below, which the app requests (the authoritative list of what it requests is §14.4), and the last paragraph, *Serving + client consumption*, whose second half is app behaviour.
-
-Devices do not fetch runtime content from the live API in production —
-they read **static artifacts from a bucket**. Content flows
-**dev upload → promote → CMS-bucket rebuild → staff Publish to the
-PUBLIC bucket**; promotion makes content current *in the CMS*, but
-**nothing reaches production devices until a staff Publish** copies the
-artifacts into the PUBLIC bucket that production builds read from.
-
-**CMS-bucket rebuild (`rebuildAllStatic`).** Materializes every
-device-facing artifact under a `static/` prefix in the CMS bucket:
-
-- `static/manifests/index.json` + one document per manifest (§6.9b);
-- the legacy global manifests for both channels (`static/manifest.json`
-  for production, which the app requests at every start, and
-  `static/manifest-development.json`, which the app never requests);
-- `static/video-embed.html` (legacy intro-video embed page, no longer
-  consumed by the app — §5.5);
-- `static/icons/<itemId>.png` — icons under a **stable per-item key**
-  that is overwritten in place when an icon is re-uploaded;
-- `static/packs/<itemId>/manifest.json` + `static/packs/<itemId>/files/…`
-  — per-file pack content, **immutable** (a new version is a new itemId);
-- `static/catalog.json` — the full key → `{size, md5}` index, always
-  rewritten last.
-
-The rebuild is **incremental** (md5-compares and skips unchanged keys),
-**deletes** keys no longer produced, runs writes through a small worker
-pool, is **single-flighted** (a second trigger while one runs is a no-op),
-and **checkpoints the catalog every ~50 writes** so an interrupted run
-resumes instead of restarting. `scheduleStaticRebuild(reason)` debounces a
-rebuild ~3 s after **every CMS mutation** (uploads, promote/demote,
-manifest edits, MCP calls), so the CMS bucket tracks the CMS
-automatically.
-
-**Publish (`publishToPublicBucket`).** Staff-only. Runs a rebuild first,
-then diffs the CMS catalog against the PUBLIC bucket's catalog and syncs:
-copies changed/new keys, deletes removed keys, writes the PUBLIC catalog,
-and reports `{copied, upToDate, deleted, total, ms, ok}`. While syncing it
-collects every **mutable** key it touched and, when CDN purge is
-configured, purges those paths (non-fatal — `cdnInvalidated` /
-`cdnError` on the summary).
-
-**Purge / immutability rules (`isMutableArtifact`).** Manifests, icons,
-`catalog.json`, and `video-embed.html` are mutable (same key, new bytes —
-they MUST be in the purge set; icons especially, since they share a
-stable key). `catalog.json` is always rewritten, so it is added to the
-purge set whenever anything was copied or deleted. Pack files are
-immutable and are never purged.
-
-**Background jobs + status.** Rebuild and publish both run
-**fire-and-forget in the background**: `POST /api/admin/static/rebuild`
-(auth) and `POST /api/admin/static/publish` (auth + staff) return **202
-immediately**, and `GET /api/admin/static/status` (auth) reports each
-job's `{running, startedAt, finishedAt, lastResult}` alongside CMS/PUBLIC
-backend + artifact counts, `baseUrl`, `cdnEnabled`, and `publicBaseUrl` —
-so admin buttons poll status and can never hit a browser timeout, no
-matter how large the library is. Concurrent POSTs single-flight into one
-run.
-
-**Delivery reconciliation contract (R-21).** PostgreSQL is authoritative;
-catalogs, object stores, timers, and process memory are derived state and may
-never be used to infer that a newer database revision was delivered. Every
-mutation commits a monotonic DB revision and enqueues a request carrying its
-reason. Safe item/manifest changes may request `targeted` reconciliation;
-structural changes and every manual rebuild request `full`. Manual full means a
-fresh reconciliation request against a new database snapshot, not “continue
-the old checkpoint.” Checkpoints can optimize writes only after the new request
-has established its snapshot and may never make the result claim an older
-revision.
-
-Requests have stable `requestId`s. A worker serializes their snapshot/order;
-new requests arriving during a run remain queued, with all pending reasons,
-and trigger a following pass. Coalescing may widen targeted requests to full
-and combine adjacent revisions but cannot discard a reason or revision.
-Completion writes a stable `completionId`, represented DB revision, scope,
-start/finish times, and result atomically after `static/catalog.json` is
-committed last. Thus a completion guarantees every request/revision through
-that represented revision is reflected in the complete CMS artifact set; it
-does not guarantee later revisions. PUBLIC publish consumes only a completed
-CMS revision and reports that represented revision.
-
-**PUBLIC publish job ownership and coalescing.** One publish job at a time
-owns the durable PUBLIC state (`static_delivery_state.public_*`), guarded by
-the `PUBLIC_PUBLISH_JOB_LOCK` session advisory lock, so overlapping requests
-from the same or different backend processes never copy concurrently. A job
-that acquires the lock first checks whether it is already covered: it is
-satisfied by the previous publish — returning that publish's stored summary
-without copying — only when that publish **finished after this job was
-requested** and PUBLIC already represents the newest CMS revision
-(`latest_requested_revision = cms_represented_revision ≤
-public_represented_revision`). Both sides of the "finished after requested"
-comparison are stamped on the **database clock** (the request moment is read
-with `now()` on the job's own connection before it waits for the lock, and
-`public_finished_at` is written with `now()`); the application clock is never
-consulted, so a database clock running ahead of the app (routine for a
-containerised or managed Postgres) cannot make a fresh request look already
-covered. Consequently a publish requested after the last finish always runs
-in full — the catalog is rewritten and missing PUBLIC objects are repaired —
-even when nothing changed in the CMS.
-
-`GET /api/admin/static/status` exposes the aggregate delivery state
-`current | queued | rebuilding | failed`, scope, request/completion IDs,
-phase/current item, pending reasons, timestamps, useful error,
-`representedRevision`, and `latestDbRevision`, alongside legacy rebuild and
-publish fields during migration. State is `current` only when represented and
-latest revisions agree and no request is pending. Failure is durable and
-visible until a later successful completion; startup recovers queued/running
-requests from DB state, detects an incomplete completion, and retries safely.
-Retry and `POST /api/admin/static/rebuild` create a fresh full request.
-
-`server/adminUi.ts` owns exactly one authenticated-shell poll loop and at most
-one status fetch in flight. It renders the global banner on all tabs, updates
-Publish detail from the same response, stops on logout/session expiry, and
-preserves existing authorization: every authenticated role can read status;
-only existing editor/admin roles can manually reconcile/retry/publish.
-
-**Hand-managed media (`media/` prefix, `scripts/upload-public-media.ts`).**
-The publisher owns everything under `static/` in the PUBLIC bucket and
-reconciles it against the CMS catalog on every Publish, so media that the
-CMS does not manage lives under a sibling top-level
-`media/` prefix that no publish, rebuild, or purge ever touches. The only
-object uploaded this way so far is the onboarding intro video
-`media/onboarding/intro-v1.mp4`. **The app no longer requests it**: no
-code in `app/`, `components/` or `lib/` refers to that key or to any other
-`media/` object, and the app plays no video (§14.4). The object and the
-upload script remain. Keys are
-**versioned and immutable**: `npm run public:media:upload -- --file <mp4>
---key media/<dir>/<name>` (the publisher R2 key pair fetched from Secret
-Manager by `scripts/with-secrets.sh`) refuses
-keys outside `media/`, refuses to overwrite an existing key without
-`--force`, uploads with the key's MIME type and
-`public, max-age=31536000, immutable`, then verifies through the CDN
-base (200, content-type, immutable cache-control, byte-range `206`). A
-new cut is a new key — never an
-overwrite and never a CDN invalidation. (The app's `INTRO_VIDEO_KEY`
-constant that used to name the current key no longer exists.) Encoding guidance: H.264
-Main/AAC, ≤720p, `-movflags +faststart` so metadata precedes the media
-and playback starts on the first range request.
-
-**PUBLIC bucket = Cloudflare R2 (`server/r2Store.ts`).** The R2 backend
-activates only when the four Cloudflare env vars are set
-(`CLOUDFLARE_ACCOUNT_ID`, R2 access key id/secret, bucket name);
-otherwise a local-filesystem stub stands in for dev. Per-key
-`Cache-Control` on upload: pack files **1 year immutable**, icons
-**24 h**, manifests/catalog/video-embed **60 s**, anything else
-`no-store`; pack HTML is uploaded as `application/octet-stream` (§6.9
-platform-injection rationale). CDN purge (`invalidateCdnPaths`) calls the
-Cloudflare zone purge API in chunks of **30 URLs per call** and requires
-`CLOUDFLARE_ZONE_ID` + `CLOUDFLARE_CACHE_PURGE_TOKEN` +
-`EXPO_PUBLIC_PUBLIC_BUCKET_BASE_URL`. **Zone purge only works with a
-custom domain fronting the R2 bucket** — production PUBLIC content is
-served from `https://crparentcontent.curiouslearning.net`; the `r2.dev`
-subdomain cannot be
-zone-purged, and it also lacks CORS headers, so **web previews against
-r2.dev fail while native devices work fine**. When purge is not
-configured, publishes still succeed and edge caches simply expire on the
-TTLs above (60 s manifests / 24 h icons). Configure bucket CORS with
-`npm run public:cors:configure` and verify it with
-`npm run test:public-cors`. Validate purge behavior with
-`npx tsx scripts/test-cdn-invalidation.ts` (dry run) or `--live`.
-
-**Serving + client consumption.** `GET /static/*splat` serves the CMS
-bucket's artifacts byte-for-byte off the API origin (pack HTML as
-octet-stream), so the CMS bucket is always reachable even without a
-bucket URL. On the device (app behaviour), `lib/contentBucket.ts` +
-`lib/query-client.ts` pick the **active bucket base**: the PIN-gated
-developer "Use CMS bucket" switch selects CMS vs PUBLIC. The default is
-**PUBLIC**; CMS is the persisted, PIN-gated staff QA override. The
-environment variables behind each base and their fallback order are in
-§14.4. Crucially, `resolveContentUrl` **re-roots any URL containing a
-`static/` path onto the bucket base at consumption time** — the absolute
-base a server baked into static JSON is irrelevant, so artifacts are
-bucket-portable and a single publish serves every configured domain.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 #### 6.9f Hosting and runtime (Google Cloud, since 2026-09-05)
 
-**Scope: CMS server.** This subsection describes the content management server in `server/`, not the mobile app.
-
-The CMS moved from Replit to Google Cloud on 2026-09-05 (decision record:
-`docs/cms-hosting-migration-assessment.md`; resource names, IAM, secrets, and
-the cutover record: `docs/handoff/gcp-migration-runbook.md`). Nothing was
-installed in the field that read from the Replit host, so this was an
-export-and-cutover, not a live migration.
-
-- **Compute.** Cloud Run service `crparent-cms` (project `crparent-cms`,
-  `us-central1`), built by Cloud Build from the repo `Dockerfile` into
-  Artifact Registry. The image contains only the esbuild server bundle
-  (`server_dist/index.mjs`, not committed) and production dependencies; the
-  Expo landing-page static build the Replit deployment produced is not
-  included, so `/` still renders from `server/templates` but the Expo Go
-  `/manifest` route returns 404. `scripts/deploy-cms.sh` is the single deploy
-  entry point; it judges the Cloud Build step by Cloud Build's own exit status
-  and aborts before `gcloud run deploy` when the build fails, so a failed or
-  unauthenticated build can never roll out an image that was not pushed.
-  Sizing: 1 vCPU with CPU always allocated, 2 GiB memory, request
-  concurrency 80 per instance, 0–3 instances, 300 s request timeout. The
-  admin Inventory tab fetches every tile icon at once (60+ parallel
-  `/api/content/icon/:id` requests) and the game preview loads ~30 assets in
-  a burst, so per-instance concurrency must stay well above those bursts:
-  with the earlier 40 × 2 setting, Cloud Run aborted requests with
-  `The request was aborted because there was no available instance` (HTTP
-  500, zero latency) while a second instance was still cold-starting
-  (2026-09-08 incident).
-- **Data.** Cloud SQL PostgreSQL 16 (`crparent-cms-pg`, database `crparent`)
-  reached through the Cloud SQL connector (unix socket) in production and the
-  Auth Proxy locally. Editable CMS bucket `gs://crparent-cms-editable`, keys
-  identical to the former Replit bucket. The device-facing PUBLIC bucket
-  remains Cloudflare R2 `curious-reader-parent-public` behind
-  `https://crparentcontent.curiouslearning.net/`.
-- **Configuration contract.** Identifiers are plain env vars
-  (`CMS_DEPLOYMENT=production`, `GCS_CMS_BUCKET`, `PUBLIC_API_BASE` and
-  `CMS_BUCKET_BASE_URL` = `https://cms.curiouslearning.net` — a constant in
-  `scripts/deploy-cms.sh`, never taken from `.env` where the same names hold
-  the local server's URL,
-  `PUBLIC_BUCKET_NAME`, `GOOGLE_CLIENT_ID`). Secrets (`DATABASE_URL`,
-  `SESSION_SECRET`, `GOOGLE_CLIENT_SECRET`, both R2 key pairs — key ids as
-  well as secret keys — the Cloudflare account id, zone id and purge token)
-  are Secret Manager secrets mounted as env vars for the runtime
-  service account, which holds only Cloud SQL Client, object admin on the one
-  bucket, secret accessor, and log writer. No service-account keys exist.
-  The env-var to secret mapping is the checked-in `scripts/secrets.manifest`
-  (`runtime` rows are mounted by `scripts/deploy-cms.sh`; `tooling` rows are
-  fetched only on demand by local tooling), so the deploy script and local
-  tooling cannot disagree about a secret's name.
-- **Identity.** Google sign-in uses an OAuth client in the same project
-  (External audience; staff sign in with `@curiouslearning.org` accounts);
-  redirect `https://cms.curiouslearning.net/admin/auth/callback`.
-  `cms.curiouslearning.net` is a Cloud Run domain mapping with a DNS-only
-  CNAME in the Cloudflare `curiouslearning.net` zone and a Google-managed
-  certificate.
-- **Platform endpoints.** `GET /health/live` (process up) and
-  `GET /health/ready` (database ping, both object stores resolvable; 503 while
-  draining) are mounted before auth. The Cloud Run startup probe targets
-  `/health/ready`. `SIGTERM`/`SIGINT` stop accepting connections, let in-flight
-  requests finish, close the pg pool, and exit within `SHUTDOWN_GRACE_MS`
-  (8 s); interrupted rebuild/publish jobs are recovered from the durable
-  ledger on the next start (§6.9e). `server/db.ts` bounds the pool
-  (`PG_POOL_MAX` 8, idle 30 s, connect timeout 10 s).
-- **Timestamps.** Every timestamp column is `timestamp without time zone`
-  holding UTC values written by `now()`. `server/db.ts` sets
-  `pg.defaults.parseInputDatesAsUTC` and a UTC parser for `TIMESTAMP`, so raw
-  `pool.query` Date parameters and results agree with the database regardless
-  of the process time zone (Drizzle-mapped columns were already UTC). The
-  runtime image also pins `TZ=UTC`.
-- **Development.** Shared, non-secret defaults live in the **tracked**
-  `.env.defaults` (local `DATABASE_URL`, store directories, a development
-  `SESSION_SECRET`, the public OAuth client id, localhost base URLs, the PUBLIC
-  bucket name and the GCP identifiers); an optional gitignored `.env` holds
-  personal overrides and wins. The `*:local` npm scripts load both with
-  `node --env-file=.env.defaults --env-file-if-exists=.env`, so a fresh clone
-  runs with no `.env`. Neither file ever holds a production secret:
-  `scripts/with-secrets.sh --check` (`npm run verify:env`, also run by
-  `scripts/deploy-cms.sh`) fails when any manifest row marked `forbid` appears
-  in either file, live or commented out. Commands that need a
-  secret run through `scripts/with-secrets.sh --only VAR -- <cmd>`, which reads
-  it from Secret Manager with the developer's own gcloud credentials and
-  exports it into that child process only: `server:dev:local` fetches
-  `GOOGLE_CLIENT_SECRET` (`--optional`, so the server still starts without
-  access and only CMS sign-in fails), `public:media:upload` fetches the
-  publisher R2 key pair (`CLOUDFLARE_R2_ACCESS_KEY_ID`,
-  `CLOUDFLARE_R2_SECRET_ACCESS_KEY`), `public:cors:configure` fetches the admin
-  pair, `firestore:verify` fetches `FIREBASE_SERVICE_ACCOUNT`. Because the R2
-  key pair exists only inside the upload command, neither the local server nor the test suite can select the
-  production PUBLIC bucket. Every npm script that runs Node locally (tests,
-  typecheck, verify, the `*:local` runners and everything behind
-  `scripts/with-secrets.sh`) goes through `scripts/ensure-node.sh`, which
-  activates the `.nvmrc` version via nvm for that process when the shell's
-  default Node differs and fails with instructions when it cannot;
-  `scripts/verify-install.mjs` rejects a wrong Node version as a backstop.
-  `server:build` is the exception: it also runs inside the Docker build, which
-  copies no `scripts/`, and esbuild is indifferent to the Node version.
-  `npm run db:proxy` opens the Auth Proxy on `127.0.0.1:5433`;
-  `docker compose up -d` provides a local PostgreSQL for the integration
-  suite (TESTSPEC §5.7). Development still requires explicit
-  `OBJECT_STORE_DIR` / `PUBLIC_OBJECT_STORE_DIR` local directories.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ## 6A. Locale-aware language shortlist (R-11)
 
@@ -3443,8 +2663,8 @@ surfaces this.
 
 This subsection is the contract between the app and whatever serves its
 content. **A replacement content server must reproduce everything in this
-subsection for the app to work unchanged.** How the current server
-produces these objects (§6.9) is not part of the contract. All requests
+subsection for the app to work unchanged.** How a server
+produces these objects is not part of the contract. All requests
 are plain unauthenticated HTTP `GET`s with no custom headers; the answers
 are read as JSON (manifests) or saved as raw bytes (pack files, icons).
 
@@ -4065,9 +3285,11 @@ is identifiable without a debugger.
 
 ### 15.8 Warehouse pipeline (BigQuery, one per project)
 
-**Scope: reporting backend and CMS server.** The BigQuery and Firestore
-setup lives in `scripts/telemetry/`; the Lit Coach endpoint at the end of
-this section lives in `server/`. None of it is app code.
+**Scope: reporting backend.** The BigQuery and Firestore setup lives in
+`scripts/telemetry/`. The Lit Coach endpoint at the end of this section is
+part of the CMS server of the source repository
+`tinsleygalyean/Curious-Learning-Deploy`, not of this repository; it is kept
+here for reference. None of it is app code.
 
 Server-side, not app code — recorded here as the operating contract. Each
 project (§15.0) has its own copy of this pipeline, with the same table names
@@ -4766,3 +3988,4 @@ retranslated from `en.json` before the next study build.
 - 2026-11-29 — Claude Code — Bump to v2.55: eight defects found in the code check fixed in the app and the text brought in line: suggested languages match on any bundled name and the list never repeats a language (§6A); the single avatar's mood follows that child's own play (§7A.3); the Block Outside Traffic caption says Default OFF (§11); reporting stamps are filled from launch (§15); the legacy pack fallback is tried only when the bucket base is the API origin (§14.4); the finalize pass keeps `icon.png` (§6.5).
 - 2026-11-29 — Claude Code — Bump to v2.56: Server-Free Mode is off by default (§3, §4, §11, §14); on first run a first language baked into the APK rules, online and offline, and a coach link's language from the Play install referrer applies only when none is baked, after a wait of up to 2 s, then the language screen with that language marked (§5, §7D.6, §15A.4).
 - 2026-11-29 — Claude Code — Bump to v2.57: moved to the app-only repository `cl_parents_app_expo`; §6.1 notes that the image-reference ratchet and the pack ZIPs stayed in the source repository. No app behaviour changed.
+- 2026-11-30 — Claude Code — Bump to v2.58: removed §3.0, §6.3 and §6.9–§6.9f, which described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`, leaving each heading with a removal note, and fixed the references to them in §1, §2, §3, §6, §6.2, §6.7, §14.4 and §15.8; §14.4 is unchanged in substance and no app behaviour changed.

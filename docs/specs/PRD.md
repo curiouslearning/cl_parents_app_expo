@@ -1,6 +1,6 @@
 # PRD — Curious Reader (Curious Learning Parent)
 
-**Status:** v1.37 (Server-Free Mode off by default and the first-run language rule, §6, S1, R-12, R-17, R-20, R-26; v1.36 avatar mood and pack fallback restated after the app fixes; v1.35 checked against the app code on `main` 2026-11-29 and corrected to the product as built; earlier status notes are in the change log) · **Last updated:** 2026-11-29
+**Status:** v1.38 (CMS-server passages removed from §6, R-21 and C1; v1.37 Server-Free Mode off by default and the first-run language rule, §6, S1, R-12, R-17, R-20, R-26; v1.36 avatar mood and pack fallback restated after the app fixes; v1.35 checked against the app code on `main` 2026-11-29 and corrected to the product as built; earlier status notes are in the change log) · **Last updated:** 2026-11-30
 
 ---
 
@@ -181,7 +181,7 @@ section of Settings, cuts a phone off from the content server:
   extracts each uploaded ZIP once into an immutable "pack" and the
   device downloads the pack's files directly into place — verified
   against per-file checksums, resumable, and with **no on-device unzip**
-  (DEVSPEC §6.5, §6.9a). Upstream teams still ship ZIPs (the CMS
+  (DEVSPEC §6.5, §14.4). Upstream teams still ship ZIPs (the CMS
   contract is unchanged); only the server-to-device leg changed. There
   is no on-device ZIP handling at all.
 - **APK-preloaded (Android).** A build can bake exact manifest documents
@@ -210,29 +210,15 @@ commit the new slot snapshot, then release content owned only by the old
 selection. Failure before commit leaves the old selection and files intact;
 files shared with the other selected slot are preserved.
 
-**Static publishing gate (production delivery) (CMS server).** In production, devices
+**Static publishing gate (production delivery).** In production, devices
 read all runtime content (manifests, pack files, icons) as **static
 artifacts from a public CDN-fronted bucket** (Cloudflare R2), not from
-the live CMS API. Every CMS change automatically regenerates the static
-artifacts in a staging "CMS bucket", but content only ships when an
-operator presses **Publish** in the admin CMS, which syncs the CMS bucket
-to the PUBLIC bucket — so promotion alone never changes what installed
-apps see, and operators get an explicit, reviewable "go live" moment.
-Rebuild and Publish run as background jobs with live status so the admin
-buttons work at any library size (DEVSPEC §6.9e, UISPEC S7).
-For the mobile app the part that matters is the first sentence: with
-Server-Free Mode off it reads published static files from the PUBLIC
-bucket (or, when staff turn on the Developer "Content Bucket" switch, from
-the CMS bucket).
-**(CMS server)** The CMS database is the delivery pipeline's source of truth. Every authenticated
-CMS tab carries one compact, persistent delivery-status banner so operators can
-see whether that database revision is current, queued, rebuilding, or failed
-without staying on Publish. Ordinary mutations request the smallest safe
-targeted reconciliation; a manual rebuild always requests a fresh full
-reconciliation. Requests are ordered, coalesced without losing their reasons,
-and considered complete only when the reported completion identifies the
-latest database revision represented by the generated CMS artifacts. Failed
-work remains visible and retryable from the banner and Publish detail.
+the live CMS API. With Server-Free Mode off the app reads published static
+files from the PUBLIC bucket (or, when staff turn on the Developer "Content
+Bucket" switch, from the CMS bucket); what it requests is DEVSPEC §14.4.
+How content is staged and published to that bucket is the CMS's concern;
+the text that described the CMS server of the source repository
+`tinsleygalyean/Curious-Learning-Deploy` was removed on 2026-11-30.
 
 ## 7. Key product requirements
 
@@ -258,7 +244,7 @@ work remains visible and retryable from the banner and Publish detail.
 | R-19 | **Withdrawn (v1.33, 2026-11-20).** The app sends **no notifications** of any kind and does not ask for the notification permission. It previously ran local pre-session reminders, lapse reminders and post-session follow-ups. In version 1.2.0 these reached 60% of installs, but about 1% were tapped, and parents whose phones received them used the app no more than parents who received none (24.4% against 25.0% returned on a second day; 5.9% against 6.3% returned after five idle days). The in-app parent notification badge (features doc P19) is a separate, unbuilt feature. |
 | R-18 | Ad-campaign conversion tracking: the app must report **nine engagement milestones** (`begin_play`, `ftm_level_1_complete`, `play_10_min`, `play_sessions_3`, `play_1_hour`, `habit_4_days_week`, `play_3_hours`, `play_10_hours`, `ftm_level_25`) to Firebase Analytics (→ Google Ads) and the Facebook SDK (→ Meta campaigns). The play-time, session, and habit milestones (including `habit_4_days_week`) count **child-only play** (`habit_4_days_week` fires the first time the **phone** is in habit under R-23: at least 5 minutes of child play on 4 of 7 consecutive days, over all children on the device) — time on the child home screen or in a game, sessions per child-area entry, and distinct child-play days — so parent time in Settings or onboarding can never fire an engagement milestone. Each milestone fires **exactly once per install** (fired flags persist across restarts), events queue offline in both SDKs and deliver on reconnect, and **no persistent advertising identifier (IDFA / AAID) is ever collected or transmitted** — compatible with the "appeals to children" store declaration. There is no App Tracking Transparency prompt anywhere on iOS; every Meta event carries Meta's Limited Data Use flag with advertiser-ID collection forced off; Android blocks the `AD_ID` permission at build time; Google Ads measurement uses modeled conversions; and iOS install attribution uses SKAdNetwork conversion values (aggregated, identifier-free) mapped from the nine milestones. The whole layer is **inert** on web / Expo Go and when the Meta App ID is still the build placeholder. | P4 |
 | R-20 | Identifier-free **install attribution**: on Android the app must capture the **Play Install Referrer exactly once per install** (first launch, fire-and-forget — never blocks startup; never re-fetched on later launches; the one place that waits for it is the first-run language screen on a build with no first language baked in, which is held back for at most 2 seconds, R-17) and classify the install as `google` (plain UTM parameters, Google Ads), `meta` (Facebook/Instagram — source in cleartext, campaign details AES-256-GCM-encrypted and decrypted with a build-time Meta decryption key; without the key the source is still recorded with the campaign marked unavailable, and a later build that ships the key retries decryption in place), `organic`, or `other`. Sideloads record `absent`; iOS/web/Expo Go record `unavailable` — no errors, no first-launch delay. The result (plus the `play`/`sideload`/`unknown` install source) must be reported as `install_source` + `install_referrer` fields on the install summary record (R-09) and as the `attribution` stamp on every telemetry document, and must be inspectable on-device via a read-only debug card. No advertising identifier is involved anywhere (consistent with R-18). | P4 |
-| R-21 | **(CMS server)** CMS delivery status must be globally visible to every authenticated role on every CMS tab and truthfully report current/queued/rebuilding/failed state, targeted versus full work, request/completion identity, phase/current item, pending reasons, start/finish times, actionable error, and the latest database revision represented. Editor/admin roles may open Publish detail, request a fresh full reconciliation, and retry failure; contributors retain read-only status. Mutation-triggered targeted work and manual full work must be ordered and coalesced without dropping later database revisions, and successful completion guarantees that all requests through the reported completion/revision are reflected in CMS artifacts. | P4 |
+| R-21 | Removed 2026-11-30. This requirement described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy` (delivery status in the CMS admin). | P4 |
 | R-22 | **Multiple learners on one device.** A device holds **one to four child profiles**; there is always at least one. Each child has their own avatar and their own **child ID**, separate from the device ID (`cr_user_id`), which is unchanged and still identifies the install. No two children on a device may use the same avatar: an avatar in use is not offered when adding a child. The first child is created by the onboarding journey's Choose Avatar screen (R-17); further children are added from the Parent home screen through the same avatar screen. A child can be removed from Settings after an "Are you sure?" confirmation; the last remaining child cannot be removed. Removing a child keeps everything already reported for them: their record is marked as removed (with the removal time) and stops updating, their usage summary stays on the device and remains visible in Settings so a field worker can see that the child existed and how much they used the app, and their avatar becomes available again. **Per child:** play time, sessions, daily usage, per-game usage, reading progress and in-game progress — a child continues their own game, never a sibling's — plus the summary records of R-09/R-15. **Per device:** the install record, ad-conversion milestones (R-18, counted over all children's play), language/manifest selection and downloaded content (there are no notifications, R-19). **Avatar mood** on the profile screen (excited after play today, impatient after play in the two days before, otherwise sleepy): each avatar's mood follows that child's own play, whether the phone has one child or several. A parent-targeted app opened from the Parent home screen counts for the **parent**, never for a child: its time and reports form a separate parent summary. No name, age, photo or other personal information is collected for a child. | P1, P2, P4 |
 | R-23 | **Habit tracking.** A day *qualifies* when there were at least **5 minutes of child play** on it (the child home screen or a game; parent time never counts). A learner is **in habit** on a day when at least **4 of the 7 days ending that day** qualify. The app must report, for **each child** and separately for the **phone as a whole** (the same rule applied to all children's play together — is the app being made available regularly): `in_habit` (yes/no), `days_in_habit` (the current unbroken run of in-habit days, 0 when not in habit), `longest_habit_days` (the longest such run ever; never decreases) and `habit_as_of` (the date it was calculated, so a record from a phone that has not been opened since can be treated as lapsed). The values are calculated on the device from its own daily play record, so they work offline and count existing history. They are reported in the summary data only (R-09); nothing is shown in the app. | P2, P4 |
 | R-24 | **Coach QR code.** A Lit Coach visiting a family must be able to take a small snapshot of use and progress off the phone **with no internet on either phone**. The **visit code**, shown in My Reading Coach on the Parent screen once the phone has a Lit Coach (R-26), therefore carries, as text, the phone's anonymous device ID plus: when the snapshot was made, the app version, install date, the two languages, the last day the server confirmed receiving a record, how many records are waiting or were dropped, the parent's own time and sessions, and the phone's habit status; and **for each child currently on the phone** (up to four): the first 8 characters of the child's ID, avatar, date added, lifetime play time and sessions, last day played, played / not played for each of the last 28 days, habit status, total book sessions, and Feed the Monster levels completed in each language. It carries no phone numbers or other personal details; the one exception is each child's **name**, which is included only when the parent has set one and has not switched off sharing (R-25). The same IDs and stored values are used as in online reporting, so a scan can be matched to the same child's online record. One ordinary QR code must be enough for four children. The format is a published contract for the Literacy Coach app (`docs/coach-qr-format.md`). The code can be forged by anyone who knows the format, so a scan is information, not proof. Scanning, storing and uploading are the Literacy Coach app's job and out of scope here. |
@@ -301,24 +287,11 @@ work remains visible and retryable from the banner and Publish detail.
   CMS server; it is never requested from a bucket.) With Server-Free Mode
   on (a Developer switch, off by default, §6) it requests no content at
   all. The app
-  stores no per-user state on the content server. The rest of this
-  constraint describes the CMS **(CMS server)**. The content server is a staff-only
-  CMS: it has a database, object storage, and a Google-login admin UI for
-  Curious Learning operators to manage content (DEVSPEC §6.9). Since
-  2026-09-05 it runs on Google Cloud (Cloud Run, Cloud SQL, Cloud Storage) at
-  `https://cms.curiouslearning.net`, owned by the organisation's own Google
-  Cloud organisation; the PUBLIC content bucket stays on Cloudflare R2 and
-  installed apps never depend on the CMS host at runtime (DEVSPEC §6.9f). The admin UI
-  includes a **Manifests** tab (operators curate the manifests devices
-  consume), a **Publish** tab (the staff-only "go live" control — §6
-  static publishing gate), and a **Languages** tab — a canonical, **human-curated list of
-  languages that is the source of truth for which content can be uploaded**:
-  each language row shows its production and development game counts, staff
-  can add/edit a language (Display Name, Native Name, Description; the Lang
-  Code is immutable) and delete a language only when it has zero content,
-  and the upload form picks its language from this list — uploads (web or
-  MCP) of an unknown language code are rejected, so languages are only ever
-  created by a human in the CMS.
+  stores no per-user state on the content server. The content server is a
+  staff-only CMS outside this repository, and installed apps never depend on
+  the CMS host at runtime. The rest of this constraint described the CMS
+  server of the source repository `tinsleygalyean/Curious-Learning-Deploy`
+  and was removed on 2026-11-30.
 - **C2** No cloud storage of child PII. No photos or biometric data are
   captured or stored (the former face-recognition feature was removed in
   2026-07; an on-device one-time cleanup deletes any legacy face data).
@@ -439,3 +412,4 @@ upward traceability.
 - 2026-11-29 — Claude Code — Bump to v1.35: checked against the app code and corrected: Server-Free Mode (on by default on Android) described in §6, S1, S6, R-11, R-12 and R-17; onboarding is the language screen then Choose Avatar (S1, M8); only the Developer section is PIN-gated (P2, R-04); per-game time is on Parent home (R-07); outside-traffic layers stated as built (NG1, R-05, K5, R-C); avatar mood with one child follows the phone's play (R-22); visit code screen does not state whether names are included (R-25); interface language fixed at build time and text still outside the string table listed (R-26, R-27); static-first content and both native modules (C1, C4); Replit leftovers listed as cleanup (R-10); CMS-only passages marked "(CMS server)".
 - 2026-11-29 — Claude Code — Bump to v1.36: avatar mood follows the child's own play with one child as well as several (R-22); the older pack path is tried only when the app reads straight from the CMS server (C1).
 - 2026-11-29 — Claude Code — Bump to v1.37: Server-Free Mode is off by default (§6, S1, S6, R-12, R-17, C1); a first language baked into the app rules on first run and a coach link's language applies only when none is baked, after a short wait for the Play Store (S1, R-17, R-20, R-26).
+- 2026-11-30 — Claude Code — Bump to v1.38: removed the text that described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy` (the §6 publishing and delivery-status paragraphs, the second half of C1, and R-21, whose row remains as a removal note), keeping the app sentences; no app behaviour changed.

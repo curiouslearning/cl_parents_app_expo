@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.63 (app-only repository `cl_parents_app_expo`: the pack ZIPs and the §3.6a ratchet were left in the source repository, client run 49 suites / 443 tests; v1.62: Server-Free default and first-run rules; device pass of 2026-11-29 recorded in §10.18; client run 50 suites / 572 tests; v1.60 checked against the tests in the repo on `main` 2026-11-29: inventory, commands and CI corrected; sections with no test file marked not automated; every section tagged app or CMS server; earlier status notes are in the change log) · **Last updated:** 2026-11-29
-**Trace targets:** PRD v1.37 · DEVSPEC v2.57 · UISPEC v1.39
+**Status:** v1.64 (CMS-server test sections §5.7 and §8.4–§8.6 removed, headings kept; v1.63 app-only repository `cl_parents_app_expo`: the pack ZIPs and the §3.6a ratchet were left in the source repository, client run 49 suites / 443 tests; v1.62: Server-Free default and first-run rules; device pass of 2026-11-29 recorded in §10.18; client run 50 suites / 572 tests; v1.60 checked against the tests in the repo on `main` 2026-11-29: inventory, commands and CI corrected; sections with no test file marked not automated; every section tagged app or CMS server; earlier status notes are in the change log) · **Last updated:** 2026-11-30
+**Trace targets:** PRD v1.38 · DEVSPEC v2.58 · UISPEC v1.40
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -19,15 +19,13 @@ unless a subsection explicitly overrides it.
 
 ## 1. Test inventory
 
-**Scope: app and CMS server.**
+**Scope: app.**
 
 | Layer | Tooling | Where | Run by |
 |-------|---------|-------|--------|
 | Client unit | Jest 29 + ts-jest (`jest.config.js`, `tsconfig.jest.json`; node environment; `roots` is `lib/`) | `lib/__tests__/*.test.ts` (39 files), `lib/crEvents/__tests__/*.test.ts` (9 files), `lib/milestones.test.ts` | `npm test` (the same as `npm run test:client`); CI |
 | Content pack integrity | Not in this repository: the pack ZIPs and the test that read them stayed in the source repository | §3.6a | Wherever the packs are built |
 | Suggested-language harness | Plain Node script | `scripts/test-suggested-languages.js` (§3.8) | By hand |
-| Server (CMS backend) | Jest + ts-jest (`jest.server.config.js`) against PostgreSQL | `server/__tests__/*.test.ts` (20 files); setup in `server/test-setup/` (§5.7) | `npm run test:server:docker`, locally before a pull request; not in CI |
-| PUBLIC CDN checks | `tsx` scripts that need real credentials | `scripts/smoke-public-content-cors.ts`, `scripts/test-cdn-invalidation.ts` (§8.6) | By hand |
 | Manual / device | Checklist | §10 | By hand on an Android phone |
 
 On 2026-11-29 the client run in this repository is **49 suites, 443 tests**, all passing. (The source repository ran 50 suites, 572 tests; the difference is the pack test of §3.6a.)
@@ -47,42 +45,42 @@ under its heading.
 test toolchain") runs on every pull request and on every push to `main`, on
 `ubuntu-latest` with Node 20.19.4. Its steps are `npm ci`,
 `npm run verify:lockfile`, `npm run verify:install`, `npm run test:client` and
-`npm run typecheck`. It does not run lint, the server suite, the
-suggested-language harness or the CDN checks.
+`npm run typecheck`. It does not run lint or the suggested-language harness.
 
 ### 1.1 Scope of each section
 
 Every section below starts with a scope line. "App" is the mobile app (`app/`,
-`components/`, `lib/`, `modules/`); "CMS server" is the Express server in
-`server/` and its publishing scripts.
+`components/`, `lib/`, `modules/`). Sections that described the CMS server of the source
+repository `tinsleygalyean/Curious-Learning-Deploy` were removed on
+2026-11-30; their headings remain and are marked "removed" below.
 
 | § | Title | Scope |
 |---|-------|-------|
-| 1 | Test inventory | app and CMS server |
-| 2 | Test environment | app and CMS server |
-| 3 | Unit tests | app (§3.1a: app and CMS server) |
+| 1 | Test inventory | app |
+| 2 | Test environment | app |
+| 3 | Unit tests | app |
 | 3.1 | `lib/offlineGames.ts` | app |
-| 3.1a | `lib/packDownload.ts` + `server/packStore.ts` | app and CMS server |
+| 3.1a | `lib/packDownload.ts` | app |
 | 3.2 – 3.30 | All other §3 subsections | app |
 | 4 | Native module tests | app |
 | 5 (5.1 – 5.6) | Integration tests | app |
-| 5.7 (5.7.1 – 5.7.8) | Server Jest layer | CMS server |
+| 5.7 (5.7.1 – 5.7.8) | Server Jest layer | removed 2026-11-30 (CMS server) |
 | 6 | End-to-end (web) | app |
 | 7 | End-to-end (Android) | app |
-| 8 | Pipeline tests | app and CMS server |
+| 8 | Pipeline tests | app |
 | 8.1 – 8.3 | Manifest generator, appId stability, include filter | app |
-| 8.4 | Server content CMS | CMS server |
-| 8.5 | Production seeder | CMS server |
-| 8.6 | PUBLIC CDN, CORS, and invalidation | CMS server |
+| 8.4 | Server content CMS | removed 2026-11-30 (CMS server) |
+| 8.5 | Production seeder | removed 2026-11-30 (CMS server) |
+| 8.6 | PUBLIC CDN, CORS, and invalidation | removed 2026-11-30 (CMS server) |
 | 9 | Performance benchmarks | app |
 | 10 (all but 10.8) | Manual device checklist | app |
-| 10.8 | Data pipeline | app and reporting backend (Firestore rules, BigQuery; not the CMS server) |
-| 11 | Validation criteria | app and CMS server |
-| 12 | Spec change log | app and CMS server |
+| 10.8 | Data pipeline | app and reporting backend (Firestore rules, BigQuery) |
+| 11 | Validation criteria | app |
+| 12 | Spec change log | app |
 
 ## 2. Test environment
 
-**Scope: app and CMS server.**
+**Scope: app.**
 
 ### 2.1 Commands
 
@@ -95,8 +93,6 @@ npm ci
 npm run verify:lockfile && npm run verify:install
 npm test                                   # client suite
 npm run typecheck
-docker compose up -d                       # local PostgreSQL for the server suite
-npm run test:server:docker                 # server suite (§5.7)
 node scripts/test-suggested-languages.js   # §3.8
 ```
 
@@ -107,10 +103,9 @@ node ./node_modules/jest/bin/jest.js --config jest.config.js --runInBand
 node ./node_modules/jest/bin/jest.js --config jest.config.js --listTests
 ```
 
-To run the server and the app locally:
+To run the app locally:
 
 ```bash
-npm run server:dev:local   # Express on 5000
 npm run expo:dev:local     # Metro on 8081, LAN mode; scan the QR with Expo Go
 ```
 
@@ -136,7 +131,7 @@ out-of-date pack ids.
 
 ## 3. Unit tests [auto]
 
-**Scope: app.** (§3.1a also covers the CMS server.) Subsections marked "not automated" override the `[auto]` tag.
+**Scope: app.** Subsections marked "not automated" override the `[auto]` tag.
 
 ### 3.1 `lib/offlineGames.ts`
 
@@ -147,7 +142,7 @@ out-of-date pack ids.
 - `patchGameHtml` injects the CSP meta + NetGuard shim and is idempotent
   (running twice on the same HTML changes nothing).
 - (Withdrawn: the client no longer has `patchWebpackPublicPath`; the
-  rewrite runs server-side only, in `server/packStore.ts`, §3.1a.)
+  rewrite is done by the content server before publishing, DEVSPEC §6.7.)
 - `scanCachedAppIds` returns only IDs whose `.cr-complete-vN.<lang>`
   (2-tier), `.cr-complete-vN.<bookSlug>.<langCode>` (3-tier), or legacy
   `.cr-complete` sentinel exists.
@@ -157,9 +152,10 @@ out-of-date pack ids.
   present but missing the per-(book, lang) `.cr-complete-v9.<bookSlug>.<langCode>`
   is treated as **not** cached.
 
-### 3.1a `lib/packDownload.ts` + `server/packStore.ts` (per-file delivery, DEVSPEC §6.5/§6.9a)
+### 3.1a `lib/packDownload.ts` (per-file delivery, DEVSPEC §6.5)
 
-**Scope: app and CMS server.**
+**Scope: app.** The server half of this subsection described the CMS
+server of the source repository and was removed on 2026-11-30.
 
 Client (`downloadGamePackFiles`). Only cancellation, the shared HTTP 429
 cooldown and missing-object (404) handling are tested
@@ -189,26 +185,6 @@ cooldown and missing-object (404) handling are tested
 - Sentinel order: `.cr-core-v9` (content `pack:<packId>`) →
   `.cr-complete-v9.<bookSlug>` (3-tier) → the per-(lang) completion
   sentinel LAST.
-
-Server (`packStore.ts` + pack routes). **Status: not automated.** No test
-file exists for the server half; the cases below are the intended coverage:
-
-- `ensurePack` extracts once per (itemId, version, PACK_PATCH_VERSION)
-  and single-flights concurrent callers (one extraction, shared result).
-- The pack dir appears only via atomic rename — an extraction failure
-  leaves no partial cache dir.
-- The extracted entry `index.html` has root-absolute paths rewritten and
-  the webpack `publicPath: "/"` → `"./"` patch applied to root-level and
-  `static/js/` runtime bundles.
-- `.cr-pack.json` lists every extracted file with correct `size` and
-  `md5`; `indexRel` points at the entry HTML; `totalBytes` sums sizes.
-- `GET /api/content/pack/:id/manifest` returns the manifest with
-  `Cache-Control: max-age=300`; unknown id → 404.
-- `GET /api/content/pack/:id/file/<path>` serves the file with the
-  immutable 1-year cache header and works for paths inside dot
-  directories; path traversal (`..`) and `.cr-pack.json` itself → 404.
-- In bucket mode, a pack extracted before a redeploy is restored from
-  `packs/<itemId>/hp<ver>/` on the fresh deploy without re-extraction.
 
 ### 3.2 `lib/bundledContent.ts` (APK-preloaded content, DEVSPEC §12)
 
@@ -995,7 +971,7 @@ with the phone-to-phone sharing feature.
 
 ## 5. Integration tests [not automated]
 
-**Scope: app.** §5.1–§5.6 have no test harness: the client Jest environment is plain Node and cannot mount a screen. §5.7 is a separate, automated layer.
+**Scope: app.** §5.1–§5.6 have no test harness: the client Jest environment is plain Node and cannot mount a screen. §5.7 described the CMS server's test suite and was removed on 2026-11-30.
 
 ### 5.1 Onboarding state machine
 
@@ -1095,341 +1071,43 @@ The cases are checked on device (§10.16).
 
 ## 5.7 Server (CMS backend) Jest layer (`server/__tests__/`) [auto]
 
-**Scope: CMS server.**
-
-The backend integration suite runs under Jest + ts-jest
-(`jest.server.config.js`, `testEnvironment: node`, no RN mocks), executed
-via `npm run test:server:docker`, which points `DATABASE_URL` at the local
-PostgreSQL 16 started by `docker compose up -d` (`npm run test:server` runs
-the same suite against whatever `DATABASE_URL` is exported, and
-`npm run test:server:local` against Cloud SQL through the Auth Proxy). It is a
-**pre-pull-request gate run locally**: the GitHub Actions "Portable test
-toolchain" workflow runs the install/lockfile guards, the client suite, and the
-typecheck only, because the server suite needs a database. The suite must pass
-in **any process time zone**: raw-SQL timestamps are bound and parsed as UTC in
-`server/db.ts` (DEVSPEC §6.9f), and `database-pool.test.ts` round-trips a
-`Date` through a `timestamp` parameter to prove it — before that fix six tests
-in `static-publisher` and `mcp-chunked-upload` failed on any non-UTC machine.
-Running against a remote database works but is slow (debounce and lock
-windows stretch with latency); the local container is the reference
-environment. Each test
-boots the real Express app in-process — `setupAuth` + `setupMcp` +
-`registerRoutes` on an ephemeral port — and exercises the genuine routes,
-DB, and object store rather than mocks. `forceExit: true` + a 60 s
-`testTimeout` keep fire-and-forget boot warmups (pack extraction, manifest
-seeding) from hanging the run.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### 5.7.1 Isolation design (per-run test DB + blob store)
 
-**Scope: CMS server.**
-
-The suite must never touch the shared development database or object store;
-`server/test-setup/` enforces this in three stages:
-
-- **`globalSetup.js`** (Jest coordinator process): when `TEST_DATABASE_URL`
-  is set it uses that DB as-is; otherwise it `CREATE DATABASE`s a throwaway
-  per-run database named `cr_test_<base36-ts>_<pid>` on the same Postgres
-  server, then pushes the current `shared/schema.ts` into it via
-  `npx drizzle-kit push --force`. It also `mkdtemp`s an isolated blob
-  directory under the OS temp dir. Overlapping `test:server` invocations are
-  serialized with an exclusive lock file (`.test-db.lock`, `wx` open) that
-  reclaims stale locks (>10 min) and waits up to 5 min, so one run can never
-  overwrite another run's state or drop its DB. The chosen `testUrl`,
-  `dbName`, `adminUrl`, and `objectStoreDir` are handed to worker processes
-  through a state file (`server/test-setup/.test-db.json`) because env
-  mutations in the coordinator do not reach workers.
-- **`setEnv.js`** (`setupFiles`, runs in every worker before any test
-  module — hence before `server/db.ts` — loads): reads the state file and
-  overwrites `process.env.DATABASE_URL` with `testUrl` and
-  `process.env.OBJECT_STORE_DIR` with `objectStoreDir`, so the server code
-  under test can only open a pool against the isolated DB and only write
-  blobs to the per-run temp dir (`server/objectStore.ts` honors
-  `OBJECT_STORE_DIR` and never touches a cloud bucket — Google Cloud Storage
-  or Replit Object Storage — or `.data/content-store`). It throws if the state file is missing or lacks
-  either value — refusing to run against the shared resources.
-- **`globalTeardown.js`**: drops the throwaway `cr_test_*` database (only
-  when it created one) and deletes the temp blob tree. A crashed run can at
-  worst leave a `cr_test_*` DB or a temp dir behind — never CMS rows,
-  device manifests, or shared blobs.
-
-`server/__tests__/object-store-environment-isolation.test.ts` covers the
-storage resolver's production contract (DEVSPEC §6.9): an unsafe development
-environment fails closed before rebuild, publish, upload routes, or cleanup;
-the exact production marker pair selects Google Cloud Storage
-(`CMS_DEPLOYMENT=production` + `GCS_CMS_BUCKET`) or legacy Replit storage
-(`REPLIT_DEPLOYMENT=1`) for the CMS store and R2 for PUBLIC; a production
-runtime with no cloud CMS bucket, or without R2 credentials, throws instead of
-using local disk even when a local directory is configured.
-
-`server/__tests__/telemetry-coach.test.ts` covers the Lit Coach telemetry
-lookup (DEVSPEC §15.8) with the network mocked: Firestore REST value decoding
-(scalars, nested maps, arrays), per-user bucketing of install / child /
-app_summary records with requested-but-empty users still present, `IN`-query
-chunking past 30 ids, and error surfacing on a non-2xx Firestore response.
-
-`server/__tests__/language-gating.test.ts` additionally asserts, in
-`beforeAll`, that `process.env.DATABASE_URL` equals the state file's
-`testUrl` (a guard that the worker is pointed at the isolated DB), and
-still uniquely names its rows (`test-gate-*`) and cleans them up in
-`afterAll`.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### 5.7.2 Language-gating suite (`language-gating.test.ts`)
 
-**Scope: CMS server.**
-
-Proves, against the real routes + DB, that content uploads cannot bypass
-the CMS Languages tab and that a language edit is manifest-safe:
-
-- **Web upload gating** (`POST /api/content/lang`): an upload whose
-  `langCode` is not a row in the `languages` table is rejected `400` with
-  an `Unknown language code` error, no `contentItems` row is created, and
-  no language row is auto-created; after the code is created via
-  `POST /api/admin/languages`, the same upload succeeds `200` with a `lang`
-  item at `status: development`.
-- **MCP upload gating** (`upload_language_pack` tool over `/mcp`): an
-  unknown `langCode` returns an `isError` result whose text matches
-  `Unknown language code` with no `contentItems` side effect; a code
-  created through the CMS route is accepted and yields a `lang` item at
-  `status: development`. (MCP bearer auth doubles as staff auth for the
-  web routes.)
-- **Edit immutability**: `PUT /api/admin/languages/:code` changing
-  `displayName`/`description` updates only those columns — `tagId`,
-  `languageInEnglishName`, `displayNameNative`, and `code` are all
-  byte-for-byte unchanged from the pre-edit row.
-- **Per-language game counts** (`languageGameCounts`): a tile that has
-  BOTH a production and a development version counts as
-  `{ production: 1, development: 0 }` (production wins, no double-count),
-  while a dev-only tile counts as `{ production: 0, development: 1 }`.
-- **Manifest snapshot diff**: `/api/manifest?channel=production` is
-  captured before and after a display-name/description edit and compared
-  field-by-field. The only permitted drift on the edited language's
-  `web_apps` entries is `languageDisplayName` (and the derived `title`);
-  `version` is date-derived and excluded, and `language` (tagId) +
-  `languageInEnglishName` must NOT change.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### 5.7.3 Manifest-versioning suite (`manifest-versioning.test.ts`)
 
-**Scope: CMS server.**
-
-Proves, against the real routes + DB + blob store, the version-retention,
-version-notes, and pinned-version behavior (DEVSPEC §6.9 Version
-retention / §6.9b):
-
-- **Retention + notes on upload** (`POST /api/content/lang`): an upload
-  with a `versionNotes` form field stores the notes on the item; a
-  re-upload of the same logical item creates a higher version while the
-  old version's row (and notes) remains — nothing is auto-deleted.
-- **Inventory exposure**: the inventory listing exposes `versionNotes`
-  per stored version.
-- **MCP notes round-trip**: `upload_language_pack` accepts `versionNotes`
-  and `update_version_notes({ itemId, versionNotes })` edits notes on an
-  already-uploaded version.
-- **Web notes edit** (`PATCH /api/content/:id/notes`): updates
-  `versionNotes` on a stored version (staff-only, non-string body
-  rejected).
-- **Pinned-version resolution**: `POST /api/admin/manifests/validate`
-  resolves an entry pinned to an older retained version as valid.
-- **Language-manifest gating**: a `language` manifest rejects entries
-  whose `langCode` differs from the manifest's.
-- **Cleanup pin-skip** (`POST /api/content/cleanup-superseded`): the
-  cleanup deletes unpinned superseded development versions but skips any
-  version pinned by a manifest entry (and always keeps the highest
-  version per logical group).
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### 5.7.4 Static-publisher suite (`static-publisher.test.ts`)
 
-**Scope: CMS server.**
-
-Proves the static publishing pipeline (DEVSPEC §6.9e) against the real
-routes + DB + blob store:
-
-- **`rebuildAllStatic` materializes the complete artifact set** —
-  manifests index + documents, legacy global manifests, the legacy
-  video-embed page (no longer loaded by the app), `static/icons/<itemId>.png`, per-file pack manifest + files,
-  and `static/catalog.json`.
-- **Static icon URLs** — bucket-relative icon keys in the emitted
-  static documents.
-- **`/static/*` serving** — artifacts are served byte-for-byte off the
-  API origin; pack HTML comes back as `application/octet-stream`.
-- **Canonical video wrapper (legacy)** — generated markup keeps autoplay, inline
-  and fullscreen permissions, honest `location.origin`, and the React
-  Native progress bridge; it blocks the external deployment feedback
-  script and hides unexpected body-level hosts. Both the static route and
-  legacy `/api/video-embed` return that exact generated HTML.
-- **MCP mutations schedule a rebuild** — an `update_manifest` MCP call
-  triggers the debounced `scheduleStaticRebuild` path.
-- **`publishToPublicBucket` syncs and deletes** — changed keys are
-  copied to the PUBLIC bucket and keys removed from the CMS catalog are
-  later deleted from the PUBLIC bucket.
-- **Cross-process publish coalescing** — with the PUBLIC store's `put`
-  wrapped to block on the first `static/catalog.json` write, a second
-  `runPublishJobForTests()` issued while the first is mid-copy waits on
-  the job lock, sees `public_state = running` with a job id, and on
-  release resolves to the identical summary: exactly one catalog write,
-  final state `succeeded` with `public_running_revision` and
-  `public_error` null. The wait for the first catalog write fails fast
-  (15 s, with a diagnosis) instead of hanging to the test timeout if the
-  first job is wrongly short-circuited.
-- **Request-after-finish runs regardless of clock skew** (regression) —
-  immediately after a successful publish, the application clock is faked
-  5 s behind (Date only; timers stay real) and another
-  `runPublishJobForTests()` is issued. It must run a real publish
-  (exactly one catalog write, `succeeded`, PUBLIC revision equal to the
-  CMS revision) because the coalescing check stamps both the request and
-  `public_finished_at` on the database clock (DEVSPEC §6.9e). This test
-  fails on the pre-fix code, which compared the app-clock request time
-  against the database-stamped finish and returned the previous summary.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### 5.7.5 Rebuild/publish status-endpoint suite (`static-rebuild-endpoint.test.ts`)
 
-**Scope: CMS server.**
-
-Regression coverage for the 202 background-job model (DEVSPEC §6.9e,
-UISPEC S7):
-
-- **Auth** — the rebuild endpoint rejects unauthenticated calls.
-- **202 + job lifecycle** — `POST /api/admin/static/rebuild` returns 202
-  with a running job; `GET /api/admin/static/status` transitions
-  `rebuild.running` → false with a populated `lastResult`.
-- **Single-flight** — two concurrent POSTs collapse into one run.
-
-Delivery reconciliation coverage (R-21):
-
-- DB revision, not a catalog/checkpoint/process flag, determines
-  `current`; a newer committed mutation makes status queued until represented.
-- Targeted requests report their target/reason; manual rebuild and failure
-  retry create a new request ID with `scope=full` and a fresh DB snapshot.
-- Status exposes all four states and request/completion IDs, phase/current item,
-  pending reasons, timestamps, represented/latest revisions, and useful error.
-- Catalog-last completion atomically records completion ID and represented
-  revision; success guarantees all requests through that revision, never a
-  mutation committed afterward.
-- Restart recovery requeues an interrupted run; failed work remains visible
-  and retryable, and replay is idempotent.
-
-Concurrency matrix (run each row with deterministic worker barriers):
-
-| Active work | Concurrent event | Required next behavior |
-|---|---|---|
-| none | one targeted mutation | one targeted request/run |
-| queued targeted | more targeted mutations | coalesce reasons/revisions without loss |
-| rebuilding targeted | targeted mutation | finish snapshot, then run queued newer revision |
-| queued/running targeted | manual full | enqueue/widen to fresh full; never claim old checkpoint current |
-| queued/running full | targeted mutation | keep full scope and include newer revision in a following pass |
-| failed targeted/full | Retry | new fresh full request; failure remains visible until success |
-| publish running | DB mutation | publish only its completed CMS revision; queue reconciliation for the mutation |
-| two browser sessions/tabs | status/actions | server ordering holds and each shell has only one local polling loop |
-
-Admin UI assertions render the global banner on every authenticated tab for
-all four states, preserve contributor read-only versus editor/admin actions,
-link to Publish detail, show the latest represented DB revision, stop polling
-on 401/logout, and prove tab changes/action callbacks do not multiply timers or
-overlap status fetches.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### 5.7.6 R2 cache/invalidation unit suite (`r2-invalidation.test.ts`)
 
-**Scope: CMS server.**
-
-Pure unit coverage of `server/r2Store.ts` + `isMutableArtifact`
-(DEVSPEC §6.9e purge/immutability rules):
-
-- **`cacheControlForKey`** — pack files 1-year immutable; icons 24 h
-  (same stable key can be republished, so they must be purged);
-  manifests/catalog/video-embed 60 s; unknown keys `no-store`.
-- **`mimeForKey`** — JSON/PNG mapping; pack HTML →
-  `application/octet-stream` (injection prevention); top-level
-  video-embed HTML stays `text/html`.
-- **`isMutableArtifact`** — manifests, icons, and the always-rewritten
-  catalog are mutable (in the purge set); pack files are not.
-- **`invalidateCdnPaths`** — correct auth header + full URLs; no fetch
-  for an empty key list; batches of ≤ 30 keys; `ok:false` with the error
-  on a Cloudflare rejection; stops after the first failed batch with a
-  partial count.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### 5.7.7 CMS session lifecycle (`roles-authorization.test.ts`)
 
-**Scope: CMS server.**
-
-- A live Postgres-backed browser session can be loaded by a new store instance,
-  proving it survives an ordinary backend restart/deployment.
-- Activity rolls the 12-hour idle expiry; an expired row is rejected and
-  terminally revoked so a stale concurrent write cannot revive it.
-- The seven-day absolute deadline destroys the session even when the idle
-  window would otherwise still be active.
-- Allowlist removal destroys access and a role change refreshes effective
-  permission on the next authenticated request.
-- Web upload auto-add (`POST /api/content/lang`): a new allowlist row
-  defaults to the protected all-development manifest; a language upload
-  returns `autoAdded: true` and surfaces the tile in the protected
-  manifest exactly once; a duplicate upload returns `autoAdded: false`
-  with no second entry; an allowlisted uploader whose row points at a
-  custom manifest gets the entry in that manifest (and the protected
-  manifest is not double-appended); deleting a manifest re-points rows
-  that used it back to the protected manifest.
-- Logout/revocation tombstones reject a stale concurrent write so access cannot
-  be resurrected after sign-out.
-- Rendered CMS JavaScript handles every 401 centrally by hiding the signed-in
-  shell and showing the session-expired message plus Google sign-in action.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### 5.7.7a Google sign-in callback resilience (`oauth-callback.test.ts`)
 
-**Scope: CMS server.**
-
-Boots `setupAuth` on an ephemeral Express app with `google-auth-library`'s
-`OAuth2Client` mocked, obtains a real session cookie and pending `state`
-from `/admin/auth/login`, then drives `/admin/auth/callback`:
-
-- a token exchange rejected with `invalid_grant` (replayed/spent code) →
-  302 to `/admin/auth/login`, never 500;
-- a `state` that does not match the session's pending state → 302 to
-  `/admin/auth/login`, and the token exchange is never attempted;
-- any other token-exchange failure (e.g. `ECONNRESET`) → 500;
-- `isInvalidGrant` recognises both the Gaxios response shape
-  (`response.data.error === "invalid_grant"`) and a bare message.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### 5.7.8 Personal MCP tokens and chunked upload (`mcp-tokens.test.ts`, `mcp-upload-journey.test.ts`, `mcp-chunked-upload.test.ts`)
 
-**Scope: CMS server.**
-
-- Create a token from the signed-in CMS **Tokens** tab/API and assert the
-  raw `crmcp_` + 48-hex value is returned only once while storage contains
-  only its SHA-256 hash and last-four metadata.
-- Token reveal dialog markup (`renderAdminPage()`): the page contains the
-  one-time reveal overlay (`#tkreveal-ov`), an addressable Copy button
-  (`#tkreveal-copy`) and a `role="status"` line (`#tkreveal-copy-status`);
-  the success path sets the "✓ Copied!" label / `copied` class and the
-  "Token copied to clipboard" text, the failure path uses the
-  `document.execCommand('copy')` fallback and the "press Ctrl+C" guidance,
-  and the `.toast` rule carries a higher `z-index` than `.preview-ov` so
-  the toast is not hidden behind the modal (DEVSPEC §6.9 Tokens tab).
-- Create-token inline validation markup (`renderAdminPage()`): the
-  **Create token** button and an empty `role="alert"` span
-  (`#tk-create-error`, class `field-error`) share one `.btn-row`; the
-  `.field-error` rule uses `color:var(--danger)` and hides when empty;
-  `tkCreate()` writes "Give the token a name" into that span and refocuses
-  the name field instead of calling `toast(...)` with that text; the name
-  input's `oninput` clears the span (DEVSPEC §6.9 Tokens tab).
-- `/mcp` accepts the personal token through either `Authorization: Bearer`
-  or `x-api-key`. Missing credentials, malformed credentials, and the
-  retired shared `MCP_API_KEY` value return 401.
-- Every request re-checks the owner's current allowlist and role. Deleting
-  the token, removing the owner, or revoking access rejects immediately;
-  demoting an owner immediately caps effective permission.
-- Upload-only tokens can read inventory and perform upload/reservation
-  tools, but cannot promote, demote, rename, edit manifests, or edit
-  version notes. Edit tokens pass those permission gates.
-- MCP auto-add (`upload_language_pack` in `mcp-upload-journey.test.ts`):
-  with the token owner's allowlist row pointed at a custom `other`
-  manifest, the language upload response reports `autoAdded: true` and
-  `autoAddManifestId` equal to that manifest, the manifest holds exactly
-  one development-channel entry `{engineSlug, bookSlug, langCode,
-  pinnedVersion: null}` for the tile, and uploading a second version of
-  the same tile reports `autoAdded: false` without a duplicate entry
-  (DEVSPEC §6.9 Auto-add manifest).
-- Chunked upload exercises `begin_upload` → sequential `upload_chunk` →
-  final upload tool, verifies token ownership/isolation and inactivity
-  recovery, rejects files over 200 MB and chunks over 16 MB, and expires
-  sessions after 60 minutes of inactivity.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ## 6. End-to-end (web) [not automated]
 
@@ -1502,7 +1180,7 @@ or emulated Android with a build installed.
 
 ## 8. Pipeline tests
 
-**Scope: app and CMS server.** §8.1–§8.3 and §8.5 have no test file; §8.6 is a set of hand-run scripts.
+**Scope: app.** §8.1–§8.3 have no test file. §8.4–§8.6 described the CMS server of the source repository and were removed on 2026-11-30.
 
 ### 8.1 Manifest generator
 
@@ -1537,118 +1215,15 @@ removed, so there is nothing to filter.
 
 ### 8.4 Server content CMS (DEVSPEC §6.3, §6.9)
 
-**Scope: CMS server.** No test file is dedicated to this section. The server suites that exist are listed in §5.7.
-
-Covers the DB-assembled manifest and the content lifecycle.
-
-- **Manifest channel filter** (`server/contentStore.ts`
-  `buildManifest`): seed two versions of the same logical item — one
-  `production`, one higher-version `development`. `buildManifest('production')`
-  returns the production row; `buildManifest('development')` returns the
-  development row. With no development row, the development channel falls
-  back to the production row.
-- **Manifest shape**: every `zips[].url` and non-null `appIconUrl` is a
-  `/api/content/{zip,icon}/:id` route on the request base URL; `web_apps`
-  are sorted by `appId`; the 2-tier/3-tier `zips` ordering matches §6.4.
-- **HTTP routes**: `GET /api/manifest` defaults to production;
-  `?channel=development` includes development; `GET /api/games` returns the
-  legacy `{ version, games }` shape; `GET /games` redirects to `/admin`.
-- **Promotion** (`POST /api/content/:id/promote`): promoting a development
-  item flips it to `production` and demotes the previously-production
-  version of the same logical item; staff-only (a non-staff caller is
-  rejected).
-- **Demotion** (`POST /api/content/:id/demote`, and the `demote_content`
-  MCP tool sharing the same `demoteContentItem` path): demoting a
-  production item flips it to `development` and clears
-  `promotedBy`/`promotedAt`; a non-production item is rejected; demoting
-  an engine cascades to all production core + lang items under it and
-  demoting a core cascades to all production lang items under that
-  engine+book; `?dryRun=1` (MCP `dryRun: true`) returns the `item` +
-  `cascaded[]` preview with **no** status change; staff-only over HTTP
-  (a non-staff caller is rejected).
-- **Re-upload + retention**: re-uploading an item that already has a
-  production version creates a new `development` version (production keeps
-  serving) and **old versions are retained** — nothing is auto-deleted.
-  The explicit staff-only cleanup route
-  (`POST /api/content/cleanup-superseded`) deletes superseded development
-  versions but keeps the highest version per logical group and skips any
-  version pinned by a manifest entry (see §5.7.3).
-- **Auth / roles** (`server/auth.ts`): an `@curiouslearning.org` email is
-  staff; a non-staff email signs in only if allowlisted; non-staff cannot
-  promote or edit the allowlist.
-- **Object storage** (`server/objectStore.ts`): with no bucket-id env var
-  the local-filesystem backend is used; `put` then `get`/`exists`
-  round-trips a blob.
-- (Withdrawn: the "Show Development Content" client toggle and its
-  `@cr_show_dev_content_v1` key no longer exist in the app. Staff QA of
-  unpublished content uses the Content Bucket toggle, §3.17.)
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### 8.5 Production seeder (DEVSPEC §6.9)
 
-**Scope: CMS server.**
-
-**Status: not automated.** No test file exists for this section; the cases below are the intended coverage.
-
-Covers `scripts/seed-prod-content.mjs` against a stubbed CMS API. Assert
-the seeder never writes the DB directly (only HTTPS calls to
-`/api/inventory`, `/api/content/{core,book,lang}`, and
-`/api/content/:id/promote`). Note the seeder only **verifies**
-language-manifest coverage after a run (a missing manifest is reported,
-never created — manifests are hand-curated in the CMS or seeded via
-`npx tsx scripts/seed-language-manifests.ts`, DEVSPEC §6.9b). Assert:
-
-- **Idempotent skip**: with a logical item already in `production` on
-  `/api/inventory`, the seeder neither re-uploads nor re-promotes it.
-- **Promote-only recovery**: an item present only in `development` (from a
-  prior partial run) is promoted, not re-uploaded.
-- **Resumable checkpoint**: a run interrupted after N items writes each
-  finished logicalKey to `.seed-progress.json` (or `SEED_PROGRESS`); a
-  second run reads the checkpoint and resumes from item N+1 rather than
-  restarting from the first item.
-- **Phased ordering**: assert cores are uploaded/promoted before books and
-  books before language packs (a lang is never promoted before its tiers);
-  cores and langs fan out through the bounded async pool while book tiers
-  stay serialized ahead of their langs.
-- **Bounded concurrency**: with `CONCURRENCY=N`, assert `runPool` never has
-  more than `N` uploads in flight at once (default 1), and that the phase
-  boundaries still hold (the pool for one phase drains before the next
-  phase starts).
-- **Retry / backoff**: a retryable status (or a network blip) is retried up
-  to `MAX_RETRIES` with exponential backoff + jitter, capped at 8 s; a
-  `Retry-After` header is honored when present; a non-retryable status
-  fails fast; exhausting the retries surfaces the error rather than
-  silently skipping the item.
-- **FORCE re-seed**: with `FORCE=1`, every logical item gets a fresh
-  uploaded version + promote even when a production row already exists
-  (the blob-backend-change recovery path); promote demotes the stale
-  version.
-- **DRYRUN**: with `DRYRUN=1`, the plan is printed and **no** network
-  write call is made.
-- **Empty-catalog symptom link**: with an empty catalog, `/api/manifest`
-  returns zero web apps and the onboarding "Online?" gate would show the
-  offline pause (§5.1) — after a successful seed the manifest is non-empty
-  and the gate passes.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ### 8.6 PUBLIC CDN, CORS, and invalidation
 
-**Scope: CMS server.** Run by hand; needs real credentials, so it is not in CI.
-
-- Run `npm run test:public-cors` against
-  `https://crparentcontent.curiouslearning.net` after every publish from a
-  new host and after any R2 credential change (it needs real credentials, so
-  it is not part of CI); assert browser-style
-  cross-origin requests receive the required CORS headers for the static
-  catalog, manifest, pack manifest, and representative pack file.
-- `npm run public:cors:configure` is the explicit remediation/configuration
-  command, followed by another `npm run test:public-cors` pass.
-- Regression guard: web previews use the custom domain. The R2 `r2.dev`
-  endpoint is documented/treated as native-only because it lacks CORS;
-  a browser preview failure against `r2.dev` must not be mistaken for
-  missing native content.
-- Run `npx tsx scripts/test-cdn-invalidation.ts` for the dry-run contract
-  and `npx tsx scripts/test-cdn-invalidation.ts --live` in an authorized
-  operational environment; assert the test path is purged and a subsequent
-  fetch does not serve the stale cached object.
+_Removed 2026-11-30. This section described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`; the app's contract with a content server is DEVSPEC §14.4._
 
 ## 9. Performance benchmarks [manual/device]
 
@@ -2418,7 +1993,7 @@ the refresh on the child-home banner is tapped.
 
 ## 11. Validation criteria
 
-**Scope: app and CMS server.**
+**Scope: app.**
 
 A release is considered passing when:
 
@@ -2426,14 +2001,12 @@ A release is considered passing when:
    2026-11-29), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
-2. The server suite is green locally: `npm run test:server:docker` (§5.7).
-   CI does not run it.
+2. (Removed 2026-11-30: the CMS server suite of the source repository.)
 3. `node scripts/test-suggested-languages.js` passes (§3.8).
 4. Performance budgets in §9 are met within 10%.
 5. Manual checklist §10 has zero unchecked items, apart from items marked
    superseded.
-6. After a publish from a new host or an R2 credential change,
-   `npm run test:public-cors` passes (§8.6).
+6. (Removed 2026-11-30: the PUBLIC CDN check of the source repository.)
 7. The four-doc set (PRD, DEVSPEC, UISPEC, TESTSPEC) has been re-read
    end-to-end and any drift between code and spec has been corrected
    (spec wins; either the code is fixed or the spec is deliberately
@@ -2441,8 +2014,7 @@ A release is considered passing when:
 
 Not part of the gate, because no such tests exist yet: native module tests
 (§4), component integration tests (§5.1–§5.6), browser end-to-end tests (§6),
-scripted device flows (§7), the generator pipeline checks (§8.1–§8.2) and the
-seeder tests (§8.5).
+scripted device flows (§7), the generator pipeline checks (§8.1–§8.2).
 
 ## 12. Spec change log
 
@@ -2536,3 +2108,4 @@ the change log of every doc they touch.
 - 2026-11-29 — Claude Code — Bump to v1.61: client run is 50 suites / 567 tests; §3.8 new automated `suggestedLanguages.test.ts`; §3.17 `contentBucket.test.ts` now asserts the real default (PUBLIC); §3.30 `packDownloadRateLimit.test.ts` covers skipping the legacy pack path on a bucket host.
 - 2026-11-29 — Claude Code — Bump to v1.62: client run is 50 suites / 572 tests; §3.13 and §3.30 cover the first-run rule helpers and the Server-Free default; §10.1 gains first-run items; new §10.18 records the device pass for the nine fixes and the start-up rules.
 - 2026-11-29 — Claude Code — Bump to v1.63: moved to the app-only repository `cl_parents_app_expo`; the pack ZIPs and `lib/__tests__/crwpPackImageRefs.test.ts` stayed in the source repository, so §3.6a is marked not automated and the client run is 49 suites / 443 tests.
+- 2026-11-30 — Claude Code — Bump to v1.64: removed §5.7 (all subsections) and §8.4–§8.6 and the server half of §3.1a, which described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`, leaving each heading with a removal note, and dropped the server rows, commands and gate items from §1, §1.1, §2.1, §8 and §11.
