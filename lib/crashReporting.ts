@@ -77,7 +77,7 @@ export function crashLog(line: string): void {
   } catch {}
 }
 
-/** Correlate crash reports with user_profiles via the install's cr_user_id. */
+/** Tag crash reports with the install's cr_user_id so they match its reporting records. */
 export function crashSetUserId(crUserId: string): void {
   const c = getCrashlytics();
   if (!c) return;

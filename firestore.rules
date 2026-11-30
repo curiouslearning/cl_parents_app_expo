@@ -1,8 +1,9 @@
 rules_version = '2';
 
 // ---------------------------------------------------------------------------
-// Firestore security rules for the Curious Reader telemetry database
-// (Firebase project: crparent-cms — the same GCP project as the CMS).
+// Firestore security rules for the STUDY builds' reporting database
+// (Firebase project: crparent-cms). Main builds report to
+// curious-reader-parent, whose rules are firestore.main.rules.
 //
 // DOCUMENTATION ONLY — this file is the tracked source of truth for the rules
 // that must be published in the Firebase console. It is NOT auto-deployed by
@@ -27,8 +28,9 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // Append-only session telemetry (doc id = payload_id). Events are deleted
-    // from the DEVICE after server ack; server-side retention is governed by
-    // the Firestore TTL policy (BigQuery is the archive).
+    // from the DEVICE after server ack. The server keeps every doc: the TTL
+    // policy on expires_at (180 days) has been OFF since 2026-11-17 (BigQuery
+    // is the archive).
     match /user_sessions_data/{docId} {
       allow create, update: if request.auth != null;
       allow read, delete: if false;

@@ -1,16 +1,17 @@
 // First-party container events → the normal crEvents session pipeline.
 //
-// One tiny helper so every container surface (onboarding, milestones,
-// read-aloud, notifications) emits through the same envelope: validated,
+// One tiny helper so every container surface (onboarding, milestones) emits
+// through the same envelope: validated,
 // stamped with metadata/attribution, queued in the capped outbox, delivered on
 // server ack. Fire-and-forget and never throws — telemetry must not break
 // product code.
 //
 // sub_app_id conventions (BigQuery filter keys — keep stable):
-//   'cr-onboarding'   onboarding step / video / commit / read-aloud events
+//   'cr-onboarding'   onboarding_step events
 //   'cr-milestones'   ad-conversion milestones mirrored for BigQuery analysis
-//   'cr-notifications' notification lifecycle + notification read-aloud
-//   'cr-parent-container' daily_usage rollups (emitted by emit.ts)
+//   'cr-parent-container' daily_usage + child_daily_usage rollups (emit.ts
+//                     calls ingest directly)
+//   ('cr-notifications' and read-aloud events are no longer emitted.)
 
 import { appLog } from '../appLog';
 import { getOrCreateCrUserId } from '../userId';

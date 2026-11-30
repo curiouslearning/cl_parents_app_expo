@@ -5,7 +5,6 @@ import {
   getAppAggregates,
   getOrCreateChildId,
   getReadAloudCounts,
-  recordReadAloudPlay,
   getDailyUsageHighWater,
   setDailyUsageHighWater,
 } from '../deviceState';
@@ -63,11 +62,19 @@ describe('applyAppSummary — per (child, app, language) aggregates', () => {
   });
 });
 
-describe('read-aloud counters', () => {
-  it('counts onboarding and notification plays independently', async () => {
-    await recordReadAloudPlay('onboarding');
-    await recordReadAloudPlay('onboarding');
-    await recordReadAloudPlay('notification');
+describe('read-aloud counters (legacy key, read only)', () => {
+  it('reads to zeros on a new install', async () => {
+    expect(await getReadAloudCounts()).toEqual({
+      onboarding_plays: 0,
+      notification_plays: 0,
+    });
+  });
+
+  it('reads the counts an older app version stored', async () => {
+    await AsyncStorage.setItem(
+      '@cr_read_aloud_counts_v1',
+      JSON.stringify({ onboarding_plays: 2, notification_plays: 1 }),
+    );
     expect(await getReadAloudCounts()).toEqual({
       onboarding_plays: 2,
       notification_plays: 1,

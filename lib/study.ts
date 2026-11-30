@@ -1,10 +1,9 @@
-// World Bank study build variant (DEVSPEC §18A).
+// World Bank study build variant (DEVSPEC §15.0, §17A).
 //
-// `app.config.js` injects the active variant from study/variants.json into
-// `expo.extra.study` at build time. Every study-specific behaviour in the app
-// (trimmed onboarding, enrolment screen, locked Settings, notifications off,
-// UI locale) branches on `isStudyBuild()`; an ordinary build has no `extra.study`
-// and behaves exactly as before.
+// A study build (made from the `study/world-bank` branch) injects its variant
+// into `expo.extra.study` at build time. In this repository two things depend
+// on it: the reporting target (`isStudyBuild()`, §15.0) and the UI locale
+// (`getStudyVariant()`, §17A). An ordinary build has no `extra.study`.
 
 import Constants from 'expo-constants';
 
@@ -17,7 +16,7 @@ export interface StudyVariant {
   manifest: string;
   /** ISO-3166 alpha-2 study country (NG | BD | SN). */
   country: string;
-  /** E.164 dial code for the enrolment phone field, e.g. "+234". */
+  /** E.164 dial code for the study country, e.g. "+234" (nothing here reads it). */
   dialCode: string;
   bcp47: string;
   /** Study identifier expected in the Play referrer (`cr_study`). */

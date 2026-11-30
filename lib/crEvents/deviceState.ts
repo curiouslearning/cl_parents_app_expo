@@ -3,14 +3,13 @@
 // flushes idempotent full-replace documents (emit.ts). This module owns the
 // pieces of that state that are not already tracked elsewhere in the app:
 //
-// - child_id      : random per profile, like cr_user_id ('default' profile is
-//                   generated on first use so future multi-child profiles slot
-//                   in with no migration — the existing child simply becomes
-//                   profile #1).
+// - child_id      : the ACTIVE child profile's id (UUID v4, random like
+//                   cr_user_id). Created on first use and rewritten by
+//                   setActiveChildId when the active child changes.
 // - app aggregates: sub-app summary_data payloads (add/replace ops) applied
 //                   locally per (child, app, language).
-// - read-aloud    : play counts per context (onboarding narration clips,
-//                   notification-card TTS).
+// - read-aloud    : legacy play counts stored by older versions; read only, so
+//                   the summary flush keeps reporting them (nothing writes them).
 // - daily usage   : high-water date for the daily_usage session events, so
 //                   each closed day is emitted exactly once.
 
@@ -40,8 +39,8 @@ let _childId: string | null = null;
 
 /**
  * The active child profile's id — random per profile and persisted, never
- * regenerated. Today there is exactly one implicit child; when multi-profile
- * ships, profile switching sets the active id and per-child records key off it.
+ * regenerated. Profile switching (setActiveChildId) changes the active id;
+ * per-child records key off it.
  */
 export async function getOrCreateChildId(): Promise<string> {
   if (_childId) return _childId;
@@ -158,8 +157,6 @@ export async function applyAppSummary(
 
 // ---- read-aloud counters ------------------------------------------------------
 
-export type ReadAloudContext = 'onboarding' | 'notification';
-
 export interface ReadAloudCounts {
   onboarding_plays: number;
   notification_plays: number;
@@ -171,16 +168,6 @@ export async function getReadAloudCounts(): Promise<ReadAloudCounts> {
     if (raw) return { onboarding_plays: 0, notification_plays: 0, ...JSON.parse(raw) };
   } catch {}
   return { onboarding_plays: 0, notification_plays: 0 };
-}
-
-/** Count one read-aloud play. Fire-and-forget safe; never throws. */
-export async function recordReadAloudPlay(context: ReadAloudContext): Promise<void> {
-  try {
-    const counts = await getReadAloudCounts();
-    if (context === 'onboarding') counts.onboarding_plays += 1;
-    else counts.notification_plays += 1;
-    await AsyncStorage.setItem(READ_ALOUD_KEY, JSON.stringify(counts));
-  } catch {}
 }
 
 // ---- daily usage high-water mark ---------------------------------------------

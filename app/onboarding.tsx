@@ -86,9 +86,9 @@ export default function OnboardingScreen() {
 
   const [step, setStep] = useState<Step>('primary');
 
-  // Record the onboarding screen the user is on (the journey sub-steps are
-  // tracked more granularly inside OnboardingJourney; 'all' is set at
-  // completion by markOnboarded).
+  // Record the onboarding screen the user is on (the journey's one screen is
+  // recorded by OnboardingJourney as 'avatar'; 'all' is set at completion by
+  // markOnboarded).
   useEffect(() => {
     // Don't persist until the mount-time resume has decided the step — else
     // the initial default overwrites the level we need to read back to
@@ -103,15 +103,13 @@ export default function OnboardingScreen() {
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [didFail, setDidFail] = useState(false);
-  // Journey screen to open on (1 = reminder, 2 = avatar). Restored from the persisted onboarding
-  // level when we resume a journey that was interrupted by a remount.
   // Set true once the mount-time resume logic has decided the starting step,
   // so the write-back effect below doesn't clobber the persisted level
   // before we've had a chance to read it.
   const didResumeStepRef = useRef(false);
   // True when we resumed straight into the journey via the persisted level
-  // (not via a language pick). Signals the resume effect to (re)start the
-  // idempotent background download.
+  // (not via a language pick). Cleared once hydration confirms a committed
+  // Primary; without one the wizard returns to the language screen.
   const resumedIntoJourneyRef = useRef(false);
   const manifestReadinessRef = useRef<OnboardingManifestReadiness>({
     availableManifests,
@@ -165,13 +163,13 @@ export default function OnboardingScreen() {
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
   const webBottomInset = Platform.OS === 'web' ? 34 : 0;
 
-  // ── Default or deep-link language? (flowchart silent check) ──────────────
-  // A deep link can preselect the onboarding language via `?lang=` (and an
-  // optional `?secondary=`) on the URL that opened the app, e.g.
-  // `curiousreader://onboarding?lang=English` or a web URL with `?lang=…`.
-  // Both are validated against the loaded manifest; a deep-link language
-  // takes precedence over the build-time default. When either resolves, the
-  // language picker is skipped and the download starts automatically.
+  // ── Default or deep-link language? ───────────────────────────────────────
+  // A deep link can preselect the onboarding language via `?lang=` on the URL
+  // that opened the app, e.g. `curiousreader://onboarding?lang=English`. It is
+  // matched against the loaded manifest and wins over the build-time preload:
+  // the language screen shows with that row selected. `?secondary=` is parsed
+  // and ignored. Only a committed baked Primary, with no deep link, skips the
+  // language screen (no download).
   const liveIncomingUrl = Linking.useURL();
   const [initialIncomingUrl, setInitialIncomingUrl] = useState<string | null>(
     null,
@@ -397,9 +395,9 @@ export default function OnboardingScreen() {
     step,
   ]);
 
-  // ── Online? check (flowchart) — loading / no-network gate ────────────────
-  // The journey is excluded from this check: once the user is in the journey
-  // the content setup gates completion instead.
+  // ── Online? check — loading / no-network gate ─────────────────────────────
+  // The journey is excluded from this check: it is entered only after a
+  // Primary selection is committed (content already in place).
   //
   // The offline branch is a PAUSE, not a dead end: nothing is persisted,
   // no onboarded flag is written, and reopening the app restarts the flow
@@ -523,7 +521,7 @@ export default function OnboardingScreen() {
     );
   }
 
-  // ── Journey: reminders, then the first child's avatar ─────────────────────
+  // ── Journey: the first child's avatar ─────────────────────────────────────
   // Content is fully acquired and committed before this screen is entered.
   if (step === 'journey') {
     return (

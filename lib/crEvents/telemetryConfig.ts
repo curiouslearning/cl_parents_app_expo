@@ -2,7 +2,7 @@
 // builds' reporting project (crparent-cms).
 //
 // Reporting is split by build type so the two data sets never mix
-// (DEVSPEC §15.1):
+// (DEVSPEC §15.0):
 //
 // - MAIN builds (no study variant) report to curious-reader-parent
 //   (globallit.org), the project the published app has always used. That is

@@ -1,20 +1,10 @@
 /**
  * offlineGames.ts
  *
- * Core module for downloading and managing game assets locally.
- *
- * Both modes now operate on ZIP archives produced upstream by the modified
- * Feed-the-Monster repo (one engine "core" ZIP plus one ZIP per language —
- * see docs/standalone-game-spec.md).  The only difference is *where* the
- * ZIPs come from:
- *
- *   Standalone mode  — ZIPs are bundled into the APK/IPA and required as
- *                      Metro asset modules.
- *   Standard  mode   — ZIPs are downloaded over HTTP from the container's
- *                      own backend (`/api/games` lists them; `/api/manifest`
- *                      embeds the URLs in each WebApp entry).  After
- *                      extraction the ZIP file itself is deleted to keep
- *                      cache usage minimal.
+ * Layout, sentinel and URI helpers for game content saved on the phone
+ * (DEVSPEC §3.2, §6.5): install directories, completion markers, cache
+ * scans, local and icon URIs, sizes and deletion. Downloads are per-file
+ * packs in `lib/packDownload.ts`; nothing here downloads or unzips.
  */
 
 import * as FileSystem from 'expo-file-system/legacy';
@@ -34,7 +24,7 @@ import {
 } from './iconArtifacts';
 
 // The HTML/path transforms live in the dependency-free `./htmlPatch` module so
-// they can be shared with the server-side Admin CMS preview. Re-exported here
+// they can be shared with the build-time baker (DEVSPEC §12.1). Re-exported here
 // so existing `import { patchGameHtml } from './offlineGames'` call sites keep
 // working.
 export { patchGameHtml, rewriteHtmlRootPaths };
@@ -192,23 +182,20 @@ export function unregisterAppLayout(
 // are safe to call (the web Platform guards below prevent actual FS access).
 export const OFFLINE_GAMES_DIR = (FileSystem.documentDirectory ?? '') + 'cr-offline/apps/';
 
-// Engine-shared dirs for standalone-bundled apps. All language tiles for one
-// engine (e.g. ftm-english + ftm-zulu) point at the SAME index.html in this
-// dir, with different `?cr_lang=` query params. The engine's core ZIP is
-// extracted exactly once into `<engine>/`; per-language ZIPs layer their
-// `lang/<code>/...` files on top.
+// Engine-shared dirs. All language tiles for one engine within one scope
+// (e.g. ftm-english + ftm-zulu) point at the SAME index.html in this dir,
+// with different `?cr_lang=` query params. The engine core is fetched once
+// into `<engine>/`; each language's pack adds its `lang/<code>/...` files.
 export const STANDALONE_ENGINES_DIR =
   (FileSystem.documentDirectory ?? '') + 'cr-offline/engines/';
 const SCOPED_STORAGE_DIR = '_scoped/';
 
-// Scratch directory for downloaded ZIPs (deleted after extraction).
-
-// Sentinel filename written into the per-app directory ONLY after every ZIP
-// has been extracted, the webpack publicPath patch has run, and all writes
-// have succeeded.  Used by isGameCached() so a partial (e.g. core-only) cache
+// Sentinel filename written ONLY after every pack file has been downloaded
+// and verified, patchGameHtml has run, and all writes have succeeded.
+// Used by isGameCached() so a partial (e.g. core-only) cache
 // is never mistaken for a complete one.
 // Bumped each time the HTML patcher gains a meaningful new behaviour, so
-// existing caches written under the previous marker are re-extracted on
+// existing caches written under the previous marker are re-downloaded on
 // next launch and pick up the new in-HTML scripts.
 //   v2 → added inline console-forwarder + defensive silent-buffer audio guard
 //   v3 → added XHR fallback for file:// fetches (audio + fonts + JSON + images)
@@ -243,12 +230,12 @@ const SCOPED_STORAGE_DIR = '_scoped/';
 //        invalidated independently inside the shared engine dir.
 export const COMPLETE_MARKER = '.cr-complete-v9';
 
-// Engine-wide marker, written ONCE after a given engine's core ZIP has been
-// extracted and patched. Prevents the core from being re-extracted when a
-// second language for the same engine is installed.
+// Engine-wide marker, written ONCE after a given engine's core pack has been
+// downloaded, verified and patched. Prevents the core from being fetched
+// again when a second language for the same engine is installed.
 export const CORE_MARKER = '.cr-core-v9';
 
-// ─── Progress shape shared by both modes ─────────────────────────────────────
+// ─── Progress shape ──────────────────────────────────────────────────────────
 
 export interface OfflineProgress {
   appsTotal: number;
@@ -262,9 +249,8 @@ export interface OfflineProgress {
 // ─── Path helpers ─────────────────────────────────────────────────────────────
 
 /**
- * Legacy per-app dir. Used only for non-standalone (server-driven) apps and
- * for diagnostic FS probes. Standalone-bundled apps live under
- * `getEngineDir(engine)` and share that directory across languages.
+ * `_scoped/<source>/<manifestId>/` prefix for a scoped install; empty for
+ * the unscoped directories older versions wrote (DEVSPEC §3.2).
  */
 function scopedStoragePrefix(scope?: ContentScope): string {
   if (!scope?.source) return '';
@@ -296,10 +282,9 @@ export function getEngineDir(engine: string, scope?: ContentScope): string {
 }
 
 /**
- * Where this app's installation files live. For apps in the standalone
- * bundle, this is the engine dir (so multiple language tiles reuse one
- * patched `index.html` + core asset tree). For non-standalone apps it's
- * the legacy per-app dir.
+ * Where this app's installation files live. For an app with an engine
+ * layout, this is the engine dir (so multiple language tiles reuse one
+ * patched `index.html` + core asset tree). Otherwise it's the app dir.
  */
 export function getInstallDir(appId: number, scope?: ContentScope): string {
   const layout = getLayout(appId, scope);
@@ -420,7 +405,7 @@ function completeMarkerPath(appId: number): string {
   return completeMarkerPathForLayout(appId);
 }
 
-/** Engine-wide core marker — written once per engine after core ZIP extracted. */
+/** Engine-wide core marker — written once per engine after its core pack is in place. */
 export function coreMarkerPath(engine: string, scope?: ContentScope): string {
   return getEngineDir(engine, scope) + CORE_MARKER;
 }
@@ -939,7 +924,7 @@ export function buildLocalUri(
   // getInstallDir() is built from FileSystem.documentDirectory which already
   // includes the file:// scheme — do NOT add it again or the WebView gets
   // a malformed double-prefixed URL that hangs silently.
-  // For standalone apps this returns the engine dir, so all language tiles
+  // For engine-shared apps this returns the engine dir, so all language tiles
   // resolve to the SAME index.html — the language is selected at runtime
   // from the `?cr_lang=` query param (forwarded from app.appUrl below).
   const htmlPath =
@@ -1088,7 +1073,7 @@ export async function getCachedAppSizeForApp(
 }
 
 /**
- * Returns the total bytes used by all standalone "engine cores" on disk —
+ * Returns the total bytes used by all "engine cores" on disk —
  * the shared part of each engine dir (everything outside `lang/`). Each
  * engine's core is shared across every language tile for that engine, so
  * we report it once as a separate line in Settings instead of double-
@@ -1147,9 +1132,9 @@ export async function getEngineCoresSize(): Promise<number> {
 /**
  * Delete the locally-cached files for a single game.
  *
- * For non-standalone apps: deletes the entire per-app directory.
+ * For an app with no engine layout: deletes the entire per-app directory.
  *
- * For standalone-bundled apps: deletes only the per-language complete marker
+ * For engine-shared apps: deletes only the per-language complete marker
  * and the language sub-directory (`lang/<langCode>/`). If no other language
  * markers remain for the same engine, the entire engine dir (including the
  * shared core) is wiped too. This keeps the shared core in place when at
@@ -1235,193 +1220,11 @@ export async function deleteCachedApp(
   } catch {}
 }
 
-// ─── Orphan sweep ─────────────────────────────────────────────────────────────
+// ─── Content phase ────────────────────────────────────────────────────────────
 
 /**
- * Delete cr-offline/ content that NO current manifest references any more.
- *
- * Task #151's reconciliation can only delete apps still present in the
- * in-memory app list; an app pulled from BOTH the language manifest and the
- * global manifest before this device ever refreshed has no reconciliation
- * candidate, so its directories linger forever. This sweep enumerates what is
- * actually on disk and removes anything the given referenced app list does
- * not mention:
- *
- *   • legacy per-app dirs (`cr-offline/apps/<appId>/`) whose appId is unknown;
- *   • whole engine dirs (`cr-offline/engines/<engine>/`) for engines no
- *     manifest lists at all;
- *   • per-language packs (`<engine>/lang/<code>/`) for languages no longer
- *     listed for that engine;
- *   • per-(engine,lang[,book]) complete markers whose suffix is unreferenced.
- *
- * The shared engine core is kept whenever the engine itself is still
- * referenced (a referenced language may re-download on top of it).
- *
- * SAFETY: callers must only invoke this with a FRESH-from-network referenced
- * list (global manifest ∪ active language manifests). Never call it in
- * Server-Free Mode, offline, or from cached manifests — deleting based on a
- * stale list would wipe valid content. An empty list is refused outright.
- *
- * Returns the number of filesystem entries deleted.
- */
-export async function sweepOrphanedContent(
-  referencedApps: (
-    Pick<WebApp, 'appId'> & {
-      engine?: string;
-      langCode?: string;
-      bookSlug?: string | null;
-      manifestId?: string;
-      contentSource?: 'PUBLIC' | 'CMS';
-    }
-  )[],
-): Promise<number> {
-  if (Platform.OS === 'web') return 0;
-  if (!referencedApps || referencedApps.length === 0) return 0;
-
-  const appIds = new Set<number>();
-  const engines = new Set<string>();
-  const engineLangs = new Set<string>(); // `${engine}|${langCode}`
-  const scopedAppDirs = new Set<string>();
-  const scopedEngineDirs = new Set<string>();
-  const scopedEngineLangs = new Map<string, Set<string>>();
-  for (const a of referencedApps) {
-    appIds.add(a.appId);
-    if (a.engine && a.langCode) {
-      engines.add(a.engine);
-      engineLangs.add(a.engine + '|' + a.langCode);
-      if (a.contentSource) {
-        const engineDir = getEngineDir(a.engine, {
-          source: a.contentSource,
-          manifestId: a.manifestId,
-        });
-        scopedEngineDirs.add(engineDir);
-        const languages = scopedEngineLangs.get(engineDir) ?? new Set<string>();
-        languages.add(a.langCode);
-        scopedEngineLangs.set(engineDir, languages);
-      }
-    }
-    // Engine-shared games also own this root for their installed icon.
-    if (a.contentSource) {
-      scopedAppDirs.add(
-        getAppDir(a.appId, {
-          source: a.contentSource,
-          manifestId: a.manifestId,
-        }),
-      );
-    }
-  }
-
-  let deleted = 0;
-  const safeDelete = async (path: string) => {
-    try {
-      await FileSystem.deleteAsync(path, { idempotent: true });
-      deleted++;
-      console.log('[OrphanSweep] deleted', path.replace(FileSystem.documentDirectory ?? '', ''));
-    } catch (e) {
-      console.warn('[OrphanSweep] delete failed', path, e);
-    }
-  };
-  const listDir = async (dir: string): Promise<string[]> => {
-    try {
-      const info = await FileSystem.getInfoAsync(dir);
-      if (!info.exists) return [];
-      return await FileSystem.readDirectoryAsync(dir);
-    } catch {
-      return [];
-    }
-  };
-
-  const sweepEngineDir = async (
-    engineDir: string,
-    retainedLanguages: ReadonlySet<string>,
-  ) => {
-    for (const code of await listDir(engineDir + 'lang/')) {
-      if (!retainedLanguages.has(code)) {
-        await safeDelete(engineDir + 'lang/' + code);
-      }
-    }
-    const markerPrefix = COMPLETE_MARKER + '.';
-    for (const entry of await listDir(engineDir)) {
-      if (!entry.startsWith(markerPrefix)) continue;
-      const suffix = entry.slice(markerPrefix.length);
-      if (!suffix) continue;
-      const langPart = suffix.split('.').pop() ?? suffix;
-      if (!retainedLanguages.has(langPart)) {
-        await safeDelete(engineDir + entry);
-      }
-    }
-  };
-
-  // Legacy per-app dirs: cr-offline/apps/<appId>/
-  for (const entry of await listDir(OFFLINE_GAMES_DIR)) {
-    const id = Number(entry);
-    if (!Number.isInteger(id)) continue; // includes the scoped-storage root
-    if (!appIds.has(id)) {
-      forgetAllDownloadedLocations(id);
-      await safeDelete(OFFLINE_GAMES_DIR + entry);
-    }
-  }
-
-  // Scoped non-engine apps: apps/_scoped/<source>/<manifest>/<appId>/.
-  const scopedAppsRoot = OFFLINE_GAMES_DIR + SCOPED_STORAGE_DIR;
-  for (const source of await listDir(scopedAppsRoot)) {
-    const sourceRoot = scopedAppsRoot + source + '/';
-    for (const manifest of await listDir(sourceRoot)) {
-      const manifestRoot = sourceRoot + manifest + '/';
-      for (const appEntry of await listDir(manifestRoot)) {
-        const appDir = manifestRoot + appEntry + '/';
-        if (!scopedAppDirs.has(appDir)) await safeDelete(appDir);
-      }
-    }
-  }
-
-  // Legacy engine-shared dirs: cr-offline/engines/<engine>/.
-  for (const engine of await listDir(STANDALONE_ENGINES_DIR)) {
-    if (engine === SCOPED_STORAGE_DIR.slice(0, -1)) continue;
-    const engineDir = STANDALONE_ENGINES_DIR + engine + '/';
-    if (!engines.has(engine)) {
-      await safeDelete(STANDALONE_ENGINES_DIR + engine);
-      continue;
-    }
-    await sweepEngineDir(
-      engineDir,
-      new Set(
-        [...engineLangs]
-          .filter((key) => key.startsWith(engine + '|'))
-          .map((key) => key.slice(engine.length + 1)),
-      ),
-    );
-  }
-
-  // Scoped engine dirs:
-  // cr-offline/engines/_scoped/<source>/<manifest>/<engine>/.
-  const scopedEnginesRoot = STANDALONE_ENGINES_DIR + SCOPED_STORAGE_DIR;
-  for (const source of await listDir(scopedEnginesRoot)) {
-    const sourceRoot = scopedEnginesRoot + source + '/';
-    for (const manifest of await listDir(sourceRoot)) {
-      const manifestRoot = sourceRoot + manifest + '/';
-      for (const engine of await listDir(manifestRoot)) {
-        const engineDir = manifestRoot + engine + '/';
-        if (!scopedEngineDirs.has(engineDir)) {
-          await safeDelete(engineDir);
-          continue;
-        }
-        await sweepEngineDir(
-          engineDir,
-          scopedEngineLangs.get(engineDir) ?? new Set<string>(),
-        );
-      }
-    }
-  }
-
-  return deleted;
-}
-
-// ─── Download + extract from the container backend ───────────────────────────
-
-/**
- * Which half of the download/extract work to run. Splitting them lets the
- * onboarding wizard fetch ZIPs (network, off-thread) behind the journey and
- * defer the CPU-heavy decompression to the dedicated "Finish setup" screen.
+ * Which half of `downloadGamePackFiles` (lib/packDownload.ts) to run:
+ * 'download' fetches the pack files; 'extract' verifies, patches and writes
+ * the markers; 'both' does both.
  */
 export type ContentPhase = 'both' | 'download' | 'extract';

@@ -89,11 +89,10 @@ function DeepLinkRouter() {
 function ScreenLockGuard() {
   const segments = useSegments();
   const wasInBackgroundRef = useRef(false);
-  // Mirror the onboarding-route flag for the same reason. While onboarding is
-  // in progress we must NOT reset to the profile picker on foreground: a
-  // system permission dialog (e.g. "Turn on reminders") backgrounds the
-  // activity, and resetting + navigate('/') here would remount the onboarding
-  // screen — bouncing the user back a step instead of advancing.
+  // Mirror the onboarding-route flag for the AppState listener. While
+  // onboarding is in progress we must NOT reset to the profile picker on
+  // foreground (DEVSPEC §4): navigate('/') would remount the onboarding
+  // screen and lose the user's place.
   const onOnboardingRef = useRef(segments[0] === 'onboarding');
   useEffect(() => {
     onOnboardingRef.current = segments[0] === 'onboarding';
@@ -106,8 +105,7 @@ function ScreenLockGuard() {
       } else if (nextState === 'active' && wasInBackgroundRef.current) {
         wasInBackgroundRef.current = false;
         // Onboarding isn't a "profile" context yet — never yank the user to
-        // the profile picker mid-onboarding (this is what made the reminder
-        // permission dialog bounce the user back a screen).
+        // the profile picker mid-onboarding.
         if (onOnboardingRef.current) return;
         // A deep link foregrounds the app too — honor its route instead of
         // yanking the user to the profile picker it just navigated away from.
@@ -181,9 +179,8 @@ function RootLayoutNav() {
     cancelManifestSlotReplacement,
     isManifestSlotReplacementActive,
   } = useAppContext();
-  // During first-run onboarding the content download runs in the background
-  // behind the new 5-screen journey, so we suppress the global OfflineSetup
-  // progress modal while the user is on the onboarding route.
+  // Onboarding shows its own OfflineSetup overlay for the language download
+  // (DEVSPEC §5.5), so suppress the global progress modal on that route.
   const segments = useSegments();
   const onOnboarding = segments[0] === 'onboarding';
 

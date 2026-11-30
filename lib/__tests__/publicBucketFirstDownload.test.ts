@@ -2,7 +2,7 @@
 // into the build (EXPO_PUBLIC_PUBLIC_BUCKET_BASE_URL) and NOTHING persisted
 // (never-toggled device), the default is Use CMS bucket = OFF and every fetch
 // of the first-download sequence — manifest index → language manifest → pack
-// manifest → pack files → icon → intro video MP4 — resolves against the PUBLIC
+// manifest → pack files → icon — resolves against the PUBLIC
 // (R2/CDN) origin, never the Express API origin. This is the automated stand-in
 // for the on-device network-inspector check in the R2 verification task.
 
@@ -54,10 +54,8 @@ test('the full first-download URL sequence stays on the PUBLIC origin', async ()
   const iconUrl = resolveContentUrl(
     'https://cms.example.test/cdn/static/icons/item-42.png',
   );
-  // 5. self-hosted intro video (hand-managed media/ prefix, outside static/)
-  const videoUrl = contentUrl('media/onboarding/intro-v1.mp4', 'PUBLIC');
 
-  const urls = [indexUrl, manifestUrl, packManifestUrl, packFileUrl, iconUrl, videoUrl];
+  const urls = [indexUrl, manifestUrl, packManifestUrl, packFileUrl, iconUrl];
   for (const u of urls) {
     expect(u.startsWith(PUB)).toBe(true);
     expect(new URL(u).hostname).not.toBe(API_HOST);
@@ -65,13 +63,6 @@ test('the full first-download URL sequence stays on the PUBLIC origin', async ()
   expect(packManifestUrl).toBe(`${PUB}static/packs/pack-abc/manifest.json`);
   expect(packFileUrl).toBe(`${PUB}static/packs/pack-abc/files/lang/en/audio.mp3`);
   expect(iconUrl).toBe(`${PUB}static/icons/item-42.png`);
-});
-
-test('the installed-app intro video stays PUBLIC when staff selects CMS', () => {
-  setUseCmsBucketFlag(true);
-  const videoUrl = contentUrl('media/onboarding/intro-v1.mp4', 'PUBLIC');
-  expect(videoUrl).toBe(`${PUB}media/onboarding/intro-v1.mp4`);
-  expect(new URL(videoUrl).hostname).not.toBe(API_HOST);
 });
 
 test('legacy /api pack fallback also resolves against the active content base', async () => {

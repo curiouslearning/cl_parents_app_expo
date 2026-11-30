@@ -422,7 +422,7 @@ describe('shipped assets/bundled-content/index.json (regression guard)', () => {
         packId,
       })),
     }));
-    expect(mod.isLanguageFullyBundled('English - US', apps)).toBe(true);
+    expect(raw.languages).toContain('English - US');
     expect(
       apps.every((app) =>
         mod.isBundledCurrentForApp(
