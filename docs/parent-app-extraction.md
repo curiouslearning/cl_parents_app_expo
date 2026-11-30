@@ -89,6 +89,10 @@ imports from `server/` or `shared/`. The only links run the other way:
   `http-proxy-middleware`, `react-dom`, `react-native-screens`,
   `react-native-svg`, `react-native-web`, `react-native-worklets`, `ws`,
   `zod-validation-error`, `@expo/ngrok`.
+  Done 2026-11-30 (issue 2): eleven removed; `expo-asset`, `expo-system-ui`,
+  `react-dom`, `react-native-screens`, `react-native-svg` and
+  `react-native-worklets` kept because other packages or the build need them
+  (DEVSPEC §1).
 - Scripts to keep: `postinstall`, `eas-build-pre-install`, `expo:dev:local`,
   `expo:dev:device*`, `start`, `test`, `test:client`, `typecheck`, `lint`,
   `lint:fix`, `verify:install`, `verify:lockfile`, `crwp:image-baseline`,
