@@ -109,7 +109,6 @@ export default function WebViewScreen() {
   );
   const [isLoading, setIsLoading] = useState(true);
   const [loadProgress, setLoadProgress] = useState(0);
-  const [canGoBack, setCanGoBack] = useState(false);
   const [error, setError] = useState(false);
   const [orientationReady, setOrientationReady] = useState(Platform.OS === 'web');
 
@@ -822,17 +821,6 @@ true;`.trim();
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
-  const handleBack = useCallback(() => {
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
-    if (canGoBack && webViewRef.current) {
-      withWebView('goBack', (wv) => wv.goBack());
-    } else {
-      router.back();
-    }
-  }, [canGoBack, withWebView]);
-
   const handleClose = useCallback(() => {
     if (Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -1025,7 +1013,6 @@ true;`.trim();
             }}
             onLoadEnd={handleLoadEnd}
             onLoadProgress={({ nativeEvent }) => setLoadProgress(nativeEvent.progress)}
-            onNavigationStateChange={(navState) => setCanGoBack(navState.canGoBack)}
             onError={handleError}
             onHttpError={handleError}
             onMessage={handleMessage}

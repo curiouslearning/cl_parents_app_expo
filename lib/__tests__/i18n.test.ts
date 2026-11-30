@@ -50,9 +50,7 @@ describe('i18n', () => {
     setLocaleOverride(null);
     const banned =
       /Lit Coach|pre-?loaded|\bcontent\b|\bapps\b|avatar|onboarding|synced|\bprimary\b|\bsecondary\b|\bmin\b|Are you sure\?.+|Retry|Abort/i;
-    const offenders = allKeys()
-      .filter((k) => !k.startsWith('enrol.'))
-      .filter((k) => banned.test(t(k)));
+    const offenders = allKeys().filter((k) => banned.test(t(k)));
     expect(offenders).toEqual([]);
   });
 

@@ -6,8 +6,8 @@
 //   is, how it was acquired and onboarded, parent usage, read-aloud counters,
 //   dropped-event counters.
 // - ONE `child` record per child profile (doc id = cr_user_id__child_id):
-//   languages, avatar, child usage totals. Today there is one implicit child;
-//   multi-profile slots in with no migration (deviceState.getOrCreateChildId).
+//   languages, avatar, child usage totals. Written for every live child on each
+//   flush, and once more for a removed child (with removed_at).
 // - ONE `app_summary` record per (child, app, language) (doc id =
 //   cr_user_id__child_id__app_id__lang): container-measured usage plus the
 //   sub-app-reported aggregates applied by ingest.ts. Primary AND secondary
@@ -96,13 +96,14 @@ export interface ProfileFlushContext {
   countryCurrent: string | null; // read fresh at flush time
   dateOfInstall: string | null; // ISO-8601
   countryInstalled: string | null;
-  onboardingLevel: string; // last onboarding screen, or 'all'/'done' when finished
-  // Onboarding engagement signals (null until the user reaches that step):
-  // max percent of the intro video watched (0–100; null = never started it).
+  onboardingLevel: string; // last onboarding screen, or 'all' when finished
+  // Legacy onboarding answers (those screens were removed; nothing sets them):
+  // null on new installs, the stored value on installs that answered earlier.
+  // Intro-video max percent watched (0–100).
   onboardingVideoPct: number | null;
-  // Answer to the "10 minutes a day" commitment question: 'yes'|'maybe'|'hard'.
+  // Commitment answer: 'yes'|'maybe'|'hard'.
   onboardingCommitChoice: string | null;
-  // Did they turn on reminders? null = never answered the reminder step.
+  // Reminders answer.
   remindersOptIn: boolean | null;
   // Split usage: child = time/entries in the child area (child home + games);
   // parent = everything else in the container. Total = parent + child.
@@ -469,8 +470,8 @@ async function doFlush(ctx: ProfileFlushContext): Promise<void> {
     }
 
     // ---- daily usage events -------------------------------------------------
-    // Several flushes start together at app launch; run the daily emission
-    // one flush at a time so a closed day is never sent twice.
+    // Flushes can overlap (two triggers close together each start one); run the
+    // daily emission one flush at a time so a closed day is never sent twice.
     const emitDaily = async () => {
       await emitClosedDailyUsage(crUserId, ctx.usageByDate);
       if (ctx.children) {
@@ -532,8 +533,8 @@ async function emitClosedDailyUsage(
 /**
  * Per-child counterpart (§15.5a): one `child_daily_usage` event per (child,
  * closed day) on which that child played, with a per-child high-water mark.
- * Ingest stamps the ACTIVE child on session docs, so the child this event is
- * about is carried explicitly in `data.child_id`.
+ * The child it is about goes in `data.child_id`; ingest stamps the doc's
+ * child_id from it for these events, not from the active child.
  */
 async function emitClosedChildDailyUsage(
   crUserId: string,

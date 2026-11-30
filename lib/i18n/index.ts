@@ -1,12 +1,11 @@
-// Minimal UI string table (DEVSPEC §18A.3).
+// Minimal UI string table (DEVSPEC §17A).
 //
-// `strings/en.json` is the source of truth for every parent-facing string on
-// the screens that ship in a World Bank study build; the other files are the
-// six study languages, drafted for review by the study team
-// (docs/study/translations/). Locale selection is build-time: a study build
-// uses its variant's langCode, every other build uses English. There is no
-// device-locale lookup — the app's content language and UI language must
-// agree, and both are baked into the APK.
+// `strings/en.json` is the source of truth for every string a parent reads
+// outside the Developer section; the other files are the six study
+// languages, not yet retranslated from the current English (DEVSPEC §17A).
+// Locale selection is build-time: a study build uses its variant's langCode,
+// every other build uses English. There is no device-locale lookup, and the
+// UI language does not follow the content language.
 //
 // Keys are dotted (`section.name`); `{param}` placeholders are substituted
 // from the second argument. Plurals use `key_one` / `key_other` via `tn()`.

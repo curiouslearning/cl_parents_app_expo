@@ -1,8 +1,9 @@
 // Payload envelope contract — canonical copy in docs/standalone-game-spec-data.md.
 // Sub-apps post { type: 'cr_event', payload: CrEventPayload } over the
 // react-native-webview bridge; the container validates, deduplicates, and
-// persists each envelope offline-first, syncing to the telemetry Firestore
-// (project crparent-cms) when connectivity allows.
+// persists each envelope offline-first, syncing to this build's reporting
+// Firestore when connectivity allows (DEVSPEC §15.0: main builds →
+// curious-reader-parent, study builds → crparent-cms).
 //
 // Two collections only (v2 model):
 // - user_sessions_data: append-only events. Held in a capped on-device outbox
@@ -19,7 +20,7 @@ export type CrOp = 'add' | 'replace';
 export interface CrEventPayload {
   payload_id: string; // UUID v4 — idempotency key
   cr_user_id: string; // may be '' from a sub-app; the container backfills it
-  sub_app_id: string; // 'ftm', 'assessment', 'cr-parent-container', 'cr-notifications', …
+  sub_app_id: string; // 'ftm', 'assessment', 'cr-parent-container', 'cr-onboarding', 'cr-milestones', …
   payload_version: 1;
   collection: CrCollection;
   timestamp: string; // ISO-8601 UTC
@@ -31,8 +32,9 @@ export interface CrEventPayload {
 // - accepted : validated and applied (session queued in the outbox, or summary
 //              ops applied to the device-authoritative state)
 // - duplicate: payload_id already processed (summary_data dedup)
-// - skipped  : validated but persistence skipped (reporting unavailable: web /
-//              Expo Go / telemetry project not configured)
+// - skipped  : validated but persistence skipped (reporting unavailable: build
+//              flag / web / Expo Go / study config placeholders / no native
+//              module)
 // - rejected : failed envelope validation; nothing written
 // - failed   : validated but the local apply/queue failed; NOT marked
 //              processed, so the payload can be retried on replay

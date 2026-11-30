@@ -1,7 +1,7 @@
 # UISPEC — Curious Reader
 
-**Status:** v1.40 (S7 CMS admin removed, heading kept; v1.39 first-run rules and the Server-Free default, S1, S1.1, S6.5, S9; v1.38 single-child mood and the Block Outside Traffic caption restated after the app fixes; v1.37 checked against the screens in the app code on `main` 2026-11-29 and rewritten to match; not re-run on a device; earlier status notes are in the change log) · **Last updated:** 2026-11-30
-**Trace targets:** PRD v1.38 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.58 (§3–§15B)
+**Status:** v1.41 (unused `enrol.*`, `common.continue` and `common.skip` keys removed from the string table, S8.8; v1.40 S7 CMS admin removed, heading kept; v1.39 first-run rules and the Server-Free default, S1, S1.1, S6.5, S9; v1.38 single-child mood and the Block Outside Traffic caption restated after the app fixes; v1.37 checked against the screens in the app code on `main` 2026-11-29 and rewritten to match; not re-run on a device; earlier status notes are in the change log) · **Last updated:** 2026-11-30
+**Trace targets:** PRD v1.38 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.60 (§3–§15B)
 
 This document defines every user-facing surface — every screen, every
 state, every status-dependent visibility rule, and every acceptance
@@ -1288,9 +1288,6 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
   manifest changed" alert (S1.1); the "Missing or broken assets" alert and
   the web view (S4); the "Usage reporting disabled" alert (S0.7); the
   error-details sheet (S0.5).
-- Keys in the string table that no screen uses: `enrol.title`,
-  `enrol.body`, `enrol.privacy`, `enrol.phoneLabel`, `enrol.invalid`,
-  `enrol.skip`, `common.continue`, `common.skip`.
 
 ---
 
@@ -1397,3 +1394,4 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 - 2026-11-29 — Claude Code — Bump to v1.38: S2 the single Child button's avatar mood follows that child's own play; S6.5 quotes the corrected Block Outside Traffic caption ("Default OFF. Turn ON only for testing.").
 - 2026-11-29 — Claude Code — Bump to v1.39: S1 first run: a baked first language goes straight to Choose Avatar online and offline, and with none baked a spinner of up to 2 s precedes the language screen with a coach link's language marked; S1.1 "More languages" shown by default; S6.5 Server-Free switch default OFF; S9 rows updated.
 - 2026-11-30 — Claude Code — Bump to v1.40: removed S7 (with S7.0a and S7.0), which described the CMS admin site of the source repository `tinsleygalyean/Curious-Learning-Deploy`, leaving the headings with a removal note, and brought the trace targets up to PRD v1.38 and DEVSPEC v2.58.
+- 2026-11-30 — Claude Code — Bump to v1.41: S8.8 no longer lists `enrol.*`, `common.continue` and `common.skip` as unused keys, because they were removed from all seven string tables; no screen changed.

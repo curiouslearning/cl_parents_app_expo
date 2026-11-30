@@ -9,14 +9,11 @@ test.each(RELEASE_PROFILES)(
   (profileName) => {
     const profile = easConfig.build[profileName];
     const publicBase = profile.env.EXPO_PUBLIC_PUBLIC_BUCKET_BASE_URL;
-    const introVideoUrl = new URL('media/onboarding/intro-v1.mp4', publicBase);
     const manifestUrl = new URL('static/manifests/index.json', publicBase);
 
     expect(publicBase).toBe(EXPECTED_PUBLIC_CDN);
-    expect(introVideoUrl.hostname).toBe('crparentcontent.curiouslearning.net');
     expect(manifestUrl.hostname).toBe('crparentcontent.curiouslearning.net');
-    expect(introVideoUrl.hostname).not.toBe(API_HOST);
-    expect(introVideoUrl.pathname).not.toContain('/public-content/');
-    expect(introVideoUrl.pathname).not.toContain('/static/');
+    expect(manifestUrl.hostname).not.toBe(API_HOST);
+    expect(manifestUrl.pathname).not.toContain('/public-content/');
   },
 );

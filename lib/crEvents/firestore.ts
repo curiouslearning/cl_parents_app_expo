@@ -13,9 +13,8 @@
 // Build-time kill switch: EXPO_PUBLIC_FIRESTORE_SYNC=off (inlined by Expo at
 // bundle time, set per profile in eas.json) disables all Firestore access and
 // anonymous sign-in even in a native build; everything else runs normally and
-// ingests are validated and logged but never queued. Originally added while
-// the v1 project (curious-reader-parent) was outside the team's control; kept
-// as an operational off-switch for the reporting pipeline.
+// session events are validated and logged but never queued (sub-app summaries
+// still apply locally). Kept as an operational kill switch (DEVSPEC §15.6).
 //
 // v2 write model — NO TRANSACTIONS. The device is the source of truth for all
 // summary state, so every write is either an idempotent full-replace `set()`
@@ -64,8 +63,8 @@ let _reason: ReportingDisabledReason | null | undefined;
 /**
  * Resolve (once) whether reporting can run and, if not, why. The build flag
  * is checked first so a flagged build never touches the native module;
- * `unconfigured` (placeholder telemetryConfig.ts) next, so a build without a
- * telemetry project never writes anywhere.
+ * `unconfigured` (placeholder telemetryConfig.ts, study builds only) next, so
+ * a study build without real config never writes anywhere.
  */
 export function getReportingDisabledReason(): ReportingDisabledReason | null {
   if (_reason !== undefined) return _reason;
@@ -95,8 +94,8 @@ export function getReportingDisabledReason(): ReportingDisabledReason | null {
   return reason;
 }
 
-/** True only when the flag allows it, the telemetry project is configured, and
- * the native Firestore module can actually be used. */
+/** True only when the flag allows it, the study config is real (study builds
+ * only), and the native Firestore module can actually be used. */
 export function isReportingAvailable(): boolean {
   return getReportingDisabledReason() === null;
 }
@@ -279,8 +278,9 @@ export async function getLastServerAckAt(): Promise<number | null> {
 
 // Server-side retention horizon for session events: IF the Firestore TTL
 // policy on the sessions collection is switched on, it deletes docs once
-// `expires_at` passes (BigQuery is the archive). The policy has been OFF in
-// both projects since 2026-11-17, so nothing is deleted today; the stamp is
+// `expires_at` passes (BigQuery is the archive). The policy is OFF in both
+// projects (off in crparent-cms since 2026-11-17, never on in
+// curious-reader-parent), so nothing is deleted today; the stamp is
 // kept so the policy can be switched on later. Stamped HERE — at write time, as a real Date (→ Firestore
 // timestamp) — because the outbox persists docs through JSON, which would turn
 // a pre-stamped Date into a TTL-ineligible ISO string.

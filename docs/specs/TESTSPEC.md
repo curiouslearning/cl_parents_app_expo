@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.64 (CMS-server test sections §5.7 and §8.4–§8.6 removed, headings kept; v1.63 app-only repository `cl_parents_app_expo`: the pack ZIPs and the §3.6a ratchet were left in the source repository, client run 49 suites / 443 tests; v1.62: Server-Free default and first-run rules; device pass of 2026-11-29 recorded in §10.18; client run 50 suites / 572 tests; v1.60 checked against the tests in the repo on `main` 2026-11-29: inventory, commands and CI corrected; sections with no test file marked not automated; every section tagged app or CMS server; earlier status notes are in the change log) · **Last updated:** 2026-11-30
-**Trace targets:** PRD v1.38 · DEVSPEC v2.58 · UISPEC v1.40
+**Status:** v1.65 (tests for removed dead code and the intro-video URL dropped, client run 48 suites / 435 tests, §1, §3.2, §3.10, §3.16, §3.17, §3.29, §3.30, §11; v1.64 CMS-server test sections §5.7 and §8.4–§8.6 removed, headings kept; v1.63 app-only repository `cl_parents_app_expo`: the pack ZIPs and the §3.6a ratchet were left in the source repository, client run 49 suites / 443 tests; v1.62: Server-Free default and first-run rules; device pass of 2026-11-29 recorded in §10.18; client run 50 suites / 572 tests; v1.60 checked against the tests in the repo on `main` 2026-11-29: inventory, commands and CI corrected; sections with no test file marked not automated; every section tagged app or CMS server; earlier status notes are in the change log) · **Last updated:** 2026-11-30
+**Trace targets:** PRD v1.38 · DEVSPEC v2.60 · UISPEC v1.41
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -28,7 +28,7 @@ unless a subsection explicitly overrides it.
 | Suggested-language harness | Plain Node script | `scripts/test-suggested-languages.js` (§3.8) | By hand |
 | Manual / device | Checklist | §10 | By hand on an Android phone |
 
-On 2026-11-29 the client run in this repository is **49 suites, 443 tests**, all passing. (The source repository ran 50 suites, 572 tests; the difference is the pack test of §3.6a.)
+On 2026-11-30 the client run in this repository is **48 suites, 435 tests**, all passing. (The source repository ran 50 suites, 572 tests; the difference is the pack test of §3.6a.)
 
 The client suite runs in plain Node. React Native, AsyncStorage, Firebase and
 Expo modules are replaced by the stubs in `test/mocks/` (`reactNative.ts`,
@@ -191,8 +191,7 @@ cooldown and missing-object (404) handling are tested
 **Scope: app.**
 
 Tested in part. `lib/__tests__/bundledContent.test.ts` covers
-`pruneStaleBundledFallbackApps` and its effect on
-`isLanguageFullyBundled`; `bundledMeta.test.ts` covers manifest and source
+`pruneStaleBundledFallbackApps`; `bundledMeta.test.ts` covers manifest and source
 provenance (both in §3.16). The other cases below have no test and are the
 intended coverage:
 
@@ -208,8 +207,6 @@ intended coverage:
 - `buildBundledUri` returns
   `file:///android_asset/cr-bundled/engines/<engine>/index.html`
   preserving the source URL's `cr_lang`/`cr_book`/`cr_user_id` params.
-- `isLanguageFullyBundled` is true only when every cacheable app of the
-  language is baked and current; one missing app makes it false.
 
 ### 3.3 `lib/manifest.ts`
 
@@ -448,11 +445,12 @@ Firestore / `expo-constants` / `expo-application` are mocked under
 - `deviceState.ts`: `applySummaryOps` op semantics (replace default, add sums,
   add on non-number skipped, unknown fields preserved); `getOrCreateChildId`
   creates once and persists (UUID v4); `applyAppSummary` accumulates per
-  (child, app, language) with languages kept separate; read-aloud counters
-  count onboarding and notification plays independently (read-aloud and
-  notifications were removed from the app on 2026-11-20, but the counters,
-  the `read_aloud` field in the summary flush and this test remain); the
-  daily-usage high-water mark round-trips.
+  (child, app, language) with languages kept separate; `getReadAloudCounts`
+  reads zeros on a new install and the stored counts from
+  `@cr_read_aloud_counts_v1` on a phone upgraded from an older version
+  (read-aloud and notifications were removed from the app on 2026-11-20 and
+  nothing writes the key now, but the `read_aloud` field in the summary
+  flush still sends it); the daily-usage high-water mark round-trips.
 - `outbox.ts`: `pushWithCap` prunes the OLDEST entries beyond the cap;
   `applyPrunes` counts totals, per-`sub_app_id` and sticky first / moving
   last timestamps; a drain deletes entries only on acked writes
@@ -615,9 +613,6 @@ file was deleted with the code.
 
 **Scope: app.**
 
-- `getBundledManifestForRole(role, source)` returns only baked metadata
-  carrying that role in that source; source and role misses return no
-  manifest.
 - `getBundledWebAppsForManifest` reconstructs the exact ordered offline
   `WebApp[]` for one baked manifest, retaining labels, URLs, ordered
   `zips[]`, manifest ID, and source without a network request.
@@ -642,10 +637,10 @@ file was deleted with the code.
   persisted CMS selection remains PIN-gated.
 - `publicBucketFirstDownload.test.ts` and `releaseContentOrigins.test.ts`
   — every release EAS profile bakes the Cloudflare PUBLIC CDN base, and
-  the `media/onboarding/intro-v1.mp4` URL built from it is on that host,
-  outside `static/`, and never on the API origin. The app no longer plays
-  the intro video or loads the video-embed page (both left onboarding in
-  November 2026); these assertions only pin the URL builder.
+  the manifest index URL built from it is on that host and never on the
+  API origin; on a fresh install the whole first-download sequence
+  (manifest index, language manifest, pack manifest and files, icon)
+  resolves against the PUBLIC origin.
 - Manifest/listing/cache keys include the bucket source, so equal IDs from
   PUBLIC and CMS cannot reuse each other's data.
 - PUBLIC uses only static-first delivery and never falls back to dynamic
@@ -867,7 +862,7 @@ file was deleted with the code.
 **Scope: app.**
 
 - Every language table has every English key.
-- No English string outside the study enrolment screen uses a dropped word
+- No English string uses a dropped word
   ("Lit Coach", "pre-loaded", "content", "apps", "avatar", "onboarding",
   "synced", "primary", "secondary", "min", "Retry", "Abort").
 - The language-change confirmation names neither language and reads
@@ -906,12 +901,6 @@ One entry per file in `lib/__tests__/`; the number is its test count on
   URL-only icon is not promoted to required content.
 - `offlineQaLog.test.ts` (5) — `logOfflineQaLoadEnd` writes the complete
   bundled local URI and the complete source-scoped local URI to the log.
-- `orphanSweep.test.ts` (7) — `sweepOrphanedContent` refuses to sweep on an
-  empty referenced list; deletes orphan per-app directories, engine
-  directories, language packs and markers while keeping referenced ones;
-  keeps shared-language markers on a book engine while any book of that
-  language is referenced; keeps same-app-ID PUBLIC and CMS namespaces and
-  their source-scoped icons apart.
 - `packDownloadCancellation.test.ts` (2) — an already-aborted acquisition
   fails with a stable `AbortError`; cancelling removes the partial in-flight
   file and keeps files already resumed at their exact size.
@@ -1997,8 +1986,8 @@ the refresh on the child-home banner is tapped.
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (49 suites, 443 tests on
-   2026-11-29), with `npm run verify:lockfile`, `npm run verify:install` and
+1. The client suite is green: `npm test` (48 suites, 435 tests on
+   2026-11-30), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
 2. (Removed 2026-11-30: the CMS server suite of the source repository.)
@@ -2109,3 +2098,4 @@ the change log of every doc they touch.
 - 2026-11-29 — Claude Code — Bump to v1.62: client run is 50 suites / 572 tests; §3.13 and §3.30 cover the first-run rule helpers and the Server-Free default; §10.1 gains first-run items; new §10.18 records the device pass for the nine fixes and the start-up rules.
 - 2026-11-29 — Claude Code — Bump to v1.63: moved to the app-only repository `cl_parents_app_expo`; the pack ZIPs and `lib/__tests__/crwpPackImageRefs.test.ts` stayed in the source repository, so §3.6a is marked not automated and the client run is 49 suites / 443 tests.
 - 2026-11-30 — Claude Code — Bump to v1.64: removed §5.7 (all subsections) and §8.4–§8.6 and the server half of §3.1a, which described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`, leaving each heading with a removal note, and dropped the server rows, commands and gate items from §1, §1.1, §2.1, §8 and §11.
+- 2026-11-30 — Claude Code — Bump to v1.65: removed the coverage of functions deleted as dead code (`orphanSweep.test.ts`, the `isLanguageFullyBundled` and `getBundledManifestForRole` cases) and of the intro-video URL the app no longer loads, restated the read-aloud test as a read of the legacy key, dropped the enrolment-screen exception from the wording test, and set the client run to 48 suites, 435 tests.

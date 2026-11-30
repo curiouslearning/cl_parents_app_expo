@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.59 (packages no file imports removed from `package.json`, §1; v2.58 CMS-server sections §3.0, §6.3 and §6.9–§6.9f removed, headings kept; v2.57 app-only repository `cl_parents_app_expo`: the §6.1 image-reference ratchet and the pack ZIPs are not in this repository; v2.56: Server-Free Mode off by default; a baked first language rules on first run and a coach link's language applies only when none is baked, after a wait of up to 2 s for the Play Store, §5, §7D.6, §14; v2.55 eight defects found in the 2026-11-29 check fixed in the app, §6.5, §6A, §7A.3, §11, §14.4, §15; v2.54 checked against the app code on `main` 2026-11-29 and corrected throughout; new §14.4 states what the app requests from the content server; CMS-only subsections marked; earlier status notes are in the change log) · **Last updated:** 2026-11-30
-**Trace target:** PRD v1.38 (R-01…R-27, G1…G6) · UISPEC v1.40 · TESTSPEC v1.64
+**Status:** v2.60 (unused functions removed from the code, and the lines that named them dropped, §3.1, §3.2, §6.5, §10.3, §12, §14.2, §15B; §17A key count 139; v2.59 packages no file imports removed from `package.json`, §1; v2.58 CMS-server sections §3.0, §6.3 and §6.9–§6.9f removed, headings kept; v2.57 app-only repository `cl_parents_app_expo`: the §6.1 image-reference ratchet and the pack ZIPs are not in this repository; v2.56: Server-Free Mode off by default; a baked first language rules on first run and a coach link's language applies only when none is baked, after a wait of up to 2 s for the Play Store, §5, §7D.6, §14; v2.55 eight defects found in the 2026-11-29 check fixed in the app, §6.5, §6A, §7A.3, §11, §14.4, §15; v2.54 checked against the app code on `main` 2026-11-29 and corrected throughout; new §14.4 states what the app requests from the content server; CMS-only subsections marked; earlier status notes are in the change log) · **Last updated:** 2026-11-30
+**Trace target:** PRD v1.38 (R-01…R-27, G1…G6) · UISPEC v1.41 · TESTSPEC v1.65
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -256,7 +256,7 @@ The code never reads or writes the first three names without the
 | `@cr_processed_payload_ids_v1` | JSON `string[]` (ring of 500) | `lib/crEvents/ingest.ts` | same | Recently applied summary payload ids, to ignore repeats |
 | `@cr_app_summary_state_v1` | JSON `Record<"child\|app\|lang", data>` | `lib/crEvents/deviceState.ts` (`applyAppSummary`) | summary flush | Sub-app summary values per child, app and language |
 | `@cr_daily_usage_emitted_v1` | `YYYY-MM-DD` | summary flush | summary flush | Last day a `daily_usage` event was sent for (§15.5a) |
-| `@cr_read_aloud_counts_v1` | JSON `{onboarding_plays, notification_plays}` | **Legacy** (`recordReadAloudPlay` still exists; nothing calls it) | summary flush (`read_aloud`) | Read-aloud counts from older versions |
+| `@cr_read_aloud_counts_v1` | JSON `{onboarding_plays, notification_plays}` | **Legacy** (nothing writes it now; older versions did) | summary flush (`read_aloud`) | Read-aloud counts from older versions |
 | `@cr_ad_milestones_v1` | JSON `Record<milestoneId, ISO timestamp>` | `lib/milestones.ts`; cleared by the Developer reset | same; Settings Developer | Milestones already fired (§15A) |
 | `@cr_skan_value_v1` | number | `lib/adAttribution.ts` (iOS) | same | Highest SKAdNetwork value sent (§15A.3) |
 | `@cr_app_log_v1` | JSON array of `{t, tag, msg}` (at most 400, oldest dropped) | `lib/appLog.ts` | Settings Developer › App Log | In-app log |
@@ -338,9 +338,8 @@ cr-offline/
   recorded in `@cr_slot_replacement_journal_v1` and the directory is
   deleted when the replacement commits or rolls back (§14.2).
 - **Unscoped directories** (`engines/<engine>/`, `apps/<appId>/`) are what
-  older versions wrote. The orphan sweep in `lib/offlineGames.ts` deletes
-  content no current manifest refers to; it runs only after a manifest was
-  freshly fetched from the network, never in Server-Free Mode or offline.
+  older versions wrote. There is no general sweep of orphaned files
+  (§14.2).
 
 APK-preloaded content (§12) lives **outside** this tree, read-only inside
 the APK at `file:///android_asset/cr-bundled/engines/<engine>/…` — it is
@@ -973,7 +972,7 @@ Operator notes:
   image-reference invariant was added. A repaired lang ZIP is a new
   development version of that language item in the CMS: upload
   it there, confirm the preview, promote, publish (§ 14), and rebuild
-  any build that bakes it (§ 12, § 18A).
+  any build that bakes it (§ 12).
 - On 2026-10-21 the remaining drift (32 language packs across 12 books)
   was repaired per the § 6.1 union rule: 181 files were added to the
   book packs `colours-level-4` (+31), `come-come` (+7), `friends` (+22),
@@ -1209,7 +1208,6 @@ the descriptor's size and md5. Special cases:
 `buildInstalledIconUri`, sizes, `deleteCachedApp`, a `patchGameHtml`
 re-export) and the `OfflineProgress` / `ContentPhase` types. It contains no
 ZIP download or extract code and no webpack publicPath patch.
-`sweepOrphanedContent` is defined there but nothing calls it.
 
 **Layout registry MERGE semantics (`registerAppLayouts`).**
 `lib/offlineGames.ts` keeps an in-memory `APP_LAYOUTS` map keyed
@@ -2177,8 +2175,6 @@ happens on web.
   still does.
 - There is no `save_pending` message and no "unsaved progress" alert;
   games save their own state.
-- `handleBack` (go back inside the WebView's own history when it has any)
-  is defined in the file but nothing calls it.
 
 ### 10.4 Child identity passed to games (R-22)
 
@@ -2429,8 +2425,7 @@ of scope for preloaded content.
 - Everything is gated on `isBundledPlatform()` — Android AND not Expo Go
   (Expo Go's APK does not carry our assets; iOS/web are out of scope).
 - `getBundledManifests()` and `getBundledManifestsForSource(source)` read
-  baked role/source metadata. (`getBundledManifestForRole(role, source)`
-  also exists but nothing calls it; the fresh-install role lookup is in
+  baked role/source metadata. (The fresh-install role lookup is in
   `AppContext`, §14.1.)
   `getBundledWebAppsForManifest(manifestId, source)` reconstructs the
   exact offline `WebApp[]` for a selected preloaded manifest without a
@@ -2456,8 +2451,6 @@ of scope for preloaded content.
   `file:///android_asset/cr-bundled/engines/<engine>/index.html` URI,
   preserving the original `appUrl` query params (`cr_lang`, `cr_book`,
   `cr_user_id`) exactly like `buildLocalUri`.
-- `isLanguageFullyBundled(language, webApps)` — true when EVERY
-  cacheable app of the language is baked in. Nothing calls it today.
 - `pruneStaleBundledFallbackApps` removes obsolete games-index entries
   for baked languages so fallback-only ghosts cannot block onboarding.
 
@@ -2639,9 +2632,7 @@ fresh from the network and differs from the cached one, the slot's app
 list is replaced by it, the changed content is downloaded silently, and —
 once every cacheable app of the new list is ready — content that only the
 old list owned is deleted. Nothing is ever deleted on the strength of a
-cached or failed response. There is no general sweep of orphaned files:
-`sweepOrphanedContent` exists in `lib/offlineGames.ts` but nothing calls
-it.
+cached or failed response. There is no general sweep of orphaned files.
 
 ### 14.3 "Download incomplete" surfacing (Server-Free Mode)
 
@@ -2860,7 +2851,7 @@ the reporting backend and the CMS server.
 
 A build reports to exactly one Firebase project, decided by
 `getReportingTarget()` in `lib/crEvents/telemetryConfig.ts` from
-`isStudyBuild()` (§18A):
+`isStudyBuild()` (`lib/study.ts`):
 
 | Build | Project | Firebase app | Summary collection | Sessions collection |
 |---|---|---|---|---|
@@ -3753,16 +3744,10 @@ none.
 - The parent notification badge (features doc P19) is an in-app indicator,
   not a push notification, and is not built.
 - **Leftovers still in the code** (none of them runs a notification):
-  - `lib/crEvents/deviceState.ts` still exports the `ReadAloudContext` type
-    (`'onboarding' | 'notification'`) and `recordReadAloudPlay()`, and
-    `lib/crEvents/index.ts` re-exports the function. Nothing calls it.
   - The install record still carries `read_aloud {onboarding_plays,
     notification_plays}` on every flush, read from
     `@cr_read_aloud_counts_v1` (§15.5): zeros on a new install, the stored
     counts on an install that counted plays under an earlier version.
-  - Comments in `lib/crEvents/containerEvents.ts` and
-    `lib/crEvents/types.ts` still list `cr-notifications` as a `sub_app_id`
-    in use.
 
 ---
 
@@ -3826,7 +3811,7 @@ yoruba,bangla,french}.json`. Locale = the study variant's langCode when
 (only study builds set it; see the `study/world-bank` branch), `en`
 otherwise — never the device locale. `{param}` substitution; plurals via
 `key_one`/`key_other`; missing key → English → key. Each table is one flat
-JSON object of dotted keys; `en.json` has **147 keys** and so does every
+JSON object of dotted keys; `en.json` has **139 keys** and so does every
 other table. The full fallback rules, as built (`lib/i18n/index.ts`):
 
 - A key that is missing **or an empty string** in the active table falls
@@ -3869,10 +3854,10 @@ or that has "Are you sure?" followed by more text. The match ignores case.
 tables now hold the new English text until they are retranslated; where it
 did not change they keep their earlier, unreviewed translation. A study
 build in one of those languages would therefore show a mix. Measured
-2026-11-29: `englishwestafrican.json` is identical to `en.json` on all 147
-keys, and in each of the other five tables roughly 70% of the values are
+2026-11-30: `englishwestafrican.json` is identical to `en.json` on all 139
+keys, and in each of the other five tables roughly 75% of the values are
 still the English text (identical to `en.json`: bangla 102, french 105,
-hausa 107, yoruba 107, igbo 108 of 147). They must be
+hausa 107, yoruba 107, igbo 108 of 139). They must be
 retranslated from `en.json` before the next study build.
 
 ## 18. Error handling rules
@@ -3990,3 +3975,4 @@ retranslated from `en.json` before the next study build.
 - 2026-11-29 — Claude Code — Bump to v2.57: moved to the app-only repository `cl_parents_app_expo`; §6.1 notes that the image-reference ratchet and the pack ZIPs stayed in the source repository. No app behaviour changed.
 - 2026-11-30 — Claude Code — Bump to v2.58: removed §3.0, §6.3 and §6.9–§6.9f, which described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`, leaving each heading with a removal note, and fixed the references to them in §1, §2, §3, §6, §6.2, §6.7, §14.4 and §15.8; §14.4 is unchanged in substance and no app behaviour changed.
 - 2026-11-30 — Claude Code — Bump to v2.59: §1 no longer names `expo-blur`, `expo-glass-effect` and `expo-symbols`, which were removed from `package.json` with eight other packages nothing imported, and now gives the reason each of the five unimported packages that remain is kept; no app behaviour changed.
+- 2026-11-30 — Claude Code — Bump to v2.60: dropped the notes that `sweepOrphanedContent`, `isLanguageFullyBundled`, `getBundledManifestForRole`, `handleBack` in `app/webview.tsx`, `recordReadAloudPlay` and `ReadAloudContext` exist unused, because they were removed (§3.1, §3.2, §6.5, §10.3, §12, §14.2, §15B; `@cr_read_aloud_counts_v1` is still read by the summary flush), set the §17A string count to 139 after the unused `enrol.*`, `common.continue` and `common.skip` keys were removed, and replaced two references to a §18A that does not exist; no app behaviour changed.

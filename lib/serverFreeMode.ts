@@ -9,9 +9,9 @@ import Constants from 'expo-constants';
  * runs entirely from the manifest cache / bundled games-index and the
  * APK-baked content, which is treated as current.
  *
- * Non-Replit-server connections (Firebase/Firestore sync, the onboarding
- * video stream, game-internal traffic governed by Block Outside Traffic)
- * are deliberately NOT affected by this flag.
+ * Connections other than the content server (Firebase/Firestore sync,
+ * game-internal traffic governed by Block Outside Traffic) are deliberately
+ * NOT affected by this flag.
  *
  * The flag lives in a plain module (not React state) so non-React modules
  * (manifest.ts, packDownload.ts, query-client.ts, bundledContent.ts) can

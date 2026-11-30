@@ -97,12 +97,4 @@ describe('pruneStaleBundledFallbackApps', () => {
     });
     expect(pruneStaleBundledFallbackApps(ALL)).toEqual(ALL);
   });
-
-  it('unblocks isLanguageFullyBundled after pruning stale entries', () => {
-    const { pruneStaleBundledFallbackApps, isLanguageFullyBundled } = loadModule({ android: true });
-    // Stale entry present → gate fails; after pruning → gate passes.
-    expect(isLanguageFullyBundled('English - US', ALL)).toBe(false);
-    const pruned = pruneStaleBundledFallbackApps(ALL);
-    expect(isLanguageFullyBundled('English - US', pruned)).toBe(true);
-  });
 });

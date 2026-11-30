@@ -1,15 +1,15 @@
 // Metadata + attribution stamps for every telemetry document.
 //
 // Mirrors the CRcontainer schema: each Firestore document carries a `metadata`
-// block (app version, country, language, child_id) and an `attribution` block
+// block (app version, app package, country, language, child_id) and an `attribution` block
 // (campaign, source, install source, full UTM set) so the data is segmentable
 // server-side without joins — "swahili users from campaign X on 1.4.0" is a
 // single-collection filter in Firestore and a WHERE clause in BigQuery.
 //
 // The pipeline modules (ingest/emit/outbox) are deliberately React-free, so
 // AppContext pushes the device facts here via updateStampContext() whenever
-// they change (an effect over installSource / installReferrer / languages /
-// child id). Until the first push, stamps fall back to 'unknown'/'' values —
+// they change (country, language, installSource, installReferrer); each summary
+// flush also refreshes the child id. Until the first push, stamps fall back to 'unknown'/'' values —
 // stamped fields are always present so the BigQuery schema stays stable.
 
 import Constants from 'expo-constants';

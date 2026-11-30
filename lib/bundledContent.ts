@@ -23,11 +23,7 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import type { WebApp } from './types';
 import { isServerFreeMode } from './serverFreeMode';
-import type {
-  BucketSource,
-  BundledManifestMeta,
-  PreloadedManifestRole,
-} from './bakerConfig';
+import type { BucketSource, BundledManifestMeta } from './bakerConfig';
 import bundledIndex from '../assets/bundled-content/index.json';
 import {
   iconArtifactFor,
@@ -223,8 +219,7 @@ export function buildBundledUri(engine: string, appUrl: string, crUserId?: strin
  * games-index snapshot: a cacheable app listed in the games-index but absent
  * from the bake was demoted/removed in the CMS after the games-index was last
  * regenerated. Keeping such ghosts would (a) show apps that can never load
- * offline and (b) fail the isLanguageFullyBundled() check, stranding a
- * fully-preloaded build on the onboarding online-gate.
+ * offline and (b) leave a fully preloaded language looking incomplete.
  *
  * Only applies to the bundled fallback manifest — a manifest fetched from the
  * server is authoritative and must never be pruned (new apps that are not
@@ -244,18 +239,6 @@ export function pruneStaleBundledFallbackApps(apps: WebApp[]): WebApp[] {
 }
 
 /**
- * True when EVERY cacheable app of `language` in the given manifest slice is
- * baked into the APK — onboarding can then complete fully offline for it.
- */
-export function isLanguageFullyBundled(language: string, webApps: WebApp[]): boolean {
-  if (!isBundledPlatform()) return false;
-  if (!INDEX.languages?.includes(language)) return false;
-  const apps = webApps.filter((a) => a.language === language && (a.cacheable ?? true));
-  if (apps.length === 0) return false;
-  return apps.every((a) => isBundledCurrentForApp(a));
-}
-
-/**
  * Source-manifest provenance entries from the baked index.
  * Returns an empty array for older index files that predate the `manifests`
  * field — callers should treat an empty result as "no provenance data".
@@ -270,18 +253,6 @@ export function getBundledManifestsForSource(
 ): BundledManifestMeta[] {
   if (!isBundledPlatform()) return [];
   return getBundledManifests().filter((manifest) => manifest.source === source);
-}
-
-/** The exact baked manifest assigned to a build-time slot, when present. */
-export function getBundledManifestForRole(
-  role: PreloadedManifestRole,
-  source: BucketSource,
-): BundledManifestMeta | null {
-  return (
-    getBundledManifestsForSource(source).find((manifest) =>
-      manifest.roles?.includes(role),
-    ) ?? null
-  );
 }
 
 /**
