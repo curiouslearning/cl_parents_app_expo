@@ -46,7 +46,7 @@ function child(id: string, over: Partial<ChildFlushEntry> = {}): ChildFlushEntry
   };
 }
 
-function ctx(children: ChildFlushEntry[]): ProfileFlushContext {
+function ctx(children: ChildFlushEntry[] | undefined): ProfileFlushContext {
   return {
     primaryLang: 'english',
     secondaryLang: null,
@@ -237,5 +237,16 @@ describe('flush with several children', () => {
       .map((e: { doc: { data: Record<string, unknown> } }) => e.doc.data.type)
       .filter((x: unknown) => x === 'daily_usage' || x === 'child_daily_usage');
     expect(types.sort()).toEqual(['child_daily_usage', 'daily_usage']);
+  });
+
+  it('a flush before child profiles have loaded writes the install record and no child record (issue 32)', async () => {
+    const c = ctx(undefined);
+    c.parentUsageSeconds = 777; // unlike earlier tests, so the install record is not skipped as unchanged
+    c.appUsageTotals = [{ app_name: 'ftm', language: 'english', seconds: 30, sessions: 1 }];
+    flushContainerProfile(c);
+    await settle();
+    expect(docs.get('DEVICE')).toMatchObject({ record_type: 'install', cr_user_id: 'DEVICE' });
+    const childDocs = [...docs.entries()].filter(([id, d]) => id !== 'DEVICE' && d.record_type !== 'install');
+    expect(childDocs).toEqual([]);
   });
 });

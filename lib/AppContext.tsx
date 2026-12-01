@@ -585,8 +585,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return subscribeChildState((next) => {
       childStateRef.current = next;
       setChildState(next);
-      // The single-avatar surfaces (profile screen with one child, summary
-      // flush fallback) follow the active child.
+      // The single-avatar surfaces (profile screen with one child) follow the
+      // active child.
       const active = next.children.find((c) => c.id === next.activeChildId);
       setChildAvatarId(active?.avatarId ?? null);
     });
@@ -984,6 +984,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       appUsageTotals,
       usageByDate,
       children: childEntries,
+      legacyFtmOwnerId: cs ? firstChildId(cs) : null,
       habit: deviceHabit,
       parentAppUsageTotals: cs ? toAppTotals(statsFor(cs, PARENT_STATS_ID).appUsage) : [],
       installSource,

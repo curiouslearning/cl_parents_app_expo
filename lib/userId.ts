@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { readOrCreatePersistedId } from './persistedId';
 
 const USER_ID_KEY = '@curious_reader_cr_user_id';
 
@@ -23,19 +23,33 @@ function generateCrUserId(): string {
   return random + datePart;
 }
 
+let _crUserId: string | null = null;
+let _crUserIdLoading: Promise<string> | null = null;
+
 /**
  * Returns the persisted cr_user_id, creating and saving one if this is the
  * first launch. This ID is never regenerated — it identifies the installation.
+ *
+ * Callers that arrive together (several start at a cold launch) share one
+ * read-or-create, so they all get the same id. It never returns an id it did
+ * not save: on a storage failure it retries, then throws (DEVSPEC §3.1).
  */
-export async function getOrCreateCrUserId(): Promise<string> {
-  try {
-    const stored = await AsyncStorage.getItem(USER_ID_KEY);
-    if (stored) return stored;
-    const id = generateCrUserId();
-    await AsyncStorage.setItem(USER_ID_KEY, id);
-    return id;
-  } catch {
-    // If storage is unavailable, return a session-only id (won't persist)
-    return generateCrUserId();
+export function getOrCreateCrUserId(): Promise<string> {
+  if (_crUserId) return Promise.resolve(_crUserId);
+  if (!_crUserIdLoading) {
+    const loading = readOrCreatePersistedId(USER_ID_KEY, generateCrUserId).then(
+      (id) => {
+        _crUserId = id;
+        _crUserIdLoading = null;
+        return id;
+      },
+      (e) => {
+        // Not cached: the next caller tries storage again.
+        _crUserIdLoading = null;
+        throw e;
+      },
+    );
+    _crUserIdLoading = loading;
   }
+  return _crUserIdLoading;
 }

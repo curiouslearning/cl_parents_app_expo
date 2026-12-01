@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.65 (tests for removed dead code and the intro-video URL dropped, new length check on the English strings, client run 48 suites / 436 tests, §1, §3.2, §3.10, §3.16, §3.17, §3.29, §3.30, §11; v1.64 CMS-server test sections §5.7 and §8.4–§8.6 removed, headings kept; v1.63 app-only repository `cl_parents_app_expo`: the pack ZIPs and the §3.6a ratchet were left in the source repository, client run 49 suites / 443 tests; v1.62: Server-Free default and first-run rules; device pass of 2026-11-29 recorded in §10.18; client run 50 suites / 572 tests; v1.60 checked against the tests in the repo on `main` 2026-11-29: inventory, commands and CI corrected; sections with no test file marked not automated; every section tagged app or CMS server; earlier status notes are in the change log) · **Last updated:** 2026-11-30
-**Trace targets:** PRD v1.38 · DEVSPEC v2.60 · UISPEC v1.41
+**Status:** v1.66 (cold-start id tests for the device id and the child id, and a flush-before-profiles test; device and data checks for duplicate records added as open items; client run 50 suites / 450 tests, §1, §3.10, §3.21, §10.8, §11; v1.65 tests for removed dead code and the intro-video URL dropped, new length check on the English strings, client run 48 suites / 436 tests, §1, §3.2, §3.10, §3.16, §3.17, §3.29, §3.30, §11; v1.64 CMS-server test sections §5.7 and §8.4–§8.6 removed, headings kept; v1.63 app-only repository `cl_parents_app_expo`: the pack ZIPs and the §3.6a ratchet were left in the source repository, client run 49 suites / 443 tests; v1.62: Server-Free default and first-run rules; device pass of 2026-11-29 recorded in §10.18; client run 50 suites / 572 tests; v1.60 checked against the tests in the repo on `main` 2026-11-29: inventory, commands and CI corrected; sections with no test file marked not automated; every section tagged app or CMS server; earlier status notes are in the change log) · **Last updated:** 2026-12-01
+**Trace targets:** PRD v1.38 · DEVSPEC v2.61 · UISPEC v1.41
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -23,12 +23,12 @@ unless a subsection explicitly overrides it.
 
 | Layer | Tooling | Where | Run by |
 |-------|---------|-------|--------|
-| Client unit | Jest 29 + ts-jest (`jest.config.js`, `tsconfig.jest.json`; node environment; `roots` is `lib/`) | `lib/__tests__/*.test.ts` (39 files), `lib/crEvents/__tests__/*.test.ts` (9 files), `lib/milestones.test.ts` | `npm test` (the same as `npm run test:client`); CI |
+| Client unit | Jest 29 + ts-jest (`jest.config.js`, `tsconfig.jest.json`; node environment; `roots` is `lib/`) | `lib/__tests__/*.test.ts` (39 files), `lib/crEvents/__tests__/*.test.ts` (10 files), `lib/milestones.test.ts` | `npm test` (the same as `npm run test:client`); CI |
 | Content pack integrity | Not in this repository: the pack ZIPs and the test that read them stayed in the source repository | §3.6a | Wherever the packs are built |
 | Suggested-language harness | Plain Node script | `scripts/test-suggested-languages.js` (§3.8) | By hand |
 | Manual / device | Checklist | §10 | By hand on an Android phone |
 
-On 2026-11-30 the client run in this repository is **48 suites, 436 tests**, all passing. (The source repository ran 50 suites, 572 tests; the difference is the pack test of §3.6a.)
+On 2026-12-01 the client run in this repository is **50 suites, 450 tests**, all passing. (The source repository ran 50 suites, 572 tests; the difference is the pack test of §3.6a.)
 
 The client suite runs in plain Node. React Native, AsyncStorage, Firebase and
 Expo modules are replaced by the stubs in `test/mocks/` (`reactNative.ts`,
@@ -420,8 +420,9 @@ Part of `npm test` (config: `jest.config.js` + `tsconfig.jest.json`,
 standalone — does not extend the Expo base tsconfig). The test files, in
 `lib/crEvents/__tests__/`, are `validate.test.ts`, `ingest.test.ts`,
 `deviceState.test.ts`, `outbox.test.ts`, `firestore.test.ts`,
-`firestoreGate.test.ts`, `emit.test.ts`, `telemetryConfig.test.ts` and
-`emitChildren.test.ts` (the last is described in §3.21 and §3.22). RN / AsyncStorage /
+`firestoreGate.test.ts`, `emit.test.ts`, `telemetryConfig.test.ts`,
+`emitChildren.test.ts` and `childIdRace.test.ts` (the last two are described
+in §3.21 and §3.22). RN / AsyncStorage /
 Firestore / `expo-constants` / `expo-application` are mocked under
 `test/mocks/` (`expoApplication.ts` reports `applicationId`
 `org.curiouslearningparent.test`).
@@ -718,6 +719,26 @@ file was deleted with the code.
   records under `{cr_user_id}__parent__…` with `audience: 'parent'` and
   never under a child (`emitChildren.test.ts`). Device: open a Resources
   app from Parent home → no child's This week / per-app time changes.
+- **Once-only ids at cold start (DEVSPEC §3.1 "Once-only ids"; issue 32):**
+  `lib/crEvents/__tests__/childIdRace.test.ts` for the child id and
+  `lib/__tests__/userId.test.ts` for `cr_user_id`. Each runs on a fresh module
+  and an empty store, because a sequential test passes with the race present.
+  - Three concurrent calls (`Promise.all([f(), f(), f()])`) return one id and
+    make one `setItem` for the key; the stored value is that id; the
+    `cr_user_id` keeps its shape (26 base-32 characters, then digits).
+  - `loadChildState()`, `getOrCreateChildId()` and `getEventAudienceId()`
+    started together agree: profile #1's id is the id the others return.
+  - A stored id is returned unchanged to concurrent callers (an existing
+    phone keeps its ids).
+  - `getItem` throws once, then works → the stored id is returned and kept.
+  - `setItem` throws once on a new phone → the id returned is the one saved.
+  - `getItem` always throws → the call rejects; after storage recovers the
+    next call returns the stored id (the failure was not cached).
+  - `setActiveChildId` while a first read is in flight → the pending call,
+    later calls and storage all hold the chosen child.
+- **Flush before child profiles load (`emitChildren.test.ts`; issue 32):** a
+  flush whose context has no `children` writes the install record and no
+  child or child `app_summary` record.
 - **Launch URL:** remote, local and bundled URLs carry `cr_child_id` and
   an unchanged `cr_user_id`; `cr_legacy_owner=1` is present only for the
   first child profile.
@@ -1420,6 +1441,19 @@ the main ones for a main build.)
       `analytics.installs_all`, and appears once in `installs_best` and in
       cohort `parent-all`. (Passed 2026-11-26 for the 2026-11-25 upgrade
       install, after the unattended 09:00/09:30 UTC runs.)
+- [ ] **One child record on a first launch (issue 32):** on a fresh install,
+      reach the first summary flush with no tap after the avatar screen
+      (leave the app to background it). The install has exactly one `child`
+      record, carrying the chosen avatar, and its `app_summary` records use
+      the same `child_id`; `cr_user_id` is the same on the install record,
+      the child record and the session events. Not yet run on a phone.
+- [ ] **No duplicate child records in the data (issue 32):** in **both**
+      Firebase projects, against the raw per-device records (not a view that
+      may already de-duplicate), group the `child` records by `cr_user_id`
+      and look for an install with a child record that has no avatar, zero
+      seconds and zero sessions beside a real one; for the device id, look
+      for the same install time and referrer under two `cr_user_id` values.
+      Phones with two to four real children appear legitimately. Not yet run.
 - [ ] **Published app unaffected:** after any rules publish in
       `curious-reader-parent`, a device still on 1.2.0 keeps updating its
       `user_profiles` document.
@@ -1989,8 +2023,8 @@ the refresh on the child-home banner is tapped.
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (48 suites, 436 tests on
-   2026-11-30), with `npm run verify:lockfile`, `npm run verify:install` and
+1. The client suite is green: `npm test` (50 suites, 450 tests on
+   2026-12-01), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
 2. (Removed 2026-11-30: the CMS server suite of the source repository.)
@@ -2102,3 +2136,4 @@ the change log of every doc they touch.
 - 2026-11-29 — Claude Code — Bump to v1.63: moved to the app-only repository `cl_parents_app_expo`; the pack ZIPs and `lib/__tests__/crwpPackImageRefs.test.ts` stayed in the source repository, so §3.6a is marked not automated and the client run is 49 suites / 443 tests.
 - 2026-11-30 — Claude Code — Bump to v1.64: removed §5.7 (all subsections) and §8.4–§8.6 and the server half of §3.1a, which described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`, leaving each heading with a removal note, and dropped the server rows, commands and gate items from §1, §1.1, §2.1, §8 and §11.
 - 2026-11-30 — Claude Code — Bump to v1.65: removed the coverage of functions deleted as dead code (`orphanSweep.test.ts`, the `isLanguageFullyBundled` and `getBundledManifestForRole` cases) and of the intro-video URL the app no longer loads, restated the read-aloud test as a read of the legacy key, dropped the enrolment-screen exception from the wording test, added a §3.29 check that every English string keeps to the UISPEC S8.8 length limits, and set the client run to 48 suites, 436 tests.
+- 2026-12-01 — Claude Code — Bump to v1.66: added the cold-start id tests (`childIdRace.test.ts`, `userId.test.ts`: concurrent first calls give one id and one write, storage failures never change or invent an id, `setActiveChildId` during a first read) and a flush-before-profiles test in `emitChildren.test.ts` to §3.10 and §3.21, added the first-launch phone check and the duplicate-record data check to §10.8 as open items, and set the client run to 50 suites, 450 tests (issue 32).

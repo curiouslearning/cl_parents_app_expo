@@ -414,7 +414,10 @@ async function load(): Promise<ChildState> {
     if (activeChildId !== stored) await setActiveChildId(activeChildId);
     return { children, activeChildId, stats };
   } catch {
-    // Storage unavailable: a session-only single child keeps the app usable.
+    // Storage unavailable: a single child kept for this session only keeps the
+    // app usable. Its id is the saved child id; if that cannot be read or
+    // saved either, this throws and loadChildState() is tried again later,
+    // rather than inventing an id that the next launch would replace.
     const id = await getOrCreateChildId();
     return {
       children: [{ id, avatarId: null, createdAt: new Date().toISOString() }],
@@ -428,15 +431,23 @@ async function load(): Promise<ChildState> {
 export function loadChildState(): Promise<ChildState> {
   if (_state) return Promise.resolve(_state);
   if (!_loading) {
-    _loading = load().then((s) => {
-      _state = s;
-      for (const l of _listeners) {
-        try {
-          l(s);
-        } catch {}
-      }
-      return s;
-    });
+    _loading = load().then(
+      (s) => {
+        _state = s;
+        for (const l of _listeners) {
+          try {
+            l(s);
+          } catch {}
+        }
+        return s;
+      },
+      (e) => {
+        // Only when the child id cannot be read or saved (DEVSPEC §7A.2):
+        // not cached, so the next call tries storage again.
+        _loading = null;
+        throw e;
+      },
+    );
   }
   return _loading;
 }

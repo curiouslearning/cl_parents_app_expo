@@ -17,7 +17,6 @@
 // each closed calendar day is emitted exactly once as a `daily_usage` session
 // event through the normal outbox path.
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { appLog } from '../appLog';
 import { getFtmProgress, ftmLevelsCompleted } from '../ftmProgress';
 import type { InstallReferrerRecord } from '../installReferrer';
@@ -38,7 +37,6 @@ import { CrEventPayload } from './types';
 
 // Human-readable container identity (never a numeric app id).
 const CONTAINER_APP_ID = 'cr-parent-container';
-const AVATAR_KEY = '@cr_child_avatar_v1';
 
 // UUID v4 using Math.random — crypto.getRandomValues is unreliable on RN.
 export function genUuid(): string {
@@ -125,9 +123,13 @@ export interface ProfileFlushContext {
     previousId: string | null; // the coach before the last removal
     changedAt: string | null; // when the coach last changed
   };
-  // Per-child shares. Absent (older callers/tests) = the single implicit child
-  // described by the child* / appUsageTotals / usageByDate fields above.
+  // Per-child shares. Absent = child profiles have not loaded yet: the flush
+  // then writes no child record and no child app_summary record
+  // (DEVSPEC §15.5, issue 32).
   children?: ChildFlushEntry[];
+  // The first (oldest) child profile, which owns FTM progress saved before
+  // child profiles existed (DEVSPEC §3.1 `@ftm_progress_<lang>`).
+  legacyFtmOwnerId?: string | null;
   // The parent's own use of parent-targeted apps (never counted for a child).
   parentAppUsageTotals?: AppUsageTotal[];
   // Per-phone habit: the rule applied to all children's play on this device.
@@ -195,12 +197,16 @@ export function lastContainerFlushAt(): number {
 // Read FTM's stored progress for a language, keyed by langCode, and convert it
 // to a 1-based "levels completed" count (FTM's levelNumber is 0-indexed).
 // Returns 0 when there is no stored progress for that language yet.
-async function ftmMaxLevel(langCode: string | null, childId: string): Promise<number> {
+async function ftmMaxLevel(
+  langCode: string | null,
+  childId: string,
+  legacyOwnerId: string | null,
+): Promise<number> {
   if (!langCode) return 0;
   try {
     const own = ftmLevelsCompleted(await getFtmProgress(langCode, childId));
-    if (own > 0 || childId !== _legacyFtmChildId) return own;
-    // Single-child callers that predate child profiles: legacy per-device key.
+    if (own > 0 || childId !== legacyOwnerId) return own;
+    // Progress saved before child profiles existed belongs to the first child.
     return ftmLevelsCompleted(await getFtmProgress(langCode));
   } catch {
     return 0;
@@ -232,17 +238,6 @@ function writeIfChanged(docId: string, body: Record<string, unknown>): void {
 function seg(v: string): string {
   const cleaned = v.replace(/\//g, '_');
   return cleaned === '' ? 'none' : cleaned;
-}
-
-// Set only on the no-`children` fallback path (see doFlush).
-let _legacyFtmChildId: string | null = null;
-
-async function readAvatarId(): Promise<string | null> {
-  try {
-    return await AsyncStorage.getItem(AVATAR_KEY);
-  } catch {
-    return null;
-  }
 }
 
 async function doFlush(ctx: ProfileFlushContext): Promise<void> {
@@ -319,24 +314,13 @@ async function doFlush(ctx: ProfileFlushContext): Promise<void> {
 
     // ---- child + app_summary records, per child -----------------------------
     const aggregates = await getAppAggregates();
-    let children = ctx.children;
-    if (!children) {
-      _legacyFtmChildId = childId;
-      children = [
-        {
-          childId,
-          avatar: await readAvatarId(),
-          createdAt: null,
-          removedAt: null,
-          usageSeconds: ctx.childUsageSeconds,
-          usageSessions: ctx.childUsageSessions,
-          appUsageTotals: ctx.appUsageTotals,
-          usageByDate: ctx.usageByDate,
-          dailyEmitted: null,
-        },
-      ];
-    }
-    const legacyShape = !ctx.children;
+    // No `children` means child profiles have not loaded yet (AppContext
+    // builds the context before hydration finishes). Write no child or
+    // app_summary record then: the id in hand may not be profile #1's yet,
+    // and an early record would sit empty beside the real one (issue 32).
+    // The next flush after load writes them.
+    const children = ctx.children ?? [];
+    const legacyOwnerId = ctx.legacyFtmOwnerId ?? null;
 
     for (const child of children) {
       const cid = child.childId;
@@ -357,9 +341,8 @@ async function doFlush(ctx: ProfileFlushContext): Promise<void> {
         child_usage_seconds: child.usageSeconds,
         child_usage_sessions: child.usageSessions,
         last_active_date: dates.length > 0 ? dates[dates.length - 1] : null,
-        ...(legacyShape
-          ? {}
-          : { created_at: child.createdAt, removed_at: child.removedAt }),
+        created_at: child.createdAt,
+        removed_at: child.removedAt,
         ...(child.removedAt ? {} : habitFields(child.habit)),
       });
       if (child.removedAt) {
@@ -405,7 +388,7 @@ async function doFlush(ctx: ProfileFlushContext): Promise<void> {
       // FTM levels per language (scraped from the game's localStorage).
       for (const lang of [ctx.primaryLang, ctx.secondaryLang]) {
         if (!lang) continue;
-        const level = await ftmMaxLevel(lang, cid);
+        const level = await ftmMaxLevel(lang, cid, legacyOwnerId);
         if (level > 0) entryFor('ftm', lang).ftmLevel = level;
       }
       for (const e of entries.values()) {
