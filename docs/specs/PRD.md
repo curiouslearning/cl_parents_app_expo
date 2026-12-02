@@ -1,6 +1,6 @@
 # PRD — Curious Reader (Curious Learning Parent)
 
-**Status:** v1.38 (CMS-server passages removed from §6, R-21 and C1; v1.37 Server-Free Mode off by default and the first-run language rule, §6, S1, R-12, R-17, R-20, R-26; v1.36 avatar mood and pack fallback restated after the app fixes; v1.35 checked against the app code on `main` 2026-11-29 and corrected to the product as built; earlier status notes are in the change log) · **Last updated:** 2026-11-30
+**Status:** v1.38 (CMS-server passages removed from §6, R-21 and C1) · **Last updated:** 2026-12-02
 
 ---
 
@@ -413,3 +413,4 @@ upward traceability.
 - 2026-11-29 — Claude Code — Bump to v1.36: avatar mood follows the child's own play with one child as well as several (R-22); the older pack path is tried only when the app reads straight from the CMS server (C1).
 - 2026-11-29 — Claude Code — Bump to v1.37: Server-Free Mode is off by default (§6, S1, S6, R-12, R-17, C1); a first language baked into the app rules on first run and a coach link's language applies only when none is baked, after a short wait for the Play Store (S1, R-17, R-20, R-26).
 - 2026-11-30 — Claude Code — Bump to v1.38: removed the text that described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy` (the §6 publishing and delivery-status paragraphs, the second half of C1, and R-21, whose row remains as a removal note), keeping the app sentences; no app behaviour changed.
+- 2026-12-02 — Claude Code — v1.38: shortened the Status line to the current version and its latest note, as `CLAUDE.md` now requires; the earlier notes are in this change log; nothing else changed.
