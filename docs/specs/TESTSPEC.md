@@ -1447,13 +1447,17 @@ the main ones for a main build.)
       record, carrying the chosen avatar, and its `app_summary` records use
       the same `child_id`; `cr_user_id` is the same on the install record,
       the child record and the session events. Not yet run on a phone.
-- [ ] **No duplicate child records in the data (issue 32):** in **both**
-      Firebase projects, against the raw per-device records (not a view that
-      may already de-duplicate), group the `child` records by `cr_user_id`
-      and look for an install with a child record that has no avatar, zero
-      seconds and zero sessions beside a real one; for the device id, look
-      for the same install time and referrer under two `cr_user_id` values.
-      Phones with two to four real children appear legitimately. Not yet run.
+- [ ] **No duplicate child records in the data (issue 32):** in
+      `curious-reader-parent`, against the raw `summary_v2` records (not a
+      view that may already de-duplicate), group the `record_type: 'child'`
+      records by `cr_user_id` and look for an install with a child record
+      that has no avatar, zero seconds and zero sessions beside a real one;
+      for the device id, look for the same `date_of_install` and
+      `install_referrer` under two `cr_user_id` values. Phones with two to
+      four real children appear legitimately. Builds from this repository
+      never report to `crparent-cms` (no `eas.json` profile sets
+      `extra.study`), so that project is the study team's check, not this
+      one. Not yet run.
 - [ ] **Published app unaffected:** after any rules publish in
       `curious-reader-parent`, a device still on 1.2.0 keeps updating its
       `user_profiles` document.
