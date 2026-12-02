@@ -1456,7 +1456,7 @@ the main ones for a main build.)
       onboarding events and the install record's `metadata.child_id` named
       that child, under one `cr_user_id`. No game was played, so no
       `app_summary` record was checked.)
-- [ ] **No duplicate child records in the data (issue 32):** in
+- [x] **No duplicate child records in the data (issue 32):** in
       `curious-reader-parent`, against the raw `summary_v2` records (not a
       view that may already de-duplicate), group the `record_type: 'child'`
       records by `cr_user_id` and look for an install with a child record
@@ -1466,7 +1466,13 @@ the main ones for a main build.)
       four real children appear legitimately. Builds from this repository
       never report to `crparent-cms` (no `eas.json` profile sets
       `extra.study`), so that project is the study team's check, not this
-      one. Not yet run.
+      one. (Passed 2026-12-02: `summary_v2` held 11 install records and 18
+      `child` records, every child record under an install and every install
+      with at least one child. No install had an empty child record beside
+      another child; the five installs with two or three children had a
+      different avatar and play time on each, added minutes to days apart.
+      No `date_of_install` and referrer appeared under two `cr_user_id`
+      values. The data so far comes from test phones only.)
 - [ ] **Published app unaffected:** after any rules publish in
       `curious-reader-parent`, a device still on 1.2.0 keeps updating its
       `user_profiles` document.
@@ -2151,3 +2157,4 @@ the change log of every doc they touch.
 - 2026-11-30 — Claude Code — Bump to v1.65: removed the coverage of functions deleted as dead code (`orphanSweep.test.ts`, the `isLanguageFullyBundled` and `getBundledManifestForRole` cases) and of the intro-video URL the app no longer loads, restated the read-aloud test as a read of the legacy key, dropped the enrolment-screen exception from the wording test, added a §3.29 check that every English string keeps to the UISPEC S8.8 length limits, and set the client run to 48 suites, 436 tests.
 - 2026-12-01 — Claude Code — Bump to v1.66: added the cold-start id tests (`childIdRace.test.ts`, `userId.test.ts`: concurrent first calls give one id and one write, storage failures never change or invent an id, `setActiveChildId` during a first read) and a flush-before-profiles test in `emitChildren.test.ts` to §3.10 and §3.21, added the first-launch phone check and the duplicate-record data check to §10.8 as open items, and set the client run to 50 suites, 450 tests (issue 32).
 - 2026-12-01 — Claude Code — v1.66: recorded the §10.8 first-launch phone check for issue 32 as passed (one install record and one `child` record under one `cr_user_id` and one `child_id`, before and after the avatar was chosen).
+- 2026-12-02 — Claude Code — v1.66: recorded the §10.8 duplicate-record data check for issue 32 as passed (11 installs and 18 child records in `summary_v2`, no empty duplicate child and no split device id).
