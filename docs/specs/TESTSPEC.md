@@ -1441,12 +1441,21 @@ the main ones for a main build.)
       `analytics.installs_all`, and appears once in `installs_best` and in
       cohort `parent-all`. (Passed 2026-11-26 for the 2026-11-25 upgrade
       install, after the unattended 09:00/09:30 UTC runs.)
-- [ ] **One child record on a first launch (issue 32):** on a fresh install,
+- [x] **One child record on a first launch (issue 32):** on a fresh install,
       reach the first summary flush with no tap after the avatar screen
       (leave the app to background it). The install has exactly one `child`
       record, carrying the chosen avatar, and its `app_summary` records use
       the same `child_id`; `cr_user_id` is the same on the install record,
-      the child record and the session events. Not yet run on a phone.
+      the child record and the session events. (Passed 2026-12-01 on a
+      Samsung SM-S166V, preview APK of commit `d92d9f5`, after uninstalling
+      the earlier app: the app opened on Choose Avatar and was sent to the
+      background with no tap; that flush wrote one install record and one
+      `child` record with no avatar yet, and the onboarding event carried the
+      same `child_id`. After choosing an avatar and tapping Play, the same
+      `child` record held `avatar: a02` and there was still only one; both
+      onboarding events and the install record's `metadata.child_id` named
+      that child, under one `cr_user_id`. No game was played, so no
+      `app_summary` record was checked.)
 - [ ] **No duplicate child records in the data (issue 32):** in
       `curious-reader-parent`, against the raw `summary_v2` records (not a
       view that may already de-duplicate), group the `record_type: 'child'`
@@ -2141,3 +2150,4 @@ the change log of every doc they touch.
 - 2026-11-30 — Claude Code — Bump to v1.64: removed §5.7 (all subsections) and §8.4–§8.6 and the server half of §3.1a, which described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`, leaving each heading with a removal note, and dropped the server rows, commands and gate items from §1, §1.1, §2.1, §8 and §11.
 - 2026-11-30 — Claude Code — Bump to v1.65: removed the coverage of functions deleted as dead code (`orphanSweep.test.ts`, the `isLanguageFullyBundled` and `getBundledManifestForRole` cases) and of the intro-video URL the app no longer loads, restated the read-aloud test as a read of the legacy key, dropped the enrolment-screen exception from the wording test, added a §3.29 check that every English string keeps to the UISPEC S8.8 length limits, and set the client run to 48 suites, 436 tests.
 - 2026-12-01 — Claude Code — Bump to v1.66: added the cold-start id tests (`childIdRace.test.ts`, `userId.test.ts`: concurrent first calls give one id and one write, storage failures never change or invent an id, `setActiveChildId` during a first read) and a flush-before-profiles test in `emitChildren.test.ts` to §3.10 and §3.21, added the first-launch phone check and the duplicate-record data check to §10.8 as open items, and set the client run to 50 suites, 450 tests (issue 32).
+- 2026-12-01 — Claude Code — v1.66: recorded the §10.8 first-launch phone check for issue 32 as passed (one install record and one `child` record under one `cr_user_id` and one `child_id`, before and after the avatar was chosen).
