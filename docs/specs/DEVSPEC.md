@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.60 (§17A points new strings to the UISPEC S8.8 wording rules; unused functions removed from the code, and the lines that named them dropped, §3.1, §3.2, §6.5, §10.3, §12, §14.2, §15B; §17A key count 139; v2.59 packages no file imports removed from `package.json`, §1; v2.58 CMS-server sections §3.0, §6.3 and §6.9–§6.9f removed, headings kept; v2.57 app-only repository `cl_parents_app_expo`: the §6.1 image-reference ratchet and the pack ZIPs are not in this repository; v2.56: Server-Free Mode off by default; a baked first language rules on first run and a coach link's language applies only when none is baked, after a wait of up to 2 s for the Play Store, §5, §7D.6, §14; v2.55 eight defects found in the 2026-11-29 check fixed in the app, §6.5, §6A, §7A.3, §11, §14.4, §15; v2.54 checked against the app code on `main` 2026-11-29 and corrected throughout; new §14.4 states what the app requests from the content server; CMS-only subsections marked; earlier status notes are in the change log) · **Last updated:** 2026-11-30
-**Trace target:** PRD v1.38 (R-01…R-27, G1…G6) · UISPEC v1.41 · TESTSPEC v1.65
+**Status:** v2.61 (the device id and the child id are read or created once per launch, shared by callers that arrive together, and never handed out unsaved; no child record is flushed before child profiles load, §3.1, §4, §7A.2, §15.2, §15.5; v2.60 §17A points new strings to the UISPEC S8.8 wording rules; unused functions removed from the code, and the lines that named them dropped, §3.1, §3.2, §6.5, §10.3, §12, §14.2, §15B; §17A key count 139; v2.59 packages no file imports removed from `package.json`, §1; v2.58 CMS-server sections §3.0, §6.3 and §6.9–§6.9f removed, headings kept; v2.57 app-only repository `cl_parents_app_expo`: the §6.1 image-reference ratchet and the pack ZIPs are not in this repository; v2.56: Server-Free Mode off by default; a baked first language rules on first run and a coach link's language applies only when none is baked, after a wait of up to 2 s for the Play Store, §5, §7D.6, §14; v2.55 eight defects found in the 2026-11-29 check fixed in the app, §6.5, §6A, §7A.3, §11, §14.4, §15; v2.54 checked against the app code on `main` 2026-11-29 and corrected throughout; new §14.4 states what the app requests from the content server; CMS-only subsections marked; earlier status notes are in the change log) · **Last updated:** 2026-12-01
+**Trace target:** PRD v1.38 (R-01…R-27, G1…G6) · UISPEC v1.41 · TESTSPEC v1.66
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -168,10 +168,39 @@ phone may hold it.
 
 | Key | Value | Written by | Read by | Purpose |
 |-----|-------|------------|---------|---------|
-| `@curious_reader_cr_user_id` | string | `lib/userId.ts` `getOrCreateCrUserId` (once) | boot; every record and stamp (§15) | Device id `cr_user_id`: 26 base-32 characters followed by a date-time stamp. Never regenerated |
+| `@curious_reader_cr_user_id` | string | `lib/userId.ts` `getOrCreateCrUserId` (once) | boot; every record and stamp (§15) | Device id `cr_user_id`: 26 base-32 characters followed by a date-time stamp. Never regenerated. See "Once-only ids" below |
 | `@cr_date_of_install_v1` | ISO-8601 string | boot (once) | summary flush, visit code, child-profile migration (first child's `createdAt`) | First-launch time |
 | `@cr_country_installed_v1` | string (country code) | boot (once, when the device reports one) | summary flush | Device country at install |
 | `@cr_install_referrer_v1` | `InstallReferrerRecord` JSON | `lib/installReferrer.ts` (once; rewritten in place when a later build can decrypt a Meta payload) | boot, summary flush, Settings Install Attribution card, coach hand-over (§7D.6), onboarding language (§7D.6) | Play Install Referrer capture (§15A.4) |
+
+**Once-only ids.** `getOrCreateCrUserId` (`lib/userId.ts`) and
+`getOrCreateChildId` (`lib/crEvents/deviceState.ts`) both use
+`readOrCreatePersistedId` (`lib/persistedId.ts`) and follow three rules:
+
+- **One read per launch, shared.** The first call keeps its in-flight
+  promise; calls that arrive while it runs (at a cold start: boot, child-profile
+  load, the summary flush, ingest, onboarding events) wait for the same
+  promise and get the same id. The id is then kept in memory for the launch.
+- **Never an unsaved id.** Each attempt reads the key first and returns a
+  stored value; only an empty key gets a new id, which is returned only once
+  `setItem` has succeeded. A storage error is retried up to three times in
+  all (50 ms, then 100 ms apart); if every attempt fails the call throws,
+  and the caller writes nothing (§15.2, §15.5). Before 2026-12-01 a failure
+  returned a fresh id that was never saved, so records were written under an
+  id the next launch replaced.
+- **A failure is not cached.** A rejected call clears the in-flight promise,
+  so the next caller tries storage again. For the child id,
+  `setActiveChildId` sets the in-memory id at once and, if a first
+  read-or-create is still running, waits for it before saving, so the chosen
+  child is the one that ends up stored.
+
+`@cr_date_of_install_v1` and `@cr_country_installed_v1` have one writer,
+`loadData` (§4), which runs its steps in order, so two callers never race
+for them; if the write fails the value is used for that launch only and a
+later launch records its own. They are not identities, so nothing splits.
+`@cr_install_referrer_v1` is captured through one shared promise
+(`captureInstallReferrerOnce`, which also clears it on failure) from the
+Play Store's own data, so a retry records the same referrer.
 
 **Onboarding**
 
@@ -219,8 +248,8 @@ The code never reads or writes the first three names without the
 |-----|-------|------------|---------|---------|
 | `@cr_children_v1` | JSON `{version: 1, children: ChildProfile[]}`, `ChildProfile = {id, avatarId, createdAt, name?, removedAt?, removedFlushed?}` | `lib/childProfiles.ts` | boot; profile screen, parent home, Settings, summary flush, visit code (all through `AppContext`) | The child profiles in creation order, removed ones included |
 | `@cr_child_stats_v1` | JSON `Record<childId or 'parent', {playSeconds, sessions, usageByDay, appUsage, dailyEmitted?, longestHabitDays?}>`; `usageByDay` is `Record<YYYY-MM-DD, {seconds, sessions}>`, `appUsage` is `Record<appId, {appId, title, totalSeconds, sessions, lastUsed}>` | `lib/childProfiles.ts` (child-area timer and entry, WebView sessions, habit, daily-usage emit) | parent home, profile-screen mood (two to four children), Settings (removed children), summary flush, visit code | Per-child totals. The `parent` entry holds per-app time of parent-app sessions (§7A.3) |
-| `@cr_child_id_v1` | string (UUID v4) | `lib/crEvents/deviceState.ts`: created once, then **rewritten every time the active child changes** (`setActiveChildId`) | ingest stamps, summary flush, `lib/childProfiles.ts` at load | The **active** child's id. Before child profiles existed it was the one child's id, which is why profile #1 keeps it |
-| `@cr_child_avatar_v1` | string (avatar id, e.g. `a03`) | `AppContext.setChildAvatar` (onboarding's avatar screen) | boot, child-profile migration, `lib/crEvents/emit.ts` | Avatar chosen in onboarding. Since child profiles, each profile's `avatarId` is the value the screens use |
+| `@cr_child_id_v1` | string (UUID v4) | `lib/crEvents/deviceState.ts` `getOrCreateChildId`: created once, then **rewritten every time the active child changes** (`setActiveChildId`) | ingest stamps, summary flush, `lib/childProfiles.ts` at load | The **active** child's id. Before child profiles existed it was the one child's id, which is why profile #1 keeps it. See "Once-only ids" below |
+| `@cr_child_avatar_v1` | string (avatar id, e.g. `a03`) | `AppContext.setChildAvatar` (onboarding's avatar screen) | boot, child-profile migration | Avatar chosen in onboarding. Since child profiles, each profile's `avatarId` is the value the screens use |
 | `@ftm_progress_<childId>_<lang>` | JSON `{maxLevel, levelCount}` | `lib/ftmProgress.ts` `saveFtmProgress`, from the WebView scrape (§10.4) | parent home, summary flush, visit code | One child's Feed the Monster progress in one language (`<lang>` is the game's `cr_lang`) |
 | `@ftm_progress_<lang>` | JSON `{maxLevel, levelCount}` | **Legacy** (versions before child profiles) | child-profile migration (copied to the first child, left in place); summary flush and visit code as a fallback for the first child | Per-device progress from before child profiles |
 
@@ -410,7 +439,10 @@ No `SafeAreaProvider` is mounted in app code; screens call
 
 `AppContext.loadData()` runs once on mount. It:
 
-1. Loads `cr_user_id` (creates one if absent) and tags Crashlytics with it.
+1. Loads `cr_user_id` (creates one if absent, §3.1 "Once-only ids") and tags
+   Crashlytics with it. If storage cannot be read or written after the
+   retries, `loadData` fails like any other storage failure here and shows the
+   connection error.
 2. Reads the Developer switches (§11): Data Sync Debug, Block Outside
    Traffic, Alternate Manifests, **Server-Free Mode** and **Content
    Bucket**. The last two are read before any manifest request so the first
@@ -1651,6 +1683,16 @@ the existing `@cr_child_id_v1` (generated if absent) and
 `@ftm_progress_<childId>_<lang>` (the legacy key is left in place). Its `child_id`, and therefore every
 Firestore document id, is unchanged — no server migration. The migration is
 idempotent and never blocks boot.
+
+The child id comes from `getOrCreateChildId`, which the summary flush and
+ingest may call at the same moment on a first launch; they share one
+read-or-create, so profile #1 and every record written at cold start carry
+one id (§3.1 "Once-only ids"). `loadChildState` keeps its in-flight promise
+in the same way. If the child id cannot be read or saved, `load()` throws
+instead of inventing an id, and `loadChildState` does not keep the failed
+promise, so the next call tries again. When the child id is readable but the
+profile keys are not, `load()` still returns a single child for the session,
+under the saved child id.
 
 ### 7A.3 Per-child and per-device state
 
@@ -2955,7 +2997,10 @@ branch calls `ingestCrEvent(payload)`. Modules:
   child id otherwise.
 - `outbox.ts` — the capped session outbox (§15.4a) + dropped-event counters.
 - `ingest.ts` — orchestration: validate → backfill `cr_user_id` → dedup →
-  route (sessions → outbox; sub-app summaries → local aggregate apply).
+  route (sessions → outbox; sub-app summaries → local aggregate apply). If
+  the device id or the child id cannot be read or saved (§3.1 "Once-only
+  ids"), the payload is rejected with reason `exception` and nothing is
+  queued or applied; it is never queued with an empty or unsaved id.
 - `emit.ts` — the container's summary flush (§15.5): install/child/
   app_summary docs + `daily_usage` events.
 - `containerEvents.ts` — `emitContainerEvent(subAppId, data)` for first-party
@@ -3087,6 +3132,19 @@ referrer) so this flush's docs — and every session event ingested afterwards �
 carry current stamps. Unchanged docs are skipped via an in-memory
 content hash (per launch), so the 15-minute cadence neither stacks identical
 mutations in the offline queue nor spams the BigQuery changelog.
+
+Child and `app_summary` records come only from `ctx.children`, the loaded
+child profiles. `buildProfileContext()` leaves `children` out until
+`loadChildState()` has resolved; a flush in that window writes the install
+record and the parent `app_summary` records but **no child or child
+`app_summary` record**. (Before 2026-12-01 it wrote one from the device-wide
+child totals under whatever `getOrCreateChildId` returned, which left an
+empty child record beside the real one on some first launches.) The first
+flush after load writes them. If the device id or child id cannot be read or
+saved, the flush writes nothing. FTM progress saved before child profiles
+existed (`@ftm_progress_<lang>`) is read as a fallback for the first child
+profile, named in `ctx.legacyFtmOwnerId` (`firstChildId`), the same rule as
+the visit code.
 
 Sources, unchanged from v1 where applicable:
 
@@ -3978,3 +4036,4 @@ retranslated from `en.json` before the next study build.
 - 2026-11-30 — Claude Code — Bump to v2.58: removed §3.0, §6.3 and §6.9–§6.9f, which described the CMS server of the source repository `tinsleygalyean/Curious-Learning-Deploy`, leaving each heading with a removal note, and fixed the references to them in §1, §2, §3, §6, §6.2, §6.7, §14.4 and §15.8; §14.4 is unchanged in substance and no app behaviour changed.
 - 2026-11-30 — Claude Code — Bump to v2.59: §1 no longer names `expo-blur`, `expo-glass-effect` and `expo-symbols`, which were removed from `package.json` with eight other packages nothing imported, and now gives the reason each of the five unimported packages that remain is kept; no app behaviour changed.
 - 2026-11-30 — Claude Code — Bump to v2.60: dropped the notes that `sweepOrphanedContent`, `isLanguageFullyBundled`, `getBundledManifestForRole`, `handleBack` in `app/webview.tsx`, `recordReadAloudPlay` and `ReadAloudContext` exist unused, because they were removed (§3.1, §3.2, §6.5, §10.3, §12, §14.2, §15B; `@cr_read_aloud_counts_v1` is still read by the summary flush), set the §17A string count to 139 after the unused `enrol.*`, `common.continue` and `common.skip` keys were removed, replaced two references to a §18A that does not exist, and made §17A point every new or changed string to the UISPEC S8.8 wording rules; no app behaviour changed.
+- 2026-12-01 — Claude Code — Bump to v2.61: the device id and child id are read or created through one shared in-flight call per launch and never handed out unsaved (retry, then fail; a failure is not cached), `loadChildState` no longer caches a failed load, ingest rejects a payload when the id is unavailable, and the summary flush writes no child or child `app_summary` record before child profiles load, reading legacy FTM progress for the first child from the flush context (issue 32; §3.1, §4, §7A.2, §15.2, §15.5).

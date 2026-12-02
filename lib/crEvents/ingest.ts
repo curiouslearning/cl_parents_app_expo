@@ -133,14 +133,10 @@ export async function ingestCrEvent(raw: unknown): Promise<IngestResult> {
     }
 
     // Backfill cr_user_id — the container is authoritative for user identity.
-    let crUserId = payload.cr_user_id;
-    if (!crUserId) {
-      try {
-        crUserId = await getOrCreateCrUserId();
-      } catch {
-        crUserId = '';
-      }
-    }
+    // If the device id cannot be read or saved, getOrCreateCrUserId throws and
+    // the payload is rejected below rather than queued with no device id
+    // (issue 32); container emitters retry on a later flush.
+    const crUserId = payload.cr_user_id || (await getOrCreateCrUserId());
     const filled: CrEventPayload = { ...payload, cr_user_id: crUserId };
     const pidShort = filled.payload_id.slice(0, 8);
 

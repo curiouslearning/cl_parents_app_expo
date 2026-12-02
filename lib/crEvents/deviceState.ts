@@ -16,6 +16,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CrOp } from './types';
 import { isFiniteNumber } from './validate';
+import { readOrCreatePersistedId } from '../persistedId';
 
 const CHILD_ID_KEY = '@cr_child_id_v1';
 const APP_AGG_KEY = '@cr_app_summary_state_v1';
@@ -36,29 +37,38 @@ function uuid(): string {
 // ---- child id ----------------------------------------------------------------
 
 let _childId: string | null = null;
+let _childIdLoading: Promise<string> | null = null;
 
 /**
  * The active child profile's id — random per profile and persisted, never
  * regenerated. Profile switching (setActiveChildId) changes the active id;
  * per-child records key off it.
+ *
+ * Callers that arrive together at a cold launch (child-profile load, the
+ * summary flush, ingest) share one read-or-create, so they all get the same
+ * id. It never returns an id it did not save: on a storage failure it
+ * retries, then throws, and the caller writes nothing (DEVSPEC §3.1, §7A.2).
  */
-export async function getOrCreateChildId(): Promise<string> {
-  if (_childId) return _childId;
-  try {
-    const stored = await AsyncStorage.getItem(CHILD_ID_KEY);
-    if (stored) {
-      _childId = stored;
-      return stored;
-    }
-    const id = uuid();
-    await AsyncStorage.setItem(CHILD_ID_KEY, id);
-    _childId = id;
-    return id;
-  } catch {
-    // Storage unavailable: session-only id (won't persist).
-    _childId = _childId ?? uuid();
-    return _childId;
+export function getOrCreateChildId(): Promise<string> {
+  if (_childId) return Promise.resolve(_childId);
+  if (!_childIdLoading) {
+    const loading = readOrCreatePersistedId(CHILD_ID_KEY, uuid).then(
+      (id) => {
+        // setActiveChildId may have chosen a child while this was in flight;
+        // that choice wins.
+        if (!_childId) _childId = id;
+        _childIdLoading = null;
+        return _childId;
+      },
+      (e) => {
+        // Not cached: the next caller tries storage again.
+        _childIdLoading = null;
+        throw e;
+      },
+    );
+    _childIdLoading = loading;
   }
+  return _childIdLoading;
 }
 
 /**
@@ -67,6 +77,10 @@ export async function getOrCreateChildId(): Promise<string> {
  */
 export async function setActiveChildId(id: string): Promise<void> {
   _childId = id;
+  // A first read-or-create still in flight could save its own value after
+  // ours; let it finish, then save the chosen id over it.
+  const pending = _childIdLoading;
+  if (pending) await pending.catch(() => undefined);
   try {
     await AsyncStorage.setItem(CHILD_ID_KEY, id);
   } catch {}
