@@ -1,6 +1,6 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.66 (cold-start id tests for the device id and the child id, and a flush-before-profiles test; device and data checks for duplicate records added as open items; client run 50 suites / 450 tests, §1, §3.10, §3.21, §10.8, §11; v1.65 tests for removed dead code and the intro-video URL dropped, new length check on the English strings, client run 48 suites / 436 tests, §1, §3.2, §3.10, §3.16, §3.17, §3.29, §3.30, §11; v1.64 CMS-server test sections §5.7 and §8.4–§8.6 removed, headings kept; v1.63 app-only repository `cl_parents_app_expo`: the pack ZIPs and the §3.6a ratchet were left in the source repository, client run 49 suites / 443 tests; v1.62: Server-Free default and first-run rules; device pass of 2026-11-29 recorded in §10.18; client run 50 suites / 572 tests; v1.60 checked against the tests in the repo on `main` 2026-11-29: inventory, commands and CI corrected; sections with no test file marked not automated; every section tagged app or CMS server; earlier status notes are in the change log) · **Last updated:** 2026-12-01
+**Status:** v1.66 (cold-start id tests and a flush-before-profiles test added; client run 50 suites / 450 tests) · **Last updated:** 2026-12-02
 **Trace targets:** PRD v1.38 · DEVSPEC v2.61 · UISPEC v1.41
 
 This document defines how to verify the requirements in the DEVSPEC and
@@ -2158,3 +2158,4 @@ the change log of every doc they touch.
 - 2026-12-01 — Claude Code — Bump to v1.66: added the cold-start id tests (`childIdRace.test.ts`, `userId.test.ts`: concurrent first calls give one id and one write, storage failures never change or invent an id, `setActiveChildId` during a first read) and a flush-before-profiles test in `emitChildren.test.ts` to §3.10 and §3.21, added the first-launch phone check and the duplicate-record data check to §10.8 as open items, and set the client run to 50 suites, 450 tests (issue 32).
 - 2026-12-01 — Claude Code — v1.66: recorded the §10.8 first-launch phone check for issue 32 as passed (one install record and one `child` record under one `cr_user_id` and one `child_id`, before and after the avatar was chosen).
 - 2026-12-02 — Claude Code — v1.66: recorded the §10.8 duplicate-record data check for issue 32 as passed (11 installs and 18 child records in `summary_v2`, no empty duplicate child and no split device id).
+- 2026-12-02 — Claude Code — v1.66: shortened the Status line to the current version and its latest note, as `CLAUDE.md` now requires; the earlier notes are in this change log; nothing else changed.

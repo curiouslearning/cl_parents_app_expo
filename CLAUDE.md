@@ -67,5 +67,8 @@ The four spec documents under `docs/specs/` (`PRD.md`, `DEVSPEC.md`,
 - Specs that were not touched by the task should be explicitly called
   out as "unchanged" in the summary so the user can confirm nothing
   was missed.
+- Keep each spec's `**Status:**` line to the current version number and
+  one short note about the latest change. Do not carry earlier versions'
+  notes forward in it; history belongs in the change log.
 - Background: Spec-Driven AI Development (SDAD),
   https://medium.com/@guruduth.banavar/spec-driven-ai-development-engineering-discipline-for-the-ai-coding-era-22a678067b1c
