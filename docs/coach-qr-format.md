@@ -51,8 +51,9 @@ the same way as the parent phone numbers it holds:
   after reading.
 - A name adds two characters per byte: about 24 for a 12-letter Latin name,
   up to about 120 for a 20-character name in a script such as Bangla.
-- Typical sizes without names: one child about 195 characters (QR version 8, 49×49
-  modules); four children about 380 characters (version 12, 65×65 modules).
+- Typical sizes without names: one child about 200 characters (QR version 8, 49×49
+  modules); four children about 410 characters (version 12 or 13, up to
+  69×69 modules).
   The app draws it up to 300 points wide.
 - The snapshot is built at the moment the parent opens the code, so it is
   always current. Closing and reopening rebuilds it.
@@ -147,7 +148,7 @@ coach who is scanning:
 | 7 | In habit | `0` or `1` | See below. |
 | 8 | Days in habit | count | Current unbroken run. |
 | 9 | Longest habit | count | Longest run ever. |
-| 10 | Book sessions | count | How many times the child has opened a book, all books together (lifetime). |
+| 10 | Book seconds | `P+S` | Lifetime seconds the child has spent in books, for the primary and the secondary language, in the same order as device field 4 and child field 11. All of a language's books are added together. An empty item means there is no language in that slot; `0` means no book time yet. Until 2026-12-07 this field was one number, a count of book sessions; see "Changes to this format". |
 | 11 | Feed the Monster levels | `P+S` | Levels completed in the primary and the secondary language, in the same order as device field 4. An empty item means there is no language in that slot; `0` means no level completed yet. |
 | 12 | Name | hex, or empty | The name the parent gave the child, as the hex of its UTF-8 bytes (two hex digits per byte). Empty when no name was set or the parent chose not to share names. Added 2026-11-19; a code written before then has no field 12. See below. |
 
@@ -170,8 +171,11 @@ A name is at most 20 characters. Show the name beside the child's avatar and
 progress; when the field is empty, show the avatar alone. Follow the handling
 rules at the top of this document.
 
-**Book sessions** counts books in the languages currently installed on the
-phone. Sessions in a language the family has since replaced are not counted.
+**Book seconds** counts the books of the two languages currently on the
+phone. Time in a language the family has since replaced is not counted.
+Whole minutes, rounded down (`floor(seconds / 60)`), give the number on the
+parent's own screen, where each language's Books row reads "n of 240
+minutes" (`BOOK_MINUTES_GOAL` in `lib/bookMinutes.ts`).
 
 ### Check value (last section)
 
@@ -189,14 +193,14 @@ can write a valid code, so do not treat a scanned snapshot as proof.
 ## Worked example
 
 ```
-CRP1/K3V9Q0T7M2A8B1C4D5E6F7G8H92026930101112/2611191330:261119:1.3.0:260930:HAUSA+ENGLISHWESTAFRICAN:261102:14:0:5400:22:1:9:31:NG-0417/7F3A9C21:A03:260930:41820:96:261119:810AB5B:1:9:31:38:17+3:/C04E11D8:A10:261021:3660:11:261114:0001020:0:0:0:2:4+0:/1DBB
+CRP1/K3V9Q0T7M2A8B1C4D5E6F7G8H92026930101112/2611191330:261119:1.3.0:260930:HAUSA+ENGLISHWESTAFRICAN:261102:14:0:5400:22:1:9:31:NG-0417/7F3A9C21:A03:260930:41820:96:261119:810AB5B:1:9:31:7200+900:17+3:/C04E11D8:A10:261021:3660:11:261114:0001020:0:0:0:600+0:4+0:/F1BC
 ```
 
 (The `1.3.0` in this example is an illustrative version number; the first
 app version that writes the code is 2.0.0. The string is asserted in
 `lib/__tests__/coachQr.test.ts`, so it is left as it is.)
 
-256 characters, QR version 9. Neither child has a name, so each child
+266 characters, QR version 10. Neither child has a name, so each child
 section ends with an empty name field. Read as:
 
 - **Phone** `k3v9q0t7m2a8b1c4d5e6f7g8h92026930101112`. Snapshot taken
@@ -207,13 +211,15 @@ section ends with an empty name field. Read as:
   Coach `ng-0417`.
 - **Child `7f3a9c21`**, avatar a03, added 2026-09-30. 41,820 seconds over 96
   sessions; last played 2026-11-19; played on 12 of the last 28 days. In
-  habit for 9 days; longest 31. 38 book sessions. Feed the Monster: 17 levels
-  in Hausa, 3 in English (West African).
+  habit for 9 days; longest 31. Books: 7,200 seconds (120 minutes) in Hausa,
+  900 seconds (15 minutes) in English (West African). Feed the Monster: 17
+  levels in Hausa, 3 in English (West African).
 - **Child `c04e11d8`**, avatar a10, added 2026-10-21. 3,660 seconds over 11
   sessions; last played 2026-11-14; played on 2 of the last 28 days. Not in
-  habit. 2 book sessions. Feed the Monster: 4 levels in Hausa, none in
-  English (West African).
-- **Check** `1DBB`.
+  habit. Books: 600 seconds (10 minutes) in Hausa, none in English (West
+  African). Feed the Monster: 4 levels in Hausa, none in English (West
+  African).
+- **Check** `F1BC`.
 
 ## The update message (a virtual visit)
 
@@ -231,7 +237,7 @@ Ada: played 4 of the last 7 days. Level 17.
 Child 2: played 0 of the last 7 days. Level 0.
 
 Tap to record this visit:
-https://<roster address>#CRP1/K3V9…/1DBB
+https://<roster address>#CRP1/K3V9…/F1BC
 ```
 
 - The words are in the parent's language and are for people. **Do not parse
@@ -248,7 +254,7 @@ https://<roster address>#CRP1/K3V9…/1DBB
 
   ```
   Visit code:
-  CRP1/K3V9…/1DBB
+  CRP1/K3V9…/F1BC
   ```
 
   The coach shares the message to the Literacy Coach app, or copies and
@@ -277,7 +283,7 @@ online. A scan can be matched to those records exactly:
 | Last active | `last_active_date` |
 | In habit, days, longest | `in_habit`, `days_in_habit`, `longest_habit_days` |
 | Feed the Monster levels | `max_level_completed` on the `app_summary` record for app `ftm` and that language |
-| Book sessions | the sum of `usage_sessions` over the child's book `app_summary` records |
+| Book seconds | for each language, the sum of `usage_seconds` over the child's `app_summary` records with `is_book: true` and that `language` |
 | Parent seconds, sessions | `parent_usage_seconds`, `parent_usage_sessions` on the `install` record |
 
 Lifetime totals only ever grow, so when a scan and an online record disagree,
@@ -308,6 +314,7 @@ online record means records are stuck on the phone.
 |---|---|
 | 2026-11-19 | First version (`CRP1`). |
 | 2026-11-19 | Child field 12 added: the child's name (hex UTF-8), sent only when the parent set a name and shares names. |
+| 2026-12-07 | Child field 10 changed in place from book sessions (one count) to book seconds per language (`P+S`), keeping the `CRP1` marker. This is a correction made before any release of the parent app or the Literacy Coach app, and the one exception to the rule above that a change of meaning gets a new marker. A code from a build before this date has no `+` in field 10; readers must refuse it and not show it as seconds. |
 | 2026-11-20 | The update message and update link added (the same CRP1 text, sent by WhatsApp or text). |
 | 2026-11-23 | Wording only: parents now see "Reading Coach" and "Visit code". Send update opens WhatsApp first, a text message otherwise. No change to the format. |
 | 2026-11-20 | Device field 13 added: the family's coach ID. The code moved from Settings to My Lit Coach on the Parent screen and is shown only once a coach is set. |

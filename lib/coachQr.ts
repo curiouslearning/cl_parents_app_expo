@@ -48,8 +48,12 @@ export interface CoachQrChild {
    */
   activity: boolean[];
   habit: CoachQrHabit;
-  /** Sessions in book apps, all books together. */
-  bookSessions: number;
+  /**
+   * Lifetime seconds in the books of the primary / secondary language, all of
+   * that language's books together; null = no language in that slot.
+   */
+  bookSecondsPrimary: number | null;
+  bookSecondsSecondary: number | null;
   /** Feed the Monster levels completed in the primary / secondary language; null = no language in that slot. */
   ftmLevelPrimary: number | null;
   ftmLevelSecondary: number | null;
@@ -272,7 +276,7 @@ function encodeChild(c: CoachQrChild): string {
     packFlag(c.habit.inHabit),
     packCount(c.habit.daysInHabit),
     packCount(c.habit.longestHabitDays),
-    packCount(c.bookSessions),
+    `${packLevel(c.bookSecondsPrimary)}+${packLevel(c.bookSecondsSecondary)}`,
     `${packLevel(c.ftmLevelPrimary)}+${packLevel(c.ftmLevelSecondary)}`,
     packName(c.name),
   ].join(':');
@@ -320,6 +324,12 @@ function decodeChild(section: string, n: number): CoachQrChild {
   const levels = f[11].split('+');
   if (levels.length < 2) throw new Error(`coach QR: child ${n} has a bad level field`);
   const level = (text: string) => (text === '' ? null : unpackCount(text, `child ${n} level`));
+  // Field 10 was a single book-session count until 2026-12-07, before any
+  // release; a code without the "+" is from such a build and is refused.
+  const books = f[10].split('+');
+  if (books.length < 2) throw new Error(`coach QR: child ${n} has a bad book seconds field`);
+  const bookSeconds = (text: string) =>
+    text === '' ? null : unpackCount(text, `child ${n} book seconds`);
   return {
     idPrefix: f[0].toLowerCase(),
     avatar: lower(f[1]),
@@ -333,7 +343,8 @@ function decodeChild(section: string, n: number): CoachQrChild {
       daysInHabit: unpackCount(f[8], `child ${n} habit days`),
       longestHabitDays: unpackCount(f[9], `child ${n} longest habit`),
     },
-    bookSessions: unpackCount(f[10], `child ${n} book sessions`),
+    bookSecondsPrimary: bookSeconds(books[0]),
+    bookSecondsSecondary: bookSeconds(books[1]),
     ftmLevelPrimary: level(levels[0]),
     ftmLevelSecondary: level(levels[1]),
     // Added after the first release of the format: absent in older codes.
@@ -399,7 +410,9 @@ export interface CoachQrChildInput {
   sessions: number;
   usageByDay: DayMap;
   habit: CoachQrHabit | null;
-  bookSessions: number;
+  /** Lifetime seconds in the books of the primary / secondary language. */
+  bookSecondsPrimary: number | null;
+  bookSecondsSecondary: number | null;
   ftmLevelPrimary: number | null;
   ftmLevelSecondary: number | null;
   /** The parent-given name, or null. Dropped when `shareNames` is false. */
@@ -457,7 +470,8 @@ export function buildCoachSnapshot(input: CoachQrInput): CoachQrSnapshot {
       lastActiveOn: lastActiveFor(c.usageByDay, now),
       activity: activityFor(c.usageByDay, now),
       habit: c.habit ?? NO_HABIT,
-      bookSessions: c.bookSessions,
+      bookSecondsPrimary: input.primaryLang ? c.bookSecondsPrimary ?? 0 : null,
+      bookSecondsSecondary: input.secondaryLang ? c.bookSecondsSecondary ?? 0 : null,
       ftmLevelPrimary: input.primaryLang ? c.ftmLevelPrimary ?? 0 : null,
       ftmLevelSecondary: input.secondaryLang ? c.ftmLevelSecondary ?? 0 : null,
       name: input.shareNames === false ? null : c.name?.trim() || null,

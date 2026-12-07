@@ -76,6 +76,8 @@ export function lastSevenDays(
 export interface AppUsageTotal {
   app_name: string; // human-readable slug (engine, optionally with book), never a number
   language: string; // langCode, e.g. 'english', 'zulu'
+  /** A book (a manifest tile with a book slug), not a game. */
+  isBook?: boolean;
   seconds: number;
   sessions: number;
 }
@@ -382,6 +384,7 @@ async function doFlush(ctx: ProfileFlushContext): Promise<void> {
       type Entry = {
         appId: string;
         lang: string;
+        isBook: boolean;
         usage?: { seconds: number; sessions: number };
         data?: Record<string, unknown>;
         ftmLevel?: number;
@@ -391,13 +394,14 @@ async function doFlush(ctx: ProfileFlushContext): Promise<void> {
         const key = `${appId}|${lang}`;
         let e = entries.get(key);
         if (!e) {
-          e = { appId, lang };
+          e = { appId, lang, isBook: false };
           entries.set(key, e);
         }
         return e;
       };
       for (const t of child.appUsageTotals) {
         const e = entryFor(t.app_name, t.language ?? '');
+        if (t.isBook) e.isBook = true;
         // Several appIds can share one (app_name, language): sum them.
         e.usage = {
           seconds: (e.usage?.seconds ?? 0) + t.seconds,
@@ -423,6 +427,7 @@ async function doFlush(ctx: ProfileFlushContext): Promise<void> {
           child_id: cid,
           app_id: e.appId,
           language: e.lang,
+          is_book: e.isBook,
           usage_seconds: e.usage?.seconds ?? 0,
           usage_sessions: e.usage?.sessions ?? 0,
           ...(typeof e.ftmLevel === 'number' ? { max_level_completed: e.ftmLevel } : {}),

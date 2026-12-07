@@ -26,7 +26,8 @@ const kid = (n: number, name: string | null, offsets: number[], level: number) =
   sessions: 9,
   usageByDay: played(offsets),
   habit: null,
-  bookSessions: 2,
+  bookSecondsPrimary: 120,
+  bookSecondsSecondary: null,
   ftmLevelPrimary: level,
   ftmLevelSecondary: null,
 });
