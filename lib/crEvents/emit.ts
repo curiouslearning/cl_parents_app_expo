@@ -154,6 +154,29 @@ function habitFields(h: HabitFlush | null | undefined): Record<string, unknown> 
   };
 }
 
+// How many days `recent_play_dates` covers, today included. The same window
+// as the visit code's activity map (COACH_QR_ACTIVITY_DAYS in lib/coachQr.ts).
+export const RECENT_PLAY_DAYS = 28;
+
+/**
+ * The child record's recent play list (DEVSPEC §15.3): the phone-local dates
+ * in the last RECENT_PLAY_DAYS days, today included, on which the child has
+ * play time (seconds > 0, the visit code's rule), newest first.
+ */
+export function recentPlayFields(
+  usageByDate: UsageByDateEntry[],
+  now: Date = new Date(),
+): { recent_play_dates: string[]; recent_play_as_of: string } {
+  const played = new Set(usageByDate.filter((e) => e.seconds > 0).map((e) => e.date));
+  const dates: string[] = [];
+  for (let i = 0; i < RECENT_PLAY_DAYS; i += 1) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    const key = formatLocalDateKey(d);
+    if (played.has(key)) dates.push(key);
+  }
+  return { recent_play_dates: dates, recent_play_as_of: formatLocalDateKey(now) };
+}
+
 // One child profile's share of the flush (DEVSPEC §7A, §15.3). Every live
 // child is flushed each time, plus a removed child exactly once so its record
 // carries `removed_at`.
@@ -344,6 +367,7 @@ async function doFlush(ctx: ProfileFlushContext): Promise<void> {
         created_at: child.createdAt,
         removed_at: child.removedAt,
         ...(child.removedAt ? {} : habitFields(child.habit)),
+        ...(child.removedAt ? {} : recentPlayFields(child.usageByDate)),
       });
       if (child.removedAt) {
         // A removed child's record is written this once, with removed_at; its
