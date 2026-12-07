@@ -1510,7 +1510,7 @@ the main ones for a main build.)
   list for a child with no play, a list of several days, a removed child,
   and the comparison with the visit code; the unit tests of §3.21 cover
   those.)
-- [ ] **Book seconds in the visit code and `is_book` on the server
+- [x] **Book seconds in the visit code and `is_book` on the server
   (DEVSPEC §7C, §15.3):** with the build installed over an existing
   install, open a book as a child for a minute or more, go to Parent home
   and note the Books row's minutes, open the visit code and decode it:
@@ -1518,6 +1518,17 @@ the main ones for a main build.)
   Books row. After a flush, that child's `app_summary` records in
   `summary_v2` each carry `is_book`, `true` on the book's record and
   `false` on a game's.
+  (Passed in part 2026-12-07 on a Galaxy A16 with EAS preview build
+  `7da0d7c2`, installed over the earlier build with its data kept: the
+  phone's one child had "The Lost Doll" open for about a minute and a half;
+  Parent home then read "English · Books — 1 of 240 minutes"; the visit
+  code decoded with a good check value and child field 10 `95+` (95
+  seconds in English, no second language; 95 seconds is 1 whole minute);
+  after the app went to the background the child's
+  `crwp-the-lost-doll` / `english` record in `curious-reader-parent`
+  `summary_v2` held `is_book: true` and `usage_seconds: 95`. Not checked
+  on a phone: a second language, and `is_book: false` on a game's record,
+  because the child has not played a game; unit tests cover both.)
 - [ ] **Published app unaffected:** after any rules publish in
       `curious-reader-parent`, a device still on 1.2.0 keeps updating its
       `user_profiles` document.
@@ -2207,3 +2218,4 @@ the change log of every doc they touch.
 - 2026-12-06 — Claude Code — Bump to v1.67: added four tests in `emitChildren.test.ts` for the `child` record's `recent_play_dates` and `recent_play_as_of` (§3.21), added the phone and server check for them to §10.8 as an open item, and set the client run to 50 suites, 454 tests (issue 37).
 - 2026-12-07 — Claude Code — v1.67: recorded the §10.8 phone and server check of the recent play fields as passed in part (one child, today's play, on a Galaxy A16 against `curious-reader-parent`), and listed what was not checked on a phone (issue 37).
 - 2026-12-07 — Claude Code — Bump to v1.68: §3.23 covers book seconds per language in visit code field 10 and the refusal of the old single count, with the size limit for four children raised to 500 characters; §3.28 covers `bookSecondsByLanguage`; §3.21 covers `is_book`; §10.8 gains an open phone and server check; client run 50 suites, 460 tests (issue 39).
+- 2026-12-07 — Claude Code — v1.68: recorded the §10.8 phone and server check of book seconds and `is_book` as passed in part (one child, one language, one book, on a Galaxy A16 against `curious-reader-parent`), and listed what was not checked on a phone (issue 39).
