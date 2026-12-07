@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.61 (the device id and the child id are read or created once per launch and never handed out unsaved, §3.1, §4, §7A.2, §15.2, §15.5) · **Last updated:** 2026-12-02
-**Trace target:** PRD v1.38 (R-01…R-27, G1…G6) · UISPEC v1.41 · TESTSPEC v1.66
+**Status:** v2.62 (the `child` record carries `recent_play_dates` and `recent_play_as_of`, §15.3) · **Last updated:** 2026-12-06
+**Trace target:** PRD v1.38 (R-01…R-27, G1…G6) · UISPEC v1.41 · TESTSPEC v1.67
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -3073,10 +3073,47 @@ two added at write time, `expires_at` (§15.7) and `synced_at`.
   | record_type | Doc ID | Contents |
   |---|---|---|
   | `install` | `{cr_user_id}` | `app_id:'cr-parent-container'`, `date_of_install`, `country_installed`/`country_current`, onboarding funnel (`onboarding_level`, `onboarding_video_pct`, `onboarding_commit_choice`, `reminders_opt_in`), `parent_usage_seconds`/`parent_usage_sessions`, the per-phone habit fields `in_habit`, `days_in_habit`, `longest_habit_days`, `habit_as_of` (§7B), `read_aloud {onboarding_plays, notification_plays}`, `dropped_events {total, by_sub_app, first_dropped_at, last_dropped_at}`, `install_source`, the Lit Coach fields `lit_coach_id`, `lit_coach_set_at`, `lit_coach_previous_id`, `lit_coach_changed_at` (§7D; `null` when there is none), and `install_referrer` (an object, or `null` until the capture resolves) with sub-fields `status`, `raw`, `network`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `meta_source`, `meta_campaign`, `meta_campaign_unavailable`, `captured_at`. The record's two Play timestamps (§15A.4) are not reported |
-  | `child` | `{cr_user_id}__{child_id}` | `child_id`, `avatar`, `primary_lang`/`secondary_lang` (langCodes), `child_usage_seconds`/`child_usage_sessions`, `last_active_date`, `created_at`, `removed_at` (ISO-8601 or `null`), and for a live child the habit fields `in_habit`, `days_in_habit`, `longest_habit_days`, `habit_as_of` (§7B) |
+  | `child` | `{cr_user_id}__{child_id}` | `child_id`, `avatar`, `primary_lang`/`secondary_lang` (langCodes), `child_usage_seconds`/`child_usage_sessions`, `last_active_date`, `created_at`, `removed_at` (ISO-8601 or `null`), and for a live child the habit fields `in_habit`, `days_in_habit`, `longest_habit_days`, `habit_as_of` (§7B) and the recent play fields `recent_play_dates`, `recent_play_as_of` (below) |
   | `app_summary` | `{cr_user_id}__{child_id}__{app_id}__{lang}` | one per (child, app, **language**) — primary AND secondary each get their own record: `usage_seconds`/`usage_sessions` (container-measured), `max_level_completed` (FTM scrape, when > 0), and the sub-app-reported aggregates under `data` (`{}` when there are none). Top-level identity fields: `child_id`, `app_id`, `language` (langCode, `''` when unknown). A parent's record (`child_id: 'parent'`) also carries `audience: 'parent'` and never `max_level_completed`; a child's record has no `audience` field |
 
   Empty doc-ID segments are written as `none`; `/` is sanitised to `_`.
+
+**Recent play dates on the `child` record.** Every write of a live child's
+`child` record carries two fields, built at that flush from the child's own
+day map (`recentPlayFields` in `emit.ts`):
+
+- `recent_play_dates` — an array of phone-local dates (`YYYY-MM-DD`), newest
+  first: each of the last 28 days, today included, on which the child has
+  play time (`seconds > 0`). At most 28 entries. A day on which the child
+  area was opened but no play time was recorded is not listed.
+- `recent_play_as_of` — the phone-local date (`YYYY-MM-DD`) on which the
+  list was built. The window is that date and the 27 days before it.
+
+The window and the played rule are those of the visit code's activity map
+(§7C, `activityFor` in `lib/coachQr.ts`), so on the same day the two mark
+the same days. Rules a reader can rely on:
+
+- **Today is included.** A day the child has played appears in the list at
+  the next flush (§15.5: within 15 minutes while the app is running, or when
+  the app goes to the background), once the phone has a connection.
+- **Always an array.** A live child with no play in the window has
+  `recent_play_dates: []`, never a missing field. A `child` record with no
+  `recent_play_dates` field was written by a build older than this one, or
+  is a removed child's.
+- **Reading a day.** A date in the list: played. A date from
+  `recent_play_as_of` back 27 days that is not in the list: no play. A date
+  after `recent_play_as_of`: not known. A date more than 27 days before it:
+  not covered by this record.
+- **Removed child.** The one write that sets `removed_at` leaves both fields
+  out, as it does the habit fields; because the write replaces the record,
+  a removed child's record has neither field.
+- **Freshness.** `recent_play_as_of` moves only when the record is written.
+  A phone that has not been opened, or has had no connection, keeps the last
+  written date, and the days after it are not known.
+
+`last_active_date` is unchanged and counts a day with a session and no play
+time as active; `recent_play_dates` does not. The `child_daily_usage` events
+(§15.5a) are unchanged.
 
 **Child profiles (§7A, R-22):** `child_id` is random per profile (UUID
 v4). A device has one to four live profiles; `@cr_child_id_v1` holds the
@@ -4038,3 +4075,4 @@ retranslated from `en.json` before the next study build.
 - 2026-11-30 — Claude Code — Bump to v2.60: dropped the notes that `sweepOrphanedContent`, `isLanguageFullyBundled`, `getBundledManifestForRole`, `handleBack` in `app/webview.tsx`, `recordReadAloudPlay` and `ReadAloudContext` exist unused, because they were removed (§3.1, §3.2, §6.5, §10.3, §12, §14.2, §15B; `@cr_read_aloud_counts_v1` is still read by the summary flush), set the §17A string count to 139 after the unused `enrol.*`, `common.continue` and `common.skip` keys were removed, replaced two references to a §18A that does not exist, and made §17A point every new or changed string to the UISPEC S8.8 wording rules; no app behaviour changed.
 - 2026-12-01 — Claude Code — Bump to v2.61: the device id and child id are read or created through one shared in-flight call per launch and never handed out unsaved (retry, then fail; a failure is not cached), `loadChildState` no longer caches a failed load, ingest rejects a payload when the id is unavailable, and the summary flush writes no child or child `app_summary` record before child profiles load, reading legacy FTM progress for the first child from the flush context (issue 32; §3.1, §4, §7A.2, §15.2, §15.5).
 - 2026-12-02 — Claude Code — v2.61: shortened the Status line to the current version and its latest note, as `CLAUDE.md` now requires; the earlier notes are in this change log; nothing else changed.
+- 2026-12-06 — Claude Code — Bump to v2.62: the `child` summary record of a live child now carries `recent_play_dates` (phone-local dates with play time in the last 28 days, today included, newest first, always an array) and `recent_play_as_of` (the phone-local date the list was built), with the visit code's window and played rule; a removed child's record has neither (§15.3) (issue 37).

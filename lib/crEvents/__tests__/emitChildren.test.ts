@@ -20,12 +20,22 @@ jest.mock('../firestore', () => ({
 
 import {
   flushContainerProfile,
+  formatLocalDateKey,
+  recentPlayFields,
+  RECENT_PLAY_DAYS,
   registerChildFlushHooks,
   type ChildFlushEntry,
   type ProfileFlushContext,
 } from '../emit';
+import { activityFor, COACH_QR_ACTIVITY_DAYS } from '../../coachQr';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+
+/** The phone-local date `n` days before today, as the app keys its day map. */
+const daysAgo = (n: number): string => {
+  const now = new Date();
+  return formatLocalDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+};
 
 const settle = async () => {
   for (let i = 0; i < 40; i += 1) await new Promise((r) => setImmediate(r));
@@ -161,6 +171,72 @@ describe('flush with several children', () => {
       habit_as_of: '2026-11-20',
     });
     expect(docs.get('DEVICE__kid-x')).not.toHaveProperty('in_habit');
+  });
+
+  it('reports recent play dates on a live child: today included, newest first, 28 days, seconds > 0', async () => {
+    // Own child ids: the emitter remembers each child's emitted days for the
+    // whole test file.
+    flushContainerProfile(
+      ctx([
+        child('kid-r', {
+          usageByDate: [
+            { date: daysAgo(40), seconds: 300, sessions: 1 }, // outside the window
+            { date: daysAgo(28), seconds: 300, sessions: 1 }, // one day outside
+            { date: daysAgo(27), seconds: 60, sessions: 1 }, // oldest day inside
+            { date: daysAgo(5), seconds: 0, sessions: 2 }, // opened, no play time
+            { date: daysAgo(2), seconds: 120, sessions: 1 },
+            { date: daysAgo(0), seconds: 30, sessions: 1 }, // today
+          ],
+        }),
+      ]),
+    );
+    await settle();
+    expect(docs.get('DEVICE__kid-r')).toMatchObject({
+      recent_play_dates: [daysAgo(0), daysAgo(2), daysAgo(27)],
+      recent_play_as_of: daysAgo(0),
+    });
+  });
+
+  it('writes an empty recent play list, not a missing one, for a live child with no play', async () => {
+    flushContainerProfile(ctx([child('kid-r')]));
+    await settle();
+    const doc = docs.get('DEVICE__kid-r') ?? {};
+    expect(doc.recent_play_dates).toEqual([]);
+    expect(doc.recent_play_as_of).toBe(daysAgo(0));
+  });
+
+  it('leaves the recent play fields off a removed child', async () => {
+    flushContainerProfile(
+      ctx([
+        child('kid-rx', {
+          removedAt: '2026-11-16T09:00:00.000Z',
+          usageByDate: [{ date: daysAgo(1), seconds: 120, sessions: 1 }],
+        }),
+      ]),
+    );
+    await settle();
+    const doc = docs.get('DEVICE__kid-rx') ?? {};
+    expect(doc.removed_at).toBe('2026-11-16T09:00:00.000Z');
+    expect(doc).not.toHaveProperty('recent_play_dates');
+    expect(doc).not.toHaveProperty('recent_play_as_of');
+  });
+
+  it('recent play dates mark the same days as the visit code activity map', () => {
+    expect(RECENT_PLAY_DAYS).toBe(COACH_QR_ACTIVITY_DAYS);
+    const now = new Date(2026, 2, 3, 23, 30); // crosses a month end and February
+    const key = (n: number) =>
+      formatLocalDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+    const days = [0, 1, 3, 9, 27, 28, 31];
+    const entries = days.map((n) => ({ date: key(n), seconds: 60, sessions: 1 }));
+    entries.push({ date: key(4), seconds: 0, sessions: 3 });
+    const map = Object.fromEntries(entries.map((e) => [e.date, e]));
+    const fromCode = activityFor(map, now)
+      .map((played, i) => (played ? key(i) : null))
+      .filter((d): d is string => d !== null);
+    const fields = recentPlayFields(entries, now);
+    expect(fields.recent_play_dates).toEqual(fromCode);
+    expect(fields.recent_play_dates).toEqual([key(0), key(1), key(3), key(9), key(27)]);
+    expect(fields.recent_play_as_of).toBe(key(0));
   });
 
   it('writes the parent\'s own app usage as parent app_summary records, never on a child', async () => {
