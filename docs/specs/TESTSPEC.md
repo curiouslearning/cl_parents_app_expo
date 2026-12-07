@@ -1,6 +1,6 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.67 (tests for the recent play fields on the `child` record; client run 50 suites / 454 tests) · **Last updated:** 2026-12-06
+**Status:** v1.67 (tests for the recent play fields on the `child` record; client run 50 suites / 454 tests) · **Last updated:** 2026-12-07
 **Trace targets:** PRD v1.38 · DEVSPEC v2.62 · UISPEC v1.41
 
 This document defines how to verify the requirements in the DEVSPEC and
@@ -1481,13 +1481,23 @@ the main ones for a main build.)
       different avatar and play time on each, added minutes to days apart.
       No `date_of_install` and referrer appeared under two `cr_user_id`
       values. The data so far comes from test phones only.)
-- [ ] **Recent play dates on the server (DEVSPEC §15.3):** install the
+- [x] **Recent play dates on the server (DEVSPEC §15.3):** install the
   build over an existing install, play as one child, send the app to the
   background with a connection, and read that phone's `child` documents in
   `summary_v2`. Each live child has `recent_play_dates` (an array, today
   first for the child who played, `[]` for a child with no play in 28 days)
   and `recent_play_as_of` equal to the phone's local date, and the listed
   days match the 28-day pattern in the visit code built the same day.
+  (Passed in part 2026-12-07 on a Galaxy A16 with EAS preview build
+  `51b59989`, installed over the 2026-12-02 build with its data kept: the
+  phone's one child, with no play before, was left in the child area for
+  about a minute and the app sent to the background; within 30 seconds the
+  `child` record in `curious-reader-parent` `summary_v2` held
+  `recent_play_dates: ['2026-12-07']`, `recent_play_as_of: '2026-12-07'`
+  and `last_active_date: '2026-12-07'`. Not checked on a phone: the empty
+  list for a child with no play, a list of several days, a removed child,
+  and the comparison with the visit code; the unit tests of §3.21 cover
+  those.)
 - [ ] **Published app unaffected:** after any rules publish in
       `curious-reader-parent`, a device still on 1.2.0 keeps updating its
       `user_profiles` document.
@@ -2175,3 +2185,4 @@ the change log of every doc they touch.
 - 2026-12-02 — Claude Code — v1.66: recorded the §10.8 duplicate-record data check for issue 32 as passed (11 installs and 18 child records in `summary_v2`, no empty duplicate child and no split device id).
 - 2026-12-02 — Claude Code — v1.66: shortened the Status line to the current version and its latest note, as `CLAUDE.md` now requires; the earlier notes are in this change log; nothing else changed.
 - 2026-12-06 — Claude Code — Bump to v1.67: added four tests in `emitChildren.test.ts` for the `child` record's `recent_play_dates` and `recent_play_as_of` (§3.21), added the phone and server check for them to §10.8 as an open item, and set the client run to 50 suites, 454 tests (issue 37).
+- 2026-12-07 — Claude Code — v1.67: recorded the §10.8 phone and server check of the recent play fields as passed in part (one child, today's play, on a Galaxy A16 against `curious-reader-parent`), and listed what was not checked on a phone (issue 37).
