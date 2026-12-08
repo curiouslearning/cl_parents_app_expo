@@ -57,3 +57,10 @@ GoogleService-Info.plist
 
 # Claude Code worktrees (created by EnterWorktree; .claude/skills IS tracked)
 .claude/worktrees/
+
+# Gradle and Android Studio files (e.g. from opening a local module in modules/)
+.gradle/
+modules/*/android/build/
+local.properties
+.idea/
+*.iml
