@@ -25,7 +25,9 @@
     "qa:android:offline": "./scripts/android-offline-certify.sh all",
     "qa:android:offline:validate": "node scripts/validate-android-offline-evidence.mjs \"${ANDROID_QA_EVIDENCE_DIR:?set ANDROID_QA_EVIDENCE_DIR}\"",
     "lint": "npx expo lint",
-    "lint:fix": "npx expo lint --fix"
+    "lint:fix": "npx expo lint --fix",
+    "android": "expo run:android",
+    "ios": "expo run:ios"
   },
   "dependencies": {
     "@expo-google-fonts/fira-sans": "^0.4.1",
