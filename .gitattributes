@@ -1,0 +1,7 @@
+# Store text files with LF in git and check them out with LF on every
+# platform, so bash scripts run and Windows checkouts do not show every
+# file as modified. Windows-only scripts keep CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

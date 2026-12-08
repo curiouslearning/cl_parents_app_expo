@@ -1,59 +1,85 @@
-# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+# Only source, configuration, docs and the committed content assets belong in
+# git. Everything below is generated, machine-specific or secret.
+# https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
 
-# dependencies
+# --- Dependencies ------------------------------------------------------------
 node_modules/
 
-# Expo
+# --- Expo and Metro ----------------------------------------------------------
 .expo/
 dist/
 web-build/
 expo-env.d.ts
+.metro-health-check*
+*.tsbuildinfo
 
-# Native (anchored to top-level only; keep local Expo modules' android/ios sources tracked)
+# --- Generated native projects -----------------------------------------------
+# Made by `expo prebuild`; regenerate with `npm run android:prebuild`.
+# Anchored to the top level so the local Expo modules' android/ and ios/
+# sources in modules/ stay tracked.
 /ios/
 /android/
 
-# Local Android / EAS output (source and documentation remain trackable)
+# Gradle, CMake and Android Studio output (also from opening a local module
+# in modules/ in Android Studio)
+.gradle/
+.cxx/
+modules/*/android/build/
+modules/*/ios/build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+
+# --- Build output and QA evidence --------------------------------------------
 /.eas/
-/artifacts/android/
-/build-*.apk
-/build-*.aab
+/artifacts/
+*.apk
+*.aab
+*.ipa
+*.dSYM.zip
 /device-test-evidence/
-*.orig.*
+/evidence-android-offline*/
+coverage/
+
+# --- Secrets and signing -----------------------------------------------------
+# Firebase config is not committed: the eas-build-pre-install hook in
+# package.json writes google-services.json on the EAS builder from the
+# GOOGLE_SERVICES_JSON environment variable; locally, ask the team for it.
+google-services.json
+GoogleService-Info.plist
+.env
+.env.*
+!.env.example
 *.jks
+*.keystore
 *.p8
 *.p12
+*.pem
 *.key
 *.mobileprovision
+/secure/
+*service-account*.json
 
-# Metro
-.metro-health-check*
-
-# debug
+# --- Logs --------------------------------------------------------------------
+*.log
 npm-debug.*
 yarn-debug.*
 yarn-error.*
 
-# macOS
+# --- Editors and operating systems -------------------------------------------
+.vscode/*
+!.vscode/extensions.json
 .DS_Store
-*.pem
-
-# local env files
-.env*.local
-
-# typescript
-*.tsbuildinfo
+Thumbs.db
+desktop.ini
+*.swp
+*.orig.*
 .vercel
 
-.env
-
-# Firebase config — NOT committed (kept out of git).
-# google-services.json (Android) is generated on the EAS builder at build time by
-# the eas-build-pre-install hook in package.json, from the GOOGLE_SERVICES_JSON
-# environment variable on expo.dev. The Admin SDK private key
-# (FIREBASE_SERVICE_ACCOUNT) is a secret and must never be committed.
-google-services.json
-GoogleService-Info.plist
-
-# Claude Code worktrees (created by EnterWorktree; .claude/skills IS tracked)
+# --- Claude Code -------------------------------------------------------------
+# Worktrees and personal settings stay local; .claude/skills is tracked.
 .claude/worktrees/
+.claude/settings.local.json
+CLAUDE.local.md
