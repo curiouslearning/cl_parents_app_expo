@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.68 (tests for book seconds in the visit code and for `is_book`; client run 50 suites / 460 tests) · **Last updated:** 2026-12-07
-**Trace targets:** PRD v1.39 · DEVSPEC v2.63 · UISPEC v1.41
+**Status:** v1.69 (§2.1 and §2.2 use the cross-platform `npm run go` and `npm run android:release`) · **Last updated:** 2026-12-08
+**Trace targets:** PRD v1.40 · DEVSPEC v2.63 · UISPEC v1.41
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -106,7 +106,7 @@ node ./node_modules/jest/bin/jest.js --config jest.config.js --listTests
 To run the app locally:
 
 ```bash
-npm run expo:dev:local     # Metro on 8081, LAN mode; scan the QR with Expo Go
+npm run go                 # Metro on 8081, LAN mode; scan the QR with Expo Go (SDK 54)
 ```
 
 ### 2.2 Android device or emulator
@@ -114,8 +114,11 @@ npm run expo:dev:local     # Metro on 8081, LAN mode; scan the QR with Expo Go
 Required for APK-preloaded content, the `InstalledApp` native module and
 usage reporting (Expo Go carries none of them).
 
-1. Build: `eas build --platform android --profile preview --local` (release
-   APK), or `--profile preview-debuggable` for §10.11. `eas.json` has the
+1. Build: `npm run android:release` (release APK signed with the debug key,
+   built and installed over USB; it turns usage reporting off unless
+   `EXPO_PUBLIC_FIRESTORE_SYNC=on` is set in the shell), or
+   `eas build --platform android --profile preview --local` (release APK),
+   or `--profile preview-debuggable` for §10.11. `eas.json` has the
    profiles `preview`, `preview-debuggable` and `production`; there is no
    `development` profile.
 2. Install on a phone or an emulator with `adb install`.
@@ -2219,3 +2222,4 @@ the change log of every doc they touch.
 - 2026-12-07 — Claude Code — v1.67: recorded the §10.8 phone and server check of the recent play fields as passed in part (one child, today's play, on a Galaxy A16 against `curious-reader-parent`), and listed what was not checked on a phone (issue 37).
 - 2026-12-07 — Claude Code — Bump to v1.68: §3.23 covers book seconds per language in visit code field 10 and the refusal of the old single count, with the size limit for four children raised to 500 characters; §3.28 covers `bookSecondsByLanguage`; §3.21 covers `is_book`; §10.8 gains an open phone and server check; client run 50 suites, 460 tests (issue 39).
 - 2026-12-07 — Claude Code — v1.68: recorded the §10.8 phone and server check of book seconds and `is_book` as passed in part (one child, one language, one book, on a Galaxy A16 against `curious-reader-parent`), and listed what was not checked on a phone (issue 39).
+- 2026-12-08 — Claude Code — Bump to v1.69: §2.1 starts the app for Expo Go with `npm run go` in place of the removed `expo:dev:local`, and §2.2 adds `npm run android:release` as a local release build; trace target PRD v1.40.
