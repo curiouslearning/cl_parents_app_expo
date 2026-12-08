@@ -1,8 +1,9 @@
 # Curious Reader parent app
 
 Expo / React Native app for Android. Read `README.md` for setup and builds;
-`docs/specs/` is the source of truth for behaviour; follow the spec-driven
-workflow at the end of this file. This repository is public: never commit a
+`docs/specs/` is the source of truth for behaviour; every feature, fix or
+behaviour change follows the spec-driven (SDAD) workflow at the end of this
+file, with no exceptions. This repository is public: never commit a
 secret, a key file or `google-services.json`.
 
 ## Local setup
@@ -46,6 +47,19 @@ secret, a key file or `google-services.json`.
 
 The four spec documents under `docs/specs/` (`PRD.md`, `DEVSPEC.md`,
 `UISPEC.md`, `TESTSPEC.md`) are the source of truth for product behavior.
+
+**Always use SDAD.** This applies to every feature, bug fix, refactor that
+changes behaviour, and config change, however small. Work in this order:
+
+1. **Spec first.** Read the relevant sections of the four specs, then write
+   or update the spec sections that describe the new behaviour before
+   writing any code. If the request is unclear or conflicts with the specs,
+   stop and ask before coding.
+2. **Code to the spec.** Implement only what the updated specs describe.
+3. **Test to the spec.** Add or update the tests and the `TESTSPEC.md` cases
+   that cover the new behaviour, and run `npm test` and `npm run typecheck`.
+4. **Reconcile before the PR.** Check that the specs, code and tests agree,
+   then follow the rules below.
 
 - **Before any new task:** Read the relevant sections of the four specs
   first. Treat them as authoritative — if a request conflicts with the
