@@ -239,6 +239,24 @@ describe('flush with several children', () => {
     expect(fields.recent_play_as_of).toBe(key(0));
   });
 
+  it('marks every child app_summary record as a book or not, true or false', async () => {
+    flushContainerProfile(
+      ctx([
+        child('kid-b1', {
+          appUsageTotals: [
+            { app_name: 'crwp-the-lost-doll', language: 'english', isBook: true, seconds: 120, sessions: 2 },
+            { app_name: 'ftm', language: 'english', isBook: false, seconds: 300, sessions: 3 },
+            { app_name: '4711', language: '', seconds: 40, sessions: 1 }, // app no longer loaded
+          ],
+        }),
+      ]),
+    );
+    await settle();
+    expect(docs.get('DEVICE__kid-b1__crwp-the-lost-doll__english')).toMatchObject({ is_book: true });
+    expect(docs.get('DEVICE__kid-b1__ftm__english')).toMatchObject({ is_book: false });
+    expect(docs.get('DEVICE__kid-b1__4711__none')).toMatchObject({ is_book: false });
+  });
+
   it('writes the parent\'s own app usage as parent app_summary records, never on a child', async () => {
     const c = ctx([child('kid-a')]);
     c.parentAppUsageTotals = [{ app_name: 'parent-tips', language: 'english', seconds: 90, sessions: 2 }];

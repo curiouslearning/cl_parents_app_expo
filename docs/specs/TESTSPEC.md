@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.67 (tests for the recent play fields on the `child` record; client run 50 suites / 454 tests) · **Last updated:** 2026-12-07
-**Trace targets:** PRD v1.38 · DEVSPEC v2.62 · UISPEC v1.41
+**Status:** v1.68 (tests for book seconds in the visit code and for `is_book`; client run 50 suites / 460 tests) · **Last updated:** 2026-12-07
+**Trace targets:** PRD v1.39 · DEVSPEC v2.63 · UISPEC v1.41
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -28,7 +28,7 @@ unless a subsection explicitly overrides it.
 | Suggested-language harness | Plain Node script | `scripts/test-suggested-languages.js` (§3.8) | By hand |
 | Manual / device | Checklist | §10 | By hand on an Android phone |
 
-On 2026-12-06 the client run in this repository is **50 suites, 454 tests**, all passing. (The source repository ran 50 suites, 572 tests; the difference is the pack test of §3.6a.)
+On 2026-12-07 the client run in this repository is **50 suites, 460 tests**, all passing. (The source repository ran 50 suites, 572 tests; the difference is the pack test of §3.6a.)
 
 The client suite runs in plain Node. React Native, AsyncStorage, Firebase and
 Expo modules are replaced by the stubs in `test/mocks/` (`reactNative.ts`,
@@ -744,6 +744,9 @@ file was deleted with the code.
   neither field; and `recentPlayFields` marks the same days as the visit
   code's `activityFor` across a month end, with the window constant equal
   to `COACH_QR_ACTIVITY_DAYS`. Device and server check: §10.8, open.
+- **Book flag (`emitChildren.test.ts`; DEVSPEC §15.3):** every child
+  `app_summary` record carries `is_book`, `true` for a book and `false` for
+  a game and for an app no longer in the loaded manifests.
 - **Flush before child profiles load (`emitChildren.test.ts`; issue 32):** a
   flush whose context has no `children` writes the install record and no
   child or child `app_summary` record.
@@ -782,7 +785,11 @@ file was deleted with the code.
   field sets bit N for play N days before the local date.
 - Only characters from the QR alphanumeric set are written, whatever the
   app version or language code contains.
-- Four children with large values stay under 450 characters.
+- Four children with large values stay under 500 characters.
+- Book seconds (child field 10) are written as `P+S` and read back; with no
+  second language the second item is empty and reads back as null, apart
+  from `0`; a code whose field 10 is a single number (the book-session
+  count of builds before 2026-12-07) is refused.
 - Decoding returns exactly the snapshot that was encoded.
 - "No language in that slot" (empty) is kept apart from "level 0".
 - A phone with nothing to report (no install date, no upload, no play, no
@@ -885,6 +892,11 @@ file was deleted with the code.
   and round down; ids match as numbers or text.
 - The bar fraction is in proportion, is full at 240 and beyond, and is 0
   for zero, negative or non-numeric input.
+- `bookSecondsByLanguage` (the visit code's field 10, DEVSPEC §7C) adds
+  each language slot's books and nothing else (not games, not a language
+  off the phone, not an app outside the loaded manifests, not a negative
+  value), gives null for a slot with no language and 0 for a language with
+  no book time, and floors to the same whole minutes as `bookMinutes`.
 
 ### 3.29 Interface wording (`i18n.test.ts`, `titles.test.ts`, `manifestSlots.test.ts`, `cacheInventory.test.ts`; UISPEC S8.8)
 
@@ -1498,6 +1510,25 @@ the main ones for a main build.)
   list for a child with no play, a list of several days, a removed child,
   and the comparison with the visit code; the unit tests of §3.21 cover
   those.)
+- [x] **Book seconds in the visit code and `is_book` on the server
+  (DEVSPEC §7C, §15.3):** with the build installed over an existing
+  install, open a book as a child for a minute or more, go to Parent home
+  and note the Books row's minutes, open the visit code and decode it:
+  child field 10 is `P+S` and whole minutes of the first item equal the
+  Books row. After a flush, that child's `app_summary` records in
+  `summary_v2` each carry `is_book`, `true` on the book's record and
+  `false` on a game's.
+  (Passed in part 2026-12-07 on a Galaxy A16 with EAS preview build
+  `7da0d7c2`, installed over the earlier build with its data kept: the
+  phone's one child had "The Lost Doll" open for about a minute and a half;
+  Parent home then read "English · Books — 1 of 240 minutes"; the visit
+  code decoded with a good check value and child field 10 `95+` (95
+  seconds in English, no second language; 95 seconds is 1 whole minute);
+  after the app went to the background the child's
+  `crwp-the-lost-doll` / `english` record in `curious-reader-parent`
+  `summary_v2` held `is_book: true` and `usage_seconds: 95`. Not checked
+  on a phone: a second language, and `is_book: false` on a game's record,
+  because the child has not played a game; unit tests cover both.)
 - [ ] **Published app unaffected:** after any rules publish in
       `curious-reader-parent`, a device still on 1.2.0 keeps updating its
       `user_profiles` document.
@@ -2067,8 +2098,8 @@ the refresh on the child-home banner is tapped.
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (50 suites, 454 tests on
-   2026-12-06), with `npm run verify:lockfile`, `npm run verify:install` and
+1. The client suite is green: `npm test` (50 suites, 460 tests on
+   2026-12-07), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
 2. (Removed 2026-11-30: the CMS server suite of the source repository.)
@@ -2186,3 +2217,5 @@ the change log of every doc they touch.
 - 2026-12-02 — Claude Code — v1.66: shortened the Status line to the current version and its latest note, as `CLAUDE.md` now requires; the earlier notes are in this change log; nothing else changed.
 - 2026-12-06 — Claude Code — Bump to v1.67: added four tests in `emitChildren.test.ts` for the `child` record's `recent_play_dates` and `recent_play_as_of` (§3.21), added the phone and server check for them to §10.8 as an open item, and set the client run to 50 suites, 454 tests (issue 37).
 - 2026-12-07 — Claude Code — v1.67: recorded the §10.8 phone and server check of the recent play fields as passed in part (one child, today's play, on a Galaxy A16 against `curious-reader-parent`), and listed what was not checked on a phone (issue 37).
+- 2026-12-07 — Claude Code — Bump to v1.68: §3.23 covers book seconds per language in visit code field 10 and the refusal of the old single count, with the size limit for four children raised to 500 characters; §3.28 covers `bookSecondsByLanguage`; §3.21 covers `is_book`; §10.8 gains an open phone and server check; client run 50 suites, 460 tests (issue 39).
+- 2026-12-07 — Claude Code — v1.68: recorded the §10.8 phone and server check of book seconds and `is_book` as passed in part (one child, one language, one book, on a Galaxy A16 against `curious-reader-parent`), and listed what was not checked on a phone (issue 39).

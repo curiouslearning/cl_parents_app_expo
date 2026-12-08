@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.62 (the `child` record carries `recent_play_dates` and `recent_play_as_of`, §15.3) · **Last updated:** 2026-12-06
-**Trace target:** PRD v1.38 (R-01…R-27, G1…G6) · UISPEC v1.41 · TESTSPEC v1.67
+**Status:** v2.63 (the visit code carries book seconds per language in child field 10, §7C; a child's `app_summary` record carries `is_book`, §15.3) · **Last updated:** 2026-12-07
+**Trace target:** PRD v1.39 (R-01…R-27, G1…G6) · UISPEC v1.41 · TESTSPEC v1.68
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -1804,8 +1804,8 @@ must change together.
 - Layout: `CRP1/<device id>/<device section>/<child section>…/<check>`.
   Sections are separated by `/`, fields by `:`, list items by `+`; an empty
   field means not known. Only the QR alphanumeric character set is used
-  (letters upper-cased), so the code stays small: about 195 characters for one
-  child and about 380 for four (QR version 12 at error correction M). The
+  (letters upper-cased), so the code stays small: about 200 characters for one
+  child and about 410 for four (QR version 12 or 13 at error correction M). The
   check value is CRC-16/CCITT-FALSE over the text before the last `/`.
 - Fields may be added to the end of a section; any other change needs a new
   marker (`CRP2`).
@@ -1818,10 +1818,17 @@ must change together.
   levels for the primary and secondary language (per-child progress, with the
   legacy per-device key for the first child, as in the flush). Removed
   children are left out.
-- **Book sessions** is the sum of `sessions` over the child's `appUsage`
-  entries whose app is a book (a manifest tile with a `bookSlug`). Only apps
-  registered from the currently loaded manifests are recognised, so sessions
-  in a language that has since been replaced are not counted.
+- **Book seconds** (child field 10, `P+S`) is `bookSecondsByLanguage` in
+  `lib/bookMinutes.ts`: for the primary and for the secondary language, the
+  sum of `totalSeconds` over the child's `appUsage` entries whose app is a
+  book (a manifest tile with a `bookSlug`) in that language, as whole
+  seconds. A slot with no language is empty; a language with no book time
+  is `0`. Whole minutes of each (`floor(seconds / 60)`) are the numbers in
+  the Books rows of Parent home (§9). Only apps registered from the
+  currently loaded manifests are recognised, so time in a language that has
+  since been replaced is not counted. Until 2026-12-07, before any release,
+  this field was a single count of book sessions; `decodeCoachQr` refuses a
+  code whose field 10 has no `+`.
 - **Sync health:** events waiting is the session outbox length, events
   dropped is the lifetime prune count (§15.4a), and last upload is
   `@cr_last_server_ack_v1`, stamped by `lib/crEvents/firestore.ts` whenever a
@@ -2098,7 +2105,7 @@ screen enters the child area and blur leaves it (§7.2).
      shown as "X of 240 minutes". The bar fills by `bookBarFraction`
      against `BOOK_MINUTES_GOAL` (240) and stops at full; the number is not
      capped. Only apps in the currently loaded manifests count, as for book
-     sessions in §7C.
+     seconds in §7C.
 6. **My Reading Coach** — `components/LitCoachSection.tsx`, §7D, UISPEC
    S5.3.
 
@@ -3074,7 +3081,7 @@ two added at write time, `expires_at` (§15.7) and `synced_at`.
   |---|---|---|
   | `install` | `{cr_user_id}` | `app_id:'cr-parent-container'`, `date_of_install`, `country_installed`/`country_current`, onboarding funnel (`onboarding_level`, `onboarding_video_pct`, `onboarding_commit_choice`, `reminders_opt_in`), `parent_usage_seconds`/`parent_usage_sessions`, the per-phone habit fields `in_habit`, `days_in_habit`, `longest_habit_days`, `habit_as_of` (§7B), `read_aloud {onboarding_plays, notification_plays}`, `dropped_events {total, by_sub_app, first_dropped_at, last_dropped_at}`, `install_source`, the Lit Coach fields `lit_coach_id`, `lit_coach_set_at`, `lit_coach_previous_id`, `lit_coach_changed_at` (§7D; `null` when there is none), and `install_referrer` (an object, or `null` until the capture resolves) with sub-fields `status`, `raw`, `network`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `meta_source`, `meta_campaign`, `meta_campaign_unavailable`, `captured_at`. The record's two Play timestamps (§15A.4) are not reported |
   | `child` | `{cr_user_id}__{child_id}` | `child_id`, `avatar`, `primary_lang`/`secondary_lang` (langCodes), `child_usage_seconds`/`child_usage_sessions`, `last_active_date`, `created_at`, `removed_at` (ISO-8601 or `null`), and for a live child the habit fields `in_habit`, `days_in_habit`, `longest_habit_days`, `habit_as_of` (§7B) and the recent play fields `recent_play_dates`, `recent_play_as_of` (below) |
-  | `app_summary` | `{cr_user_id}__{child_id}__{app_id}__{lang}` | one per (child, app, **language**) — primary AND secondary each get their own record: `usage_seconds`/`usage_sessions` (container-measured), `max_level_completed` (FTM scrape, when > 0), and the sub-app-reported aggregates under `data` (`{}` when there are none). Top-level identity fields: `child_id`, `app_id`, `language` (langCode, `''` when unknown). A parent's record (`child_id: 'parent'`) also carries `audience: 'parent'` and never `max_level_completed`; a child's record has no `audience` field |
+  | `app_summary` | `{cr_user_id}__{child_id}__{app_id}__{lang}` | one per (child, app, **language**) — primary AND secondary each get their own record: `usage_seconds`/`usage_sessions` (container-measured), `is_book` (a child's record only; below), `max_level_completed` (FTM scrape, when > 0), and the sub-app-reported aggregates under `data` (`{}` when there are none). Top-level identity fields: `child_id`, `app_id`, `language` (langCode, `''` when unknown). A parent's record (`child_id: 'parent'`) also carries `audience: 'parent'` and never `max_level_completed`; a child's record has no `audience` field |
 
   Empty doc-ID segments are written as `none`; `/` is sanitised to `_`.
 
@@ -3114,6 +3121,22 @@ the same days. Rules a reader can rely on:
 `last_active_date` is unchanged and counts a day with a session and no play
 time as active; `recent_play_dates` does not. The `child_daily_usage` events
 (§15.5a) are unchanged.
+
+**`is_book` on a child's `app_summary` record.** Every child `app_summary`
+record carries `is_book`, a boolean that is always present: `true` when the
+app is a book (a manifest tile with a `bookSlug`) in the manifests loaded on
+the phone at that flush, `false` otherwise (a game, or a record that exists
+only for a Feed the Monster level or for sub-app aggregates). A record
+with no `is_book` field was written by a build older than this one. A
+parent's record (`child_id: 'parent'`) does not carry it. Time in books for
+a child and language is the sum of `usage_seconds` over that child's records
+with `is_book: true` and that `language`; whole minutes of it
+(`floor(seconds / 60)`) are the number in that language's Books row on
+Parent home (§9) while the language is still on the phone. One limit: an
+app that is no longer in the loaded manifests is reported under its numeric
+id with `language: ''` and `is_book: false`, and the record written while
+it was loaded stays on the server as last written, so read book time only
+for the child's current `primary_lang` and `secondary_lang`.
 
 **Child profiles (§7A, R-22):** `child_id` is random per profile (UUID
 v4). A device has one to four live profiles; `@cr_child_id_v1` holds the
@@ -4076,3 +4099,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-01 — Claude Code — Bump to v2.61: the device id and child id are read or created through one shared in-flight call per launch and never handed out unsaved (retry, then fail; a failure is not cached), `loadChildState` no longer caches a failed load, ingest rejects a payload when the id is unavailable, and the summary flush writes no child or child `app_summary` record before child profiles load, reading legacy FTM progress for the first child from the flush context (issue 32; §3.1, §4, §7A.2, §15.2, §15.5).
 - 2026-12-02 — Claude Code — v2.61: shortened the Status line to the current version and its latest note, as `CLAUDE.md` now requires; the earlier notes are in this change log; nothing else changed.
 - 2026-12-06 — Claude Code — Bump to v2.62: the `child` summary record of a live child now carries `recent_play_dates` (phone-local dates with play time in the last 28 days, today included, newest first, always an array) and `recent_play_as_of` (the phone-local date the list was built), with the visit code's window and played rule; a removed child's record has neither (§15.3) (issue 37).
+- 2026-12-07 — Claude Code — Bump to v2.63: visit code child field 10 changed in place, before any release, from a count of book sessions to book seconds for the primary and secondary language (`P+S`, `bookSecondsByLanguage` in `lib/bookMinutes.ts`), keeping the `CRP1` marker, with the decoder refusing the old single number (§7C, §9; `docs/coach-qr-format.md`); every child `app_summary` record now carries a boolean `is_book` (§15.3) (issue 39).

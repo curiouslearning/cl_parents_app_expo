@@ -64,6 +64,7 @@ import {
   getLastServerAckAt,
 } from './crEvents/firestore';
 import { appVersion, updateStampContext } from './crEvents/stamps';
+import { bookSecondsByLanguage } from './bookMinutes';
 import { getFtmProgress, ftmLevelsCompleted } from './ftmProgress';
 import { buildCoachSnapshot, encodeCoachQr } from './coachQr';
 import {
@@ -894,6 +895,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return {
           app_name: ident?.app_name ?? String(e.appId),
           language: ident?.language ?? '',
+          isBook: ident?.isBook ?? false,
           seconds: e.totalSeconds,
           sessions: e.sessions ?? 0,
         };
@@ -1086,10 +1088,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const children = [];
     for (const c of cs ? liveChildren(cs) : []) {
       const st = statsFor(cs!, c.id);
-      let bookSessions = 0;
-      for (const u of Object.values(st.appUsage)) {
-        if (identity[u.appId]?.isBook) bookSessions += u.sessions ?? 0;
-      }
+      // Seconds in books per language slot: the Books rows of Parent home.
+      const bookSeconds = bookSecondsByLanguage(
+        Object.values(st.appUsage),
+        identity,
+        ctx.primaryLang,
+        ctx.secondaryLang,
+      );
       children.push({
         id: c.id,
         name: childName(c),
@@ -1099,7 +1104,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         sessions: st.sessions,
         usageByDay: st.usageByDay,
         habit: habitStatus(st.usageByDay, new Date(), st.longestHabitDays ?? 0),
-        bookSessions,
+        bookSecondsPrimary: bookSeconds.primary,
+        bookSecondsSecondary: bookSeconds.secondary,
         ftmLevelPrimary: await ftmLevel(ctx.primaryLang, c.id),
         ftmLevelSecondary: await ftmLevel(ctx.secondaryLang, c.id),
       });

@@ -19,6 +19,33 @@ export function bookMinutes(
   return Math.floor(seconds / 60);
 }
 
+/**
+ * Lifetime seconds in books for the phone's first and second language: what
+ * the visit code carries (docs/coach-qr-format.md, child field 10). An app
+ * counts when it is a book in the loaded manifests and its language is that
+ * slot's; a slot with no language is null.
+ */
+export function bookSecondsByLanguage(
+  usage: Iterable<{ appId: number | string; totalSeconds: number }>,
+  identity: Record<string, { language: string; isBook: boolean } | undefined>,
+  primaryLang: string | null | undefined,
+  secondaryLang: string | null | undefined,
+): { primary: number | null; secondary: number | null } {
+  let primary = 0;
+  let secondary = 0;
+  for (const u of usage) {
+    const ident = identity[String(u.appId)];
+    if (!ident?.isBook) continue;
+    const seconds = Math.max(0, u.totalSeconds || 0);
+    if (primaryLang && ident.language === primaryLang) primary += seconds;
+    else if (secondaryLang && ident.language === secondaryLang) secondary += seconds;
+  }
+  return {
+    primary: primaryLang ? Math.floor(primary) : null,
+    secondary: secondaryLang ? Math.floor(secondary) : null,
+  };
+}
+
 /** How much of the bar is filled, 0 to 1. */
 export function bookBarFraction(minutes: number): number {
   if (!(minutes > 0)) return 0;

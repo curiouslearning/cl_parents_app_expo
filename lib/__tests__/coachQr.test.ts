@@ -28,7 +28,8 @@ const child = (n: number, over: Partial<CoachQrInput['children'][number]> = {}) 
   sessions: 321,
   usageByDay: played([0, 1, 3, 27, 40]),
   habit: { inHabit: true, daysInHabit: 12, longestHabitDays: 30 },
-  bookSessions: 45,
+  bookSecondsPrimary: 2700,
+  bookSecondsSecondary: 300,
   ftmLevelPrimary: 17,
   ftmLevelSecondary: 3,
   ...over,
@@ -67,7 +68,7 @@ describe('encodeCoachQr', () => {
     const taken = utc.slice(2, 4) + utc.slice(5, 7) + utc.slice(8, 10) + utc.slice(11, 13) + utc.slice(14, 16);
     expect(sections[2]).toBe(`${taken}:261119:1.3.0:260930:ENGLISH+ZULU:261102:14:0:5400:22:1:9:31:`);
     // days 0, 1, 3 and 27 ago played: bits 0, 1, 3, 27
-    expect(sections[3]).toBe('1A2B3C4D:A01:261001:123456:321:261119:800000B:1:12:30:45:17+3:');
+    expect(sections[3]).toBe('1A2B3C4D:A01:261001:123456:321:261119:800000B:1:12:30:2700+300:17+3:');
     expect(sections).toHaveLength(5);
     expect(sections[4]).toBe(coachQrChecksum(sections.slice(0, 4).join('/')));
   });
@@ -89,12 +90,12 @@ describe('encodeCoachQr', () => {
           eventsDropped: 12345,
           parentSeconds: 9999999,
           children: [1, 2, 3, 4].map((n) =>
-            child(n, { playSeconds: 9999999, sessions: 99999, bookSessions: 99999, ftmLevelPrimary: 999, ftmLevelSecondary: 999 }),
+            child(n, { playSeconds: 9999999, sessions: 99999, bookSecondsPrimary: 9999999, bookSecondsSecondary: 9999999, ftmLevelPrimary: 999, ftmLevelSecondary: 999 }),
           ),
         }),
       ),
     );
-    expect(text.length).toBeLessThan(450);
+    expect(text.length).toBeLessThan(500);
   });
 });
 
@@ -114,13 +115,40 @@ describe('decodeCoachQr', () => {
     expect(back.children[0].ftmLevelSecondary).toBeNull();
   });
 
+  it('carries book seconds per language, and keeps "no language" apart from "no book time"', () => {
+    const two = buildCoachSnapshot(
+      input({ children: [child(1, { bookSecondsPrimary: 7200, bookSecondsSecondary: 0 })] }),
+    );
+    expect(encodeCoachQr(two).split('/')[3].split(':')[10]).toBe('7200+0');
+    expect(decodeCoachQr(encodeCoachQr(two)).children[0]).toMatchObject({
+      bookSecondsPrimary: 7200,
+      bookSecondsSecondary: 0,
+    });
+    const one = buildCoachSnapshot(
+      input({ secondaryLang: null, children: [child(1, { bookSecondsPrimary: 61, bookSecondsSecondary: 999 })] }),
+    );
+    expect(encodeCoachQr(one).split('/')[3].split(':')[10]).toBe('61+');
+    expect(decodeCoachQr(encodeCoachQr(one)).children[0]).toMatchObject({
+      bookSecondsPrimary: 61,
+      bookSecondsSecondary: null,
+    });
+  });
+
+  it('refuses a code whose field 10 is the old single book-session count', () => {
+    const [marker, id, device, kid] = encodeCoachQr(buildCoachSnapshot(input())).split('/');
+    const fields = kid.split(':');
+    fields[10] = '38';
+    const body = [marker, id, device, fields.join(':')].join('/');
+    expect(() => decodeCoachQr(`${body}/${coachQrChecksum(body)}`)).toThrow(/book seconds/);
+  });
+
   it('handles a phone with nothing to report yet', () => {
     const snapshot = buildCoachSnapshot(
       input({
         dateOfInstall: null,
         lastUploadAt: null,
         children: [
-          child(1, { createdAt: null, playSeconds: 0, sessions: 0, usageByDay: {}, habit: null, bookSessions: 0 }),
+          child(1, { createdAt: null, playSeconds: 0, sessions: 0, usageByDay: {}, habit: null, bookSecondsPrimary: 0, bookSecondsSecondary: 0 }),
         ],
       }),
     );
@@ -175,12 +203,16 @@ describe('the Lit Coach id', () => {
 describe('the worked example in docs/coach-qr-format.md', () => {
   it('decodes as the document says', () => {
     const back = decodeCoachQr(
-      'CRP1/K3V9Q0T7M2A8B1C4D5E6F7G8H92026930101112/2611191330:261119:1.3.0:260930:HAUSA+ENGLISHWESTAFRICAN:261102:14:0:5400:22:1:9:31:NG-0417/7F3A9C21:A03:260930:41820:96:261119:810AB5B:1:9:31:38:17+3:/C04E11D8:A10:261021:3660:11:261114:0001020:0:0:0:2:4+0:/1DBB',
+      'CRP1/K3V9Q0T7M2A8B1C4D5E6F7G8H92026930101112/2611191330:261119:1.3.0:260930:HAUSA+ENGLISHWESTAFRICAN:261102:14:0:5400:22:1:9:31:NG-0417/7F3A9C21:A03:260930:41820:96:261119:810AB5B:1:9:31:7200+900:17+3:/C04E11D8:A10:261021:3660:11:261114:0001020:0:0:0:600+0:4+0:/F1BC',
     );
     expect(back.coachId).toBe('ng-0417');
     expect(back.children.map((c) => c.idPrefix)).toEqual(['7f3a9c21', 'c04e11d8']);
     expect(back.children[0].activity.filter(Boolean)).toHaveLength(12);
     expect(back.children[0].name).toBeNull();
+    expect(back.children.map((c) => [c.bookSecondsPrimary, c.bookSecondsSecondary])).toEqual([
+      [7200, 900],
+      [600, 0],
+    ]);
   });
 });
 
