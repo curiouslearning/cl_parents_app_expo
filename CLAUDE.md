@@ -1,10 +1,9 @@
 # Curious Reader parent app
 
 Expo / React Native app for Android. Read `README.md` for setup and builds;
-`docs/specs/` is the source of truth for behaviour, and a change to
-behaviour updates it in the same branch (see "Spec-driven workflow" at the
-end of this file). This repository is public: never commit a secret, a key
-file or `google-services.json`.
+`docs/specs/` is the source of truth for behaviour; follow the spec-driven
+workflow at the end of this file. This repository is public: never commit a
+secret, a key file or `google-services.json`.
 
 ## Local setup
 
@@ -102,8 +101,8 @@ file or `google-services.json`.
 The four spec documents under `docs/specs/` (`PRD.md`, `DEVSPEC.md`,
 `UISPEC.md`, `TESTSPEC.md`) are the source of truth for product behavior.
 
-- **Before a task that changes behaviour:** Read the relevant sections of
-  the four specs first. Treat them as authoritative — if a request conflicts with the
+- **Before any new task:** Read the relevant sections of the four specs
+  first. Treat them as authoritative — if a request conflicts with the
   specs, surface the conflict before coding.
 - **Before opening any pull request:** bring the specs up to date as part
   of the same branch — never leave spec updates for a follow-up task. For
@@ -127,28 +126,3 @@ The four spec documents under `docs/specs/` (`PRD.md`, `DEVSPEC.md`,
   notes forward in it; history belongs in the change log.
 - Background: Spec-Driven AI Development (SDAD),
   https://medium.com/@guruduth.banavar/spec-driven-ai-development-engineering-discipline-for-the-ai-coding-era-22a678067b1c
-
-## Spec Kit (optional)
-
-GitHub Spec Kit (`specify` CLI, `/speckit.*` commands) may be used for larger
-features. It is a way to plan a change, not a second source of truth.
-
-- Spec Kit keeps its files in `.specify/` (templates, scripts and
-  `memory/constitution.md`) and one folder per feature in
-  `specs/<NNN-feature-name>/` (`spec.md`, `plan.md`, `tasks.md`). These are
-  separate from `docs/specs/`; do not move or rename the four specs.
-- Product behaviour lives only in `docs/specs/`. A feature's
-  `specs/<NNN-feature-name>/` files are working notes for that feature:
-  before opening the pull request, fold what was decided into the affected
-  `docs/specs/` documents and follow the pull-request rules above.
-- `/speckit.specify`, `/speckit.clarify` and `/speckit.plan` start from the
-  relevant sections of `docs/specs/`, and the plan respects "Conventions that
-  matter" above (the do-not-change list, the Firebase split, no secrets).
-- The constitution points to this file and `docs/specs/` instead of
-  restating them. If the constitution, a Spec Kit file or a Spec Kit command
-  disagrees with this file or `docs/specs/`, this file and `docs/specs/` win;
-  surface the conflict.
-- `/speckit.analyze` is a useful check before `/speckit.implement`. Spec Kit's
-  numbered branch names are fine for local work; push under the repo's usual
-  `feat/…`, `fix/…`, `chore/…` or `docs/…` names.
-- Small fixes do not need Spec Kit; use the workflow above directly.
