@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { requireOptionalNativeModule } from 'expo-modules-core';
+import { requireOptionalNativeModule } from 'expo';
 
 // JS side of the local `skan` Expo module (see ios/SkanModule.swift).
 // SKAdNetwork postbacks are Apple's aggregated, identifier-free attribution
