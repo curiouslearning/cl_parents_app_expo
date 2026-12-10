@@ -7,7 +7,7 @@ secret, a key file or `google-services.json`.
 
 ## Local setup
 
-- Node 20.19.4 (`.nvmrc`), `npm ci`, then `npm run verify:lockfile && npm run verify:install`.
+- Node 22.23.5 (`.nvmrc`), `npm ci`, then `npm run verify:lockfile && npm run verify:install`.
 - The npm scripts for tests, typecheck and verify switch to the pinned Node
   themselves through `scripts/ensure-node.sh` (needs bash and nvm). Agents:
   every Bash tool call is a fresh shell, so an earlier `nvm use` does not
@@ -22,7 +22,7 @@ secret, a key file or `google-services.json`.
 |---|---|
 | Unit tests | `npm test` |
 | Typecheck / lint | `npm run typecheck`, `npm run lint` |
-| Expo Go preview (reduced features) | `npm run go` (Metro on 8081, LAN mode; Expo Go for SDK 54) |
+| Expo Go preview (reduced features) | `npm run go` (Metro on 8081, LAN mode; Expo Go for SDK 58) |
 | Debug build on a USB phone, with Metro | `npm run android`; later `npm run dev` starts Metro again |
 | Release APK on a USB phone | `npm run android:release` |
 | Regenerate `android/` | `npm run android:prebuild` (after `app.json`, plugin or native package changes) |
@@ -72,7 +72,7 @@ secret, a key file or `google-services.json`.
   Rive, ad attribution, APK-preloaded content); the code detects it. Check
   native behaviour, reporting and preloaded content with `npm run android`
   or `npm run android:release`, not Expo Go. Do not upgrade the Expo SDK to
-  match a newer Expo Go; install the Expo Go for SDK 54.
+  match a newer Expo Go; install the Expo Go for SDK 58.
 - Local builds are signed with the debug key and cannot update the Play
   Store install. Only EAS builds from the `curiouslearning` project carry the
   upload key. Raise `android.versionCode` in `app.json` (above 6) for the
