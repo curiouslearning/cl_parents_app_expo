@@ -98,7 +98,7 @@
   },
   "private": true,
   "engines": {
-    "node": "20.19.4",
+    "node": "22.23.5",
     "npm": ">=10"
   }
 }
