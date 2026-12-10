@@ -1,32 +1,34 @@
-// Stub for @react-native-firebase/app. The default app exists from the start
-// (natively it is configured from google-services.json); the secondary
-// "telemetry" app is created by lib/crEvents/firestore.ts on study builds.
+// Stub of the modular @react-native-firebase/app API (v26+). The default app
+// exists from the start (natively it is configured from google-services.json);
+// the secondary "telemetry" app is created by lib/crEvents/firestore.ts on
+// study builds. `firebase` carries the test hooks (__calls, __reset).
 const apps: Record<string, any> = {};
-// Names passed to firebase.app()/initializeApp(), in call order.
+// Names passed to getApp()/initializeApp(), in call order.
 const calls: string[] = [];
 
 function makeApp(name: string) {
   return {
     name,
-    auth: () => ({
+    __auth: {
       currentUser: { uid: 'test-user' },
-      signInAnonymously: async () => ({ user: { uid: 'test-user' } }),
-    }),
+    },
   };
 }
 
+export function getApp(name = '[DEFAULT]') {
+  calls.push(`app:${name}`);
+  if (name === '[DEFAULT]' && !apps[name]) apps[name] = makeApp(name);
+  if (!apps[name]) throw new Error(`No Firebase app '${name}'`);
+  return apps[name];
+}
+
+export async function initializeApp(_config: unknown, name = '[DEFAULT]') {
+  calls.push(`init:${name}`);
+  apps[name] = makeApp(name);
+  return apps[name];
+}
+
 export const firebase = {
-  app: (name = '[DEFAULT]') => {
-    calls.push(`app:${name}`);
-    if (name === '[DEFAULT]' && !apps[name]) apps[name] = makeApp(name);
-    if (!apps[name]) throw new Error(`No Firebase app '${name}'`);
-    return apps[name];
-  },
-  initializeApp: async (_config: unknown, name = '[DEFAULT]') => {
-    calls.push(`init:${name}`);
-    apps[name] = makeApp(name);
-    return apps[name];
-  },
   __calls: calls,
   __reset: () => {
     calls.length = 0;

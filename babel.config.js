@@ -1,6 +1,8 @@
 module.exports = function (api) {
   api.cache(true);
   return {
-    presets: [["babel-preset-expo", { unstable_transformImportMeta: true }]],
+    // babel-preset-expo 58 transforms `import.meta` by default (the option
+    // was `unstable_transformImportMeta` up to SDK 54).
+    presets: ["babel-preset-expo"],
   };
 };
