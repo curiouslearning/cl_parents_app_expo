@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.70 (Node 22.23.5 and Expo Go for SDK 58; new §10.19 device pass for the SDK 58 upgrade) · **Last updated:** 2026-12-10
-**Trace targets:** PRD v1.41 · DEVSPEC v2.64 · UISPEC v1.41
+**Status:** v1.71 (trace target DEVSPEC v2.65; §10.19 notes the Kotlin 2.4.0 build) · **Last updated:** 2026-12-11
+**Trace targets:** PRD v1.41 · DEVSPEC v2.65 · UISPEC v1.41
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -2098,7 +2098,7 @@ the refresh on the child-home banner is tapped.
 ### 10.19 Device pass for the Expo SDK 58 upgrade (issue 44)
 
 **Scope: app.** Open: not run yet. Branch `chore/expo-sdk-58`, Expo SDK 58
-(React Native 0.88), React Native Firebase 27. Run on a local debug build
+(React Native 0.88), React Native Firebase 27, Kotlin 2.4.0. Run on a local debug build
 (`npm run android`) and a local release build (`npm run android:release`),
 then on an EAS `preview` APK, on one current Android phone and one Android 7
 (API 24) phone or emulator.
@@ -2254,3 +2254,4 @@ the change log of every doc they touch.
 - 2026-12-07 — Claude Code — v1.68: recorded the §10.8 phone and server check of book seconds and `is_book` as passed in part (one child, one language, one book, on a Galaxy A16 against `curious-reader-parent`), and listed what was not checked on a phone (issue 39).
 - 2026-12-08 — Claude Code — Bump to v1.69: §2.1 starts the app for Expo Go with `npm run go` in place of the removed `expo:dev:local`, and §2.2 adds `npm run android:release` as a local release build; trace target PRD v1.40.
 - 2026-12-10 — Claude Code — Bump to v1.70: Node 22.23.5 and Expo Go for SDK 58 in §1 and §2.1; §1 notes the Firebase stubs follow the modular API; new open §10.19 device pass for the Expo SDK 58 upgrade (Android 7 start-up, Rive, WebView games, Firebase reporting, Crashlytics, conversions, upgrade install); client run 50 suites, 460 tests; trace targets PRD v1.41, DEVSPEC v2.64 (issue 44).
+- 2026-12-11 — Claude Code — Bump to v1.71: §10.19 names Kotlin 2.4.0 in the build under test, and the trace target moves to DEVSPEC v2.65 (issue 44).
