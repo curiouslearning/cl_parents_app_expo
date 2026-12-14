@@ -37,16 +37,16 @@ For a quick look without building, `npm run go` and the Expo Go app (see
 | Tool | Version | Notes |
 |---|---|---|
 | Git | any recent | |
-| Node | 20.19.4 exactly | through nvm: https://github.com/nvm-sh/nvm on macOS and Linux, https://github.com/coreybutler/nvm-windows on Windows |
+| Node | 22.23.5 exactly | through nvm: https://github.com/nvm-sh/nvm on macOS and Linux, https://github.com/coreybutler/nvm-windows on Windows |
 | JDK | 17 | for Android builds |
 | Android Studio | current | for the Android SDK and `adb` |
-| Expo Go (optional) | the build for SDK 54 | from https://expo.dev/go, not the newest store version |
+| Expo Go (optional) | the build for SDK 58 | from https://expo.dev/go, not the newest store version |
 
 Install Node and the dependencies:
 
 ```bash
-nvm install 20.19.4     # nvm on macOS/Linux reads .nvmrc, so `nvm install` is enough
-nvm use 20.19.4
+nvm install 22.23.5     # nvm on macOS/Linux reads .nvmrc, so `nvm install` is enough
+nvm use 22.23.5
 npm ci
 npm run verify:lockfile
 npm run verify:install
@@ -83,7 +83,7 @@ builds need it; EAS builds write it from an environment variable (see
   `npm run android:prebuild` before building.
 - `npm test`, `npm run typecheck` and the `verify:*` scripts use
   `scripts/ensure-node.sh`, which needs bash. Run them from Git Bash, or run
-  the tools directly from PowerShell with Node 20.19.4 active:
+  the tools directly from PowerShell with Node 22.23.5 active:
 
   ```powershell
   node ./node_modules/jest/bin/jest.js --config jest.config.js --runInBand
@@ -154,10 +154,10 @@ npm run android:release    # release APK, runs without the computer
 
 `npm run go` starts Metro for Expo Go. Put the phone and computer on the
 same Wi-Fi and scan the QR code with Expo Go. Expo Go must be the build for
-SDK 54: if it says "Project is incompatible with this version of Expo Go",
+SDK 58: if it says "Project is incompatible with this version of Expo Go",
 connect the phone by USB and press `a` in the terminal to install the right
 version, or install it from
-https://expo.dev/go?sdkVersion=54&platform=android&device=true.
+https://expo.dev/go?sdkVersion=58&platform=android&device=true.
 
 The app detects Expo Go and turns off what needs native code: no usage
 reporting, Firebase sign-in or Crashlytics, still avatars instead of Rive
@@ -171,7 +171,7 @@ APK, so games and books load differently. Check those on a phone build.
 | `SDK location not found` | `ANDROID_HOME` is not set in this terminal. Set it, open a new terminal, run `cd android; ./gradlew --stop; cd ..`, and build again. |
 | `Filename longer than 260 characters` | Move the repository to a short path (Windows notes above). |
 | `EXPO_PUBLIC_DOMAIN is not set` | Metro was started without the scripts, or reused an old bundle. Stop it and run `npm run dev -- --clear` (or `npm run go -- --clear`). |
-| `Project is incompatible with this version of Expo Go` | Install Expo Go for SDK 54 (above). Do not upgrade the project's SDK. |
+| `Project is incompatible with this version of Expo Go` | Install Expo Go for SDK 58 (above). Do not upgrade the project's SDK. |
 | `Could not parse Expo config: ios.googleServicesFile` | Expected: the iOS Firebase file is not in the repository. It does not affect Android. |
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The Play Store version is installed. Uninstall it, or use another phone. |
 

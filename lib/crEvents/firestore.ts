@@ -119,13 +119,14 @@ let _initializationPromise: Promise<any | null> | null = null;
 
 /** The Firebase app this build reports through (see getReportingTarget). */
 async function getReportingApp(): Promise<any> {
+  // Modular API (React Native Firebase v26+ has no namespaced `firebase.app()`).
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { firebase } = require('@react-native-firebase/app');
-  if (getReportingTarget().useDefaultApp) return firebase.app();
+  const { getApp, initializeApp } = require('@react-native-firebase/app');
+  if (getReportingTarget().useDefaultApp) return getApp();
   try {
-    return firebase.app(TELEMETRY_APP_NAME);
+    return getApp(TELEMETRY_APP_NAME);
   } catch {
-    return firebase.initializeApp(TELEMETRY_FIREBASE_CONFIG, TELEMETRY_APP_NAME);
+    return initializeApp(TELEMETRY_FIREBASE_CONFIG, TELEMETRY_APP_NAME);
   }
 }
 
@@ -145,13 +146,15 @@ async function getDb(): Promise<any | null> {
       if (!_db) {
         const app = await getReportingApp();
         // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const firestore = require('@react-native-firebase/firestore').default;
-        _db = firestore(app);
+        const { getFirestore, CACHE_SIZE_UNLIMITED } = require('@react-native-firebase/firestore');
+        _db = getFirestore(app);
         try {
           // Persistence is ON by default on native; lift the cache cap so the
           // offline write queue is effectively unbounded for our volumes (the
-          // session outbox caps event volume at the app level).
-          await _db.settings({ cacheSizeBytes: firestore.CACHE_SIZE_UNLIMITED });
+          // session outbox caps event volume at the app level). The instance's
+          // own settings() is awaited (not initializeFirestore(), which does
+          // not wait) so no write can reach the SDK before settings apply.
+          await _db.settings({ cacheSizeBytes: CACHE_SIZE_UNLIMITED });
         } catch (e: any) {
           // The native SDK can still use its default settings if configuration
           // fails. Do not retry: a retry after startup is exactly what triggers
@@ -203,18 +206,15 @@ export async function ensureSignedIn(): Promise<boolean> {
       // ask for its auth instance.
       const db = await getDb();
       if (!db) return false;
-      // Load the auth module for its side effect: it registers .auth() on the
-      // app namespace. Nothing else in the bundle imports it any more (v1's
-      // default-app auth import is gone), and without this line app.auth()
-      // throws and every device write is delivered unauthenticated →
-      // permission-denied. Found the hard way on the first device pass.
+      // Without a signed-in user every device write is delivered
+      // unauthenticated → permission-denied.
       // eslint-disable-next-line @typescript-eslint/no-var-requires
-      require('@react-native-firebase/auth');
+      const { getAuth, signInAnonymously } = require('@react-native-firebase/auth');
       // On a main build this is the default app, the same one app version
       // 1.2.0 signed in on, so an upgraded install keeps its anonymous user.
-      const auth = (await getReportingApp()).auth();
+      const auth = getAuth(await getReportingApp());
       if (!auth.currentUser) {
-        await auth.signInAnonymously();
+        await signInAnonymously(auth);
       }
       return !!auth.currentUser;
     } catch (e: any) {
@@ -304,17 +304,19 @@ export async function writeSessionDocAcked(
   // attaches the auth token at send time, so a queued write is delivered
   // authenticated once sign-in succeeds (see ensureSignedIn).
   await ensureSignedIn();
-  const p = db
-    .collection(getReportingTarget().sessionsCollection)
-    .doc(payloadId)
-    .set({
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { doc: docRef, setDoc } = require('@react-native-firebase/firestore');
+  const p: Promise<void> = setDoc(
+    docRef(db, getReportingTarget().sessionsCollection, payloadId),
+    {
       ...doc,
       expires_at: new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000),
       // Server receive time (DEVSPEC §15.3). Stamped here, not in the outbox,
       // for the same JSON-persistence reason as expires_at: the sentinel must
       // reach the SDK as the live FieldValue object.
       synced_at: serverTimestamp(),
-    });
+    },
+  );
   trackWrite(p);
   p.then(noteServerAck, () => {});
   return p;
@@ -333,7 +335,9 @@ export function writeSummaryDoc(docId: string, doc: Record<string, unknown>): vo
       const db = await getDb();
       if (!db) return;
       await ensureSignedIn();
-      await db.collection(getReportingTarget().summaryCollection).doc(docId).set(doc);
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const { doc: docRef, setDoc } = require('@react-native-firebase/firestore');
+      await setDoc(docRef(db, getReportingTarget().summaryCollection, docId), doc);
       noteServerAck();
     })(),
   );
@@ -348,8 +352,7 @@ export function serverTimestamp(): unknown | null {
   if (!isReportingAvailable()) return null;
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const firestore = require('@react-native-firebase/firestore').default;
-    return firestore.FieldValue.serverTimestamp();
+    return require('@react-native-firebase/firestore').serverTimestamp();
   } catch {
     return null;
   }

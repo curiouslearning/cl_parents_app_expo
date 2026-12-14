@@ -1,37 +1,27 @@
-apply plugin: 'com.android.library'
-apply plugin: 'kotlin-android'
+// Same layout as the Expo SDK 58 modules: expo-module-gradle-plugin applies
+// Kotlin, links expo-modules-core and takes compileSdk / minSdk / targetSdk
+// from the root project, so the module never drifts from the app build.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
 
 group = 'expo.modules.installedapp'
 version = '1.0.0'
 
-def expoModulesCorePlugin = new File(project(':expo-modules-core').projectDir.absolutePath, 'ExpoModulesCorePlugin.gradle')
-apply from: expoModulesCorePlugin
-applyKotlinExpoModulesCorePlugin()
-
-// Inherit SDK versions from the root project so we never drift from the
-// rest of the Expo Android build.
-def safeExtGet(prop, fallback) {
-  rootProject.ext.has(prop) ? rootProject.ext.get(prop) : fallback
-}
-
 android {
   namespace 'expo.modules.installedapp'
-  compileSdkVersion safeExtGet('compileSdkVersion', 35)
-
   defaultConfig {
-    minSdkVersion safeExtGet('minSdkVersion', 24)
-    targetSdkVersion safeExtGet('targetSdkVersion', 35)
     versionCode 1
     versionName '1.0.0'
   }
 
-  lintOptions {
+  lint {
     abortOnError false
   }
 }
 
 dependencies {
-  implementation project(':expo-modules-core')
   // Google Play Install Referrer API — campaign attribution without any
   // advertising identifier (no AAID). Referrer is delivered by Play itself.
   implementation 'com.android.installreferrer:installreferrer:2.2'

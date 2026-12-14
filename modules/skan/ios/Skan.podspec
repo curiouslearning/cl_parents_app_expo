@@ -5,7 +5,7 @@ Pod::Spec.new do |s|
   s.description    = 'Exposes SKAdNetwork.updatePostbackConversionValue to JS for privacy-preserving ad attribution.'
   s.author         = 'Curious Learning'
   s.homepage       = 'https://www.curiouslearning.org/'
-  s.platforms      = { :ios => '15.1' }
+  s.platforms      = { :ios => '16.4' }
   s.source         = { git: '' }
   s.static_framework = true
   s.dependency 'ExpoModulesCore'

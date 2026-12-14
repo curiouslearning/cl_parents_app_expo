@@ -1,6 +1,6 @@
 # PRD — Curious Reader (Curious Learning Parent)
 
-**Status:** v1.40 (R-10: the bash-only `expo:dev:*` scripts are gone; `npm run go` and `npm run dev` replace them) · **Last updated:** 2026-12-08
+**Status:** v1.41 (C4: Expo SDK 58 is the supported floor) · **Last updated:** 2026-12-10
 
 ---
 
@@ -299,7 +299,7 @@ the text that described the CMS server of the source repository
   the previous `com.`-prefixed identifier on 2026-07-23, before any store
   release or ad campaign existed) is permanent from here on; do not change
   without a coordinated App Store update.
-- **C4** Expo SDK 54 is the supported floor; the app uses `react-native-webview`,
+- **C4** Expo SDK 58 is the supported floor (React Native 0.88, New Architecture only, Node 22.23.5 for builds); the app uses `react-native-webview`,
   `expo-file-system/legacy`, and two local Expo modules:
   `modules/installed-app` (`InstalledApp`, Android only, Kotlin: installer
   package, Play install referrer, Meta referrer decryption) and
@@ -416,3 +416,4 @@ upward traceability.
 - 2026-12-02 — Claude Code — v1.38: shortened the Status line to the current version and its latest note, as `CLAUDE.md` now requires; the earlier notes are in this change log; nothing else changed.
 - 2026-12-07 — Claude Code — Bump to v1.39: R-24 now says the visit code carries the time spent in books in each language in place of the total book sessions (issue 39).
 - 2026-12-08 — Claude Code — Bump to v1.40: R-10 no longer names `expo:dev:local` as the working local script; the `expo:dev:*` scripts were removed and `npm run go` and `npm run dev` replace them.
+- 2026-12-10 — Claude Code — Bump to v1.41: C4 raises the supported floor from Expo SDK 54 to Expo SDK 58 (React Native 0.88, Node 22.23.5) (issue 44).

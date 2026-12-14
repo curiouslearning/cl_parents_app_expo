@@ -211,8 +211,8 @@ export async function logConversionEvent(
   // Firebase Analytics → imported as modeled conversions in Google Ads.
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const analytics = require('@react-native-firebase/analytics').default;
-    await analytics().logEvent(name, params ?? {});
+    const { getAnalytics, logEvent } = require('@react-native-firebase/analytics');
+    await logEvent(getAnalytics(), name, params ?? {});
     appLog('AD_TRACK', `GA OK ${name}`);
   } catch (e) {
     appLog('AD_TRACK', `GA ERR ${name}: ${String(e).slice(0, 120)}`);

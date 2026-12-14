@@ -7,7 +7,7 @@
     "preview": {
       "environment": "preview",
       "distribution": "internal",
-      "node": "20.19.4",
+      "node": "22.23.5",
       "env": {
         "EXPO_PUBLIC_DOMAIN": "cms.curiouslearning.net",
         "EXPO_PUBLIC_CMS_BUCKET_BASE_URL": "https://cms.curiouslearning.net/",
@@ -24,7 +24,7 @@
     "preview-debuggable": {
       "environment": "preview",
       "distribution": "internal",
-      "node": "20.19.4",
+      "node": "22.23.5",
       "env": {
         "EXPO_PUBLIC_DOMAIN": "cms.curiouslearning.net",
         "EXPO_PUBLIC_CMS_BUCKET_BASE_URL": "https://cms.curiouslearning.net/",
@@ -41,7 +41,7 @@
     },
     "production": {
       "environment": "production",
-      "node": "20.19.4",
+      "node": "22.23.5",
       "env": {
         "EXPO_PUBLIC_DOMAIN": "cms.curiouslearning.net",
         "EXPO_PUBLIC_CMS_BUCKET_BASE_URL": "https://cms.curiouslearning.net/",

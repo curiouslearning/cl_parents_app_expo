@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.69 (§2.1 and §2.2 use the cross-platform `npm run go` and `npm run android:release`) · **Last updated:** 2026-12-08
-**Trace targets:** PRD v1.40 · DEVSPEC v2.63 · UISPEC v1.41
+**Status:** v1.71 (trace target DEVSPEC v2.65; §10.19 notes the Kotlin 2.4.0 build) · **Last updated:** 2026-12-11
+**Trace targets:** PRD v1.41 · DEVSPEC v2.65 · UISPEC v1.41
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -31,7 +31,7 @@ unless a subsection explicitly overrides it.
 On 2026-12-07 the client run in this repository is **50 suites, 460 tests**, all passing. (The source repository ran 50 suites, 572 tests; the difference is the pack test of §3.6a.)
 
 The client suite runs in plain Node. React Native, AsyncStorage, Firebase and
-Expo modules are replaced by the stubs in `test/mocks/` (`reactNative.ts`,
+Expo modules are replaced by the stubs in `test/mocks/` (the Firebase stubs follow the modular React Native Firebase API: `getApp`, `initializeApp`, `getFirestore`, `doc`, `setDoc`, `serverTimestamp`, `getAuth`, `signInAnonymously`) (`reactNative.ts`,
 `asyncStorage.ts`, `firebaseApp.ts`, `firebaseAuth.ts`,
 `firebaseFirestore.ts`, `expoConstants.ts`, `expoApplication.ts`,
 `assetStub.js`), mapped in `jest.config.js`.
@@ -43,7 +43,7 @@ under its heading.
 
 **Continuous integration.** `.github/workflows/portable-test.yml` ("Portable
 test toolchain") runs on every pull request and on every push to `main`, on
-`ubuntu-latest` with Node 20.19.4. Its steps are `npm ci`,
+`ubuntu-latest` with Node 22.23.5. Its steps are `npm ci`,
 `npm run verify:lockfile`, `npm run verify:install`, `npm run test:client` and
 `npm run typecheck`. It does not run lint or the suggested-language harness.
 
@@ -84,9 +84,9 @@ repository `tinsleygalyean/Curious-Learning-Deploy` were removed on
 
 ### 2.1 Commands
 
-Node 20.19.4 (`.nvmrc`). The npm scripts switch to it through
+Node 22.23.5 (`.nvmrc`). The npm scripts switch to it through
 `scripts/ensure-node.sh`, which needs nvm unless the active Node is already
-20.19.4.
+22.23.5.
 
 ```bash
 npm ci
@@ -106,7 +106,7 @@ node ./node_modules/jest/bin/jest.js --config jest.config.js --listTests
 To run the app locally:
 
 ```bash
-npm run go                 # Metro on 8081, LAN mode; scan the QR with Expo Go (SDK 54)
+npm run go                 # Metro on 8081, LAN mode; scan the QR with Expo Go (SDK 58)
 ```
 
 ### 2.2 Android device or emulator
@@ -2095,6 +2095,36 @@ language listing stays empty when the network returns (Settings shows no
 Second language row and no "More languages") until the app is restarted or
 the refresh on the child-home banner is tapped.
 
+### 10.19 Device pass for the Expo SDK 58 upgrade (issue 44)
+
+**Scope: app.** Open: not run yet. Branch `chore/expo-sdk-58`, Expo SDK 58
+(React Native 0.88), React Native Firebase 27, Kotlin 2.4.0. Run on a local debug build
+(`npm run android`) and a local release build (`npm run android:release`),
+then on an EAS `preview` APK, on one current Android phone and one Android 7
+(API 24) phone or emulator.
+
+- [ ] Cold start on Android 7 (API 24) and on a current Android: the splash
+      shows the same image on white, then the app opens with no crash.
+- [ ] Onboarding with preloaded content offline (§7.1, §10.1).
+- [ ] Profile picker, child home, a game in the WebView, back to home; a
+      game from `file:///android_asset/cr-bundled/...` and a downloaded game
+      both load (§10.3).
+- [ ] Rive avatars animate on both phones (`rive-react-native` 9.8.3,
+      rive-android 11.4.1); no start-up crash on Android 7.
+- [ ] Coach code scanner opens the camera and reads a code; the visit QR
+      code renders (§10.14).
+- [ ] Deep links `curiouslearningparent://settings` and the https `/coach`
+      link open the right screen.
+- [ ] With `EXPO_PUBLIC_FIRESTORE_SYNC=on`: anonymous sign-in succeeds and
+      session and summary documents reach the build's project with
+      `synced_at` and `expires_at` set; no `FIRESTORE INIT ERR` or
+      `AUTH ERR` in the app log (§10.8).
+- [ ] Developer settings › test crash: the crash reaches Crashlytics.
+- [ ] A conversion milestone logs `GA OK` (and `FB OK` when Facebook is
+      configured) in the app log (§10.9).
+- [ ] Install over the SDK 54 build of 2.0.0 (versionCode 6): children,
+      play history and downloads are kept.
+
 ## 11. Validation criteria
 
 **Scope: app.**
@@ -2223,3 +2253,5 @@ the change log of every doc they touch.
 - 2026-12-07 — Claude Code — Bump to v1.68: §3.23 covers book seconds per language in visit code field 10 and the refusal of the old single count, with the size limit for four children raised to 500 characters; §3.28 covers `bookSecondsByLanguage`; §3.21 covers `is_book`; §10.8 gains an open phone and server check; client run 50 suites, 460 tests (issue 39).
 - 2026-12-07 — Claude Code — v1.68: recorded the §10.8 phone and server check of book seconds and `is_book` as passed in part (one child, one language, one book, on a Galaxy A16 against `curious-reader-parent`), and listed what was not checked on a phone (issue 39).
 - 2026-12-08 — Claude Code — Bump to v1.69: §2.1 starts the app for Expo Go with `npm run go` in place of the removed `expo:dev:local`, and §2.2 adds `npm run android:release` as a local release build; trace target PRD v1.40.
+- 2026-12-10 — Claude Code — Bump to v1.70: Node 22.23.5 and Expo Go for SDK 58 in §1 and §2.1; §1 notes the Firebase stubs follow the modular API; new open §10.19 device pass for the Expo SDK 58 upgrade (Android 7 start-up, Rive, WebView games, Firebase reporting, Crashlytics, conversions, upgrade install); client run 50 suites, 460 tests; trace targets PRD v1.41, DEVSPEC v2.64 (issue 44).
+- 2026-12-11 — Claude Code — Bump to v1.71: §10.19 names Kotlin 2.4.0 in the build under test, and the trace target moves to DEVSPEC v2.65 (issue 44).

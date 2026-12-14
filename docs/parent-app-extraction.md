@@ -28,7 +28,7 @@ with those fixes: 50 suites, 572 tests, all passing; typecheck clean.
 | `app/`, `components/`, `constants/`, `hooks/`, `lib/` | The app. `lib/` includes its unit tests (`lib/__tests__/`, `lib/crEvents/__tests__/`, `lib/milestones.test.ts`). |
 | `modules/installed-app/` (Android, Kotlin), `modules/skan/` (iOS, Swift) | Local native modules: install source and referrer; SKAdNetwork. |
 | `plugins/withBundledContent.js`, `plugins/withDebuggableAndroid.js` | Expo config plugins: copy pre-loaded content into the APK; the debuggable preview build. |
-| `patches/` | Three `patch-package` patches (`expo`, `expo-asset`, `@react-native-firebase/firestore`). Applied by the `postinstall` script; keep both. |
+| `patches/` | One `patch-package` patch (`react-native-webview`, a TypeScript-only fix for 14.0.1). Applied by the `postinstall` script. The `expo`, `expo-asset` and `@react-native-firebase/firestore` patches were dropped with the Expo SDK 58 upgrade (issue 44). |
 | `test/mocks/`, `jest.config.js`, `tsconfig.jest.json` | Client test setup. |
 | `assets/avatars/`, `assets/images/`, `assets/standalone-icons/`, `assets/bundled-content/index.json` | Bundled into the app. |
 | `assets/standalone-games/games-index.json`, `languages.json`, `crwp-image-ref-baseline.json` | Imported by app code or tests. See section 5 for the ZIPs beside them. |
@@ -37,7 +37,7 @@ with those fixes: 50 suites, 572 tests, all passing; typecheck clean.
 | `app.json`, `eas.json`, `babel.config.js`, `metro.config.js`, `eslint.config.js`, `tsconfig.json`, `expo-env.d.ts`, `.nvmrc`, `.node-version`, `.npmrc` | Build and tool configuration. |
 | `firebase.json` (repo root) | Read by React Native Firebase at build time: turns off advertising-ID collection and sets analytics consent defaults. |
 | `scripts/bake-bundled-content.ts`, `build-manifest.js`, `fetch-book-icons.js`, `update-crwp-image-baseline.ts`, `extract-ftm-level-caps.py`, `test-suggested-languages.js`, `verify-install.mjs`, `verify-lockfile.mjs`, `ensure-node.sh` | App build and check scripts. |
-| `.github/workflows/portable-test.yml` | CI: `npm ci`, lockfile and install checks, client tests, typecheck, on Node 20.19.4. Runs on every pull request and on pushes to `main`. |
+| `.github/workflows/portable-test.yml` | CI: `npm ci`, lockfile and install checks, client tests, typecheck, on Node 22.23.5. Runs on every pull request and on pushes to `main`. |
 | `docs/specs/`, `docs/coach-*.md`, `docs/coach-link-site/`, `docs/standalone-game-spec*.md`, `docs/ad-conversions-setup.md`, `docs/architecture/{features,offline,onboarding,security-lockdown,manifest-pipeline}.md`, `docs/release/`, `docs/release-notes/` | App documentation. |
 
 ## 3. What to leave
@@ -128,7 +128,7 @@ Configuration:
 - `EXPO_PUBLIC_META_INSTALL_REFERRER_DECRYPTION_KEY` is read by the app but
   set in no `eas.json` profile; without it Meta install referrers are
   recorded undecrypted.
-- Node 20.19.4 everywhere (`.nvmrc`, `eas.json`, CI).
+- Node 22.23.5 everywhere (`.nvmrc`, `.node-version`, `package.json` engines, `eas.json`, CI).
 
 ## 5. Large files
 

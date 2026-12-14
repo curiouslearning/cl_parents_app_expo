@@ -31,15 +31,30 @@ export function isCrashReportingAvailable(): boolean {
   return ok;
 }
 
-let _crashlytics: any = null;
+// Adapter over the modular Crashlytics API (React Native Firebase v26+ has no
+// namespaced `crashlytics()`), exposing the instance-style calls used below.
+interface CrashlyticsHandle {
+  log(message: string): void;
+  recordError(error: Error, jsErrorName?: string): void;
+  setUserId(userId: string): Promise<unknown>;
+  crash(): void;
+}
 
-function getCrashlytics(): any | null {
+let _crashlytics: CrashlyticsHandle | null = null;
+
+function getCrashlytics(): CrashlyticsHandle | null {
   if (!isCrashReportingAvailable()) return null;
   try {
     if (!_crashlytics) {
       // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const mod = require('@react-native-firebase/crashlytics').default;
-      _crashlytics = mod();
+      const m = require('@react-native-firebase/crashlytics');
+      const instance = m.getCrashlytics();
+      _crashlytics = {
+        log: (message) => m.log(instance, message),
+        recordError: (error, jsErrorName) => m.recordError(instance, error, jsErrorName),
+        setUserId: (userId) => m.setUserId(instance, userId),
+        crash: () => m.crash(instance),
+      };
     }
     return _crashlytics;
   } catch {
