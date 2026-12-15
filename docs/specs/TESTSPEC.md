@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.72 (new §10.20 iOS build and device pass, issue 43) · **Last updated:** 2026-12-15
-**Trace targets:** PRD v1.42 · DEVSPEC v2.66 · UISPEC v1.41
+**Status:** v1.73 (§10.8 adds the 1.2.0 reporting check after the issue #46 rules change) · **Last updated:** 2026-12-16
+**Trace targets:** PRD v1.42 · DEVSPEC v2.67 · UISPEC v1.41
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -1577,6 +1577,18 @@ the main ones for a main build.)
       Firebase console for **`crparent-cms`**, and `firestore.main.rules`
       matches those published for **`curious-reader-parent`**
       (documentation-only mirrors kept in lockstep).
+- [x] 1.2.0 still reports under the narrowed rules (issue #46): after
+      `firestore.main.rules` (`read, create, update`, delete denied on
+      `user_sessions_data` / `summary_data` / `user_profiles`) is published
+      to `curious-reader-parent`, a phone on the published 1.2.0 app plays a
+      level, and its session and summary/profile writes land in Firestore
+      with no `permission-denied` (DEVSPEC §15.7). If no 1.2.0 phone is kept,
+      confirm in the console that 1.2.0 devices keep writing in the days
+      after the change. (Passed 2026-12-15, rules published 08:39 UTC: a
+      Redmi Note 6 Pro on 1.2.0 from the Play Store played an FTM level and
+      The Lost Doll; its `user_profiles` transaction update arrived at
+      09:54 UTC with both in `app_usage_totals`, alongside 39 session
+      records. Other 1.2.0 installs kept writing at the usual rate.)
 - [x] Airplane-mode: N events + summary changes offline → Settings →
       Developer shows the outbox depth; reconnect → all N session events and
       the summary records in the Firestore console; totals correct; no
@@ -2304,3 +2316,4 @@ the change log of every doc they touch.
 - 2026-12-10 — Claude Code — Bump to v1.70: Node 22.23.5 and Expo Go for SDK 58 in §1 and §2.1; §1 notes the Firebase stubs follow the modular API; new open §10.19 device pass for the Expo SDK 58 upgrade (Android 7 start-up, Rive, WebView games, Firebase reporting, Crashlytics, conversions, upgrade install); client run 50 suites, 460 tests; trace targets PRD v1.41, DEVSPEC v2.64 (issue 44).
 - 2026-12-11 — Claude Code — Bump to v1.71: §10.19 names Kotlin 2.4.0 in the build under test, and the trace target moves to DEVSPEC v2.65 (issue 44).
 - 2026-12-15 — Claude Code — Bump to v1.72: new §10.20 iOS build and device pass: the EAS pre-install script checks (Android and iOS Firebase files, the plist bundle ID check), run by hand and passed; the iPhone checks (Expo Go, EAS production build, TestFlight, WebView games, Rive, scanner, Firebase, Crashlytics, SKAdNetwork) are open; the Expo Go run found games and books not loading, and the retest after the iOS read-access fix is open; trace targets PRD v1.42, DEVSPEC v2.66 (issue 43).
+- 2026-12-16 — Claude Code — Bump to v1.73: §10.8 adds that the published 1.2.0 app still reports after the issue #46 rules change (delete denied on its three collections), recorded as passed on 2026-12-15, and the trace target moves to DEVSPEC v2.67.

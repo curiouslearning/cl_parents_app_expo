@@ -1,0 +1,19 @@
+# gitleaks configuration: the default rules, plus the Firebase client keys that
+# are public by design. Run before a release or after a history rewrite:
+#   gitleaks git --log-opts="--all" .
+# Every new match must be checked by hand; add it below only if it is a
+# client identifier that ships inside the app anyway, never a real secret.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Firebase client API keys (not secrets; they ship inside every APK)"
+regexTarget = "match"
+regexes = [
+  # crparent-cms Android app config (lib/crEvents/telemetryConfig.ts).
+  '''AIzaSyA-Mz4NpBgRmSsJojTOr5bqMHJvnCdrFf4''',
+  # ftm-b9d99 web config inside the bundled web player
+  # (bundled-content/engines/crwp/crwebplayer.js).
+  '''AIzaSyB8c2lBVi26u7YRL9sxOP97Uaq3yN8hTl4''',
+]
