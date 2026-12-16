@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.71 (trace target DEVSPEC v2.65; §10.19 notes the Kotlin 2.4.0 build) · **Last updated:** 2026-12-11
-**Trace targets:** PRD v1.41 · DEVSPEC v2.65 · UISPEC v1.41
+**Status:** v1.72 (new §10.20 iOS build and device pass, issue 43) · **Last updated:** 2026-12-15
+**Trace targets:** PRD v1.42 · DEVSPEC v2.66 · UISPEC v1.41
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -2125,6 +2125,54 @@ then on an EAS `preview` APK, on one current Android phone and one Android 7
 - [ ] Install over the SDK 54 build of 2.0.0 (versionCode 6): children,
       play history and downloads are kept.
 
+### 10.20 iOS build and device pass (issue 43)
+
+**Scope: app.** Open: not run yet. Branch `feat/issue-43-ios-build`. Steps
+and the iOS-only gaps are in `docs/ios-build.md`; DEVSPEC §1 (iOS row) and
+§15.9.
+
+Build set-up, checked by hand on 2026-12-15 by running
+`node scripts/eas-build-pre-install.mjs` in a scratch folder with `app.json`:
+
+- [x] `EAS_BUILD_PLATFORM` unset or `android`: `GOOGLE_SERVICES_JSON` as a
+      value is written to `google-services.json`, as a file path is copied;
+      with it unset an existing file is used, and with no file the script
+      exits 1.
+- [x] `EAS_BUILD_PLATFORM=ios`: `GOOGLE_SERVICE_INFO_PLIST` is written to
+      `GoogleService-Info.plist` and the script exits 0 when its
+      `BUNDLE_ID` is `org.curiouslearningparent.app`; it exits 1 for
+      another bundle ID, a plist with no `BUNDLE_ID`, or no plist at all;
+      an iOS run does not need `google-services.json`.
+- [x] Any other `EAS_BUILD_PLATFORM` exits 1.
+
+On an iPhone:
+
+- [x] Expo Go for SDK 58 (`npm run go`, same Wi-Fi): the app runs
+      (2026-12-16). Games and books did not load properly; cause and fix
+      in the next item.
+- [ ] Expo Go, after the `allowingReadAccessToURL` fix (DEVSPEC §10): a
+      downloaded game and a downloaded book open and play from the phone,
+      with no switch to the online copy after 15 seconds in the App Log;
+      the "Usage reporting disabled" alert appears once.
+- [ ] `npm run eas:ios:production` succeeds with `GOOGLE_SERVICE_INFO_PLIST`
+      set in the `production` EAS environment.
+- [ ] `npm run eas:ios:submit` uploads the build; it appears in TestFlight
+      for internal testers and installs on an iPhone.
+- [ ] On the TestFlight build: cold start shows the splash and opens the
+      app; onboarding online, child home, a downloaded game and book load
+      in the WebView (`docs/ios-build.md` gap 3); orientation follows the
+      title.
+- [ ] Rive avatars animate.
+- [ ] Coach code scanner: iOS asks for the camera with the `app.json` text,
+      then reads a code; the visit QR code renders.
+- [ ] `curiouslearningparent://settings` opens Settings.
+- [ ] Firebase: anonymous sign-in succeeds and session and summary
+      documents reach `curious-reader-parent` (§10.8); a test crash from
+      Developer settings reaches Crashlytics under the iOS app.
+- [ ] A conversion milestone logs `GA OK`, and `SKAN OK value=<n>` (§10.9).
+- [ ] Any failure above, and each gap in `docs/ios-build.md`, is filed as a
+      follow-up issue.
+
 ## 11. Validation criteria
 
 **Scope: app.**
@@ -2255,3 +2303,4 @@ the change log of every doc they touch.
 - 2026-12-08 — Claude Code — Bump to v1.69: §2.1 starts the app for Expo Go with `npm run go` in place of the removed `expo:dev:local`, and §2.2 adds `npm run android:release` as a local release build; trace target PRD v1.40.
 - 2026-12-10 — Claude Code — Bump to v1.70: Node 22.23.5 and Expo Go for SDK 58 in §1 and §2.1; §1 notes the Firebase stubs follow the modular API; new open §10.19 device pass for the Expo SDK 58 upgrade (Android 7 start-up, Rive, WebView games, Firebase reporting, Crashlytics, conversions, upgrade install); client run 50 suites, 460 tests; trace targets PRD v1.41, DEVSPEC v2.64 (issue 44).
 - 2026-12-11 — Claude Code — Bump to v1.71: §10.19 names Kotlin 2.4.0 in the build under test, and the trace target moves to DEVSPEC v2.65 (issue 44).
+- 2026-12-15 — Claude Code — Bump to v1.72: new §10.20 iOS build and device pass: the EAS pre-install script checks (Android and iOS Firebase files, the plist bundle ID check), run by hand and passed; the iPhone checks (Expo Go, EAS production build, TestFlight, WebView games, Rive, scanner, Firebase, Crashlytics, SKAdNetwork) are open; the Expo Go run found games and books not loading, and the retest after the iOS read-access fix is open; trace targets PRD v1.42, DEVSPEC v2.66 (issue 43).

@@ -26,8 +26,8 @@ secret, a key file or `google-services.json`.
 | Debug build on a USB phone, with Metro | `npm run android`; later `npm run dev` starts Metro again |
 | Release APK on a USB phone | `npm run android:release` |
 | Regenerate `android/` | `npm run android:prebuild` (after `app.json`, plugin or native package changes) |
-| iOS (macOS only, not set up yet) | `npm run ios`, `ios:release`, `ios:prebuild` |
-| EAS builds | `npm run eas:android:preview` (APK), `npm run eas:android:production` (AAB), `npm run eas:android:submit` |
+| iOS, local (macOS with Xcode) | `npm run ios`, `ios:release`, `ios:prebuild` |
+| EAS builds | `npm run eas:android:preview` (APK), `npm run eas:android:production` (AAB), `npm run eas:android:submit`; iOS: `eas:ios:preview`, `eas:ios:production`, `eas:ios:submit` (TestFlight; `docs/ios-build.md`) |
 
 ## Conventions that matter
 
@@ -81,7 +81,11 @@ secret, a key file or `google-services.json`.
   repository must sit at a short path (for example `C:\cl\app`).
 - `app.json` names `GoogleService-Info.plist` for iOS, which is not in the
   repository; the "Could not parse Expo config: ios.googleServicesFile"
-  warning on `expo start` is expected and does not affect Android.
+  warning on `expo start` is expected and does not affect Android. On EAS,
+  `scripts/eas-build-pre-install.mjs` writes it from
+  `GOOGLE_SERVICE_INFO_PLIST` (and `google-services.json` from
+  `GOOGLE_SERVICES_JSON` on Android). Raise `ios.buildNumber` in `app.json`
+  for each App Store Connect upload.
 
 ## Git
 
@@ -93,7 +97,7 @@ secret, a key file or `google-services.json`.
 - `.gitattributes` keeps text files LF in git. Do not commit line-ending-only
   changes; if a file shows as modified with no real diff, check it with
   `git diff --ignore-cr-at-eol`.
-- Never commit `google-services.json`, keys, keystores, APK/AAB files,
+- Never commit `google-services.json`, `GoogleService-Info.plist`, keys, keystores, APK/AAB/IPA files,
   `android/` or `ios/`.
 
 ## Spec-driven workflow (SDAD)

@@ -58,10 +58,10 @@ lockfile must resolve only from `registry.npmjs.org`.
 
 ### Firebase config
 
-`google-services.json` is not in git (the repository is public). Ask the
-team for the Android file and put it in the repository root. Local Android
-builds need it; EAS builds write it from an environment variable (see
-"Builds").
+`google-services.json` (Android) and `GoogleService-Info.plist` (iOS) are
+not in git (the repository is public). Ask the team for the file and put it
+in the repository root. Local native builds need it; EAS builds write it from
+an environment variable (see "Builds").
 
 ### Android SDK and phone
 
@@ -104,11 +104,12 @@ builds need it; EAS builds write it from an environment variable (see
 | Start Metro again for the debug app already on the phone | `npm run dev` (or `npm start`) |
 | Build a release APK and install it on a USB phone | `npm run android:release` |
 | Regenerate `android/` after `app.json`, plugin or native package changes | `npm run android:prebuild` |
-| iOS equivalents (macOS with Xcode; iOS is not set up yet) | `npm run ios`, `npm run ios:release`, `npm run ios:prebuild` |
+| iOS equivalents (macOS with Xcode; see `docs/ios-build.md`) | `npm run ios`, `npm run ios:release`, `npm run ios:prebuild` |
 | EAS build: Android APK for testers | `npm run eas:android:preview` |
 | EAS build: Android App Bundle for Google Play | `npm run eas:android:production` |
 | Send the production build to Google Play | `npm run eas:android:submit` |
 | EAS builds for iOS | `npm run eas:ios:preview`, `npm run eas:ios:production` |
+| Send the iOS production build to TestFlight | `npm run eas:ios:submit` |
 
 Extra Expo arguments go after `--`, for example `npm run android -- --device`
 or `npm run dev -- --clear`.
@@ -172,7 +173,7 @@ APK, so games and books load differently. Check those on a phone build.
 | `Filename longer than 260 characters` | Move the repository to a short path (Windows notes above). |
 | `EXPO_PUBLIC_DOMAIN is not set` | Metro was started without the scripts, or reused an old bundle. Stop it and run `npm run dev -- --clear` (or `npm run go -- --clear`). |
 | `Project is incompatible with this version of Expo Go` | Install Expo Go for SDK 58 (above). Do not upgrade the project's SDK. |
-| `Could not parse Expo config: ios.googleServicesFile` | Expected: the iOS Firebase file is not in the repository. It does not affect Android. |
+| `Could not parse Expo config: ios.googleServicesFile` | Expected when `GoogleService-Info.plist` is not in the repository root. It does not affect Android. |
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The Play Store version is installed. Uninstall it, or use another phone. |
 
 ## Builds
@@ -180,20 +181,25 @@ APK, so games and books load differently. Check those on a phone build.
 Release builds are made with EAS from the `curiouslearning` Expo account,
 using the project id in `app.json`. That project holds the Android upload
 signing key, so a build from any other project cannot update the app already
-on phones.
+on phones. iOS builds, Firebase setup on iOS and TestFlight are described in
+`docs/ios-build.md`.
 
 - Sign in once with `npx eas-cli login`, using an Expo account that belongs
   to the `curiouslearning` organisation.
-- `google-services.json` is not in git. The `eas-build-pre-install` script
-  writes it from the `GOOGLE_SERVICES_JSON` environment variable on the
-  builder, so that variable must be set in the project's EAS environments.
+- The Firebase files are not in git. The `eas-build-pre-install` script
+  (`scripts/eas-build-pre-install.mjs`) writes `google-services.json` from
+  the `GOOGLE_SERVICES_JSON` environment variable on an Android build, and
+  `GoogleService-Info.plist` from `GOOGLE_SERVICE_INFO_PLIST` on an iOS
+  build, so those variables must be set in the project's EAS environments.
+  An iOS build fails if the plist's `BUNDLE_ID` is not the bundle ID in
+  `app.json`.
 - The three content-server addresses are set per profile in `eas.json`.
 
 | Profile | Output | Use |
 |---|---|---|
 | `preview` | APK | testers; installs directly on a phone |
 | `preview-debuggable` | APK, debuggable | device checks that read the app's files with `adb shell run-as` |
-| `production` | Android App Bundle (AAB) | Google Play only; cannot be installed directly |
+| `production` | Android App Bundle (AAB); iOS App Store build | Google Play; App Store Connect and TestFlight. Cannot be installed directly |
 
 To publish a release:
 
@@ -251,8 +257,8 @@ server is DEVSPEC §14.4.
   so that SDK does not start.
 - `EXPO_PUBLIC_META_INSTALL_REFERRER_DECRYPTION_KEY` is set in no `eas.json`
   profile, so Meta install referrers are recorded undecrypted.
-- `app.json` names `./GoogleService-Info.plist` for iOS, but no iOS build has
-  been made from this code.
+- No iOS build has been made from this code yet; the steps and the iOS-only
+  gaps are in `docs/ios-build.md`.
 - `eas.json` reads the Play service-account key for `eas submit` from
   `../../secure/play-service-account.json`, outside the repository.
 

@@ -40,6 +40,12 @@ import { Fonts } from '@/constants/theme';
 // Detect the execution context so we can skip local serving in Expo Go.
 const isExpoGo = Constants.executionEnvironment === 'storeClient';
 
+// Root of every downloaded game and book (`cr-offline/`). On iOS a file://
+// page may only read what `allowingReadAccessToURL` grants; without it the
+// WebView grants the index.html file alone, so the game's scripts, images and
+// audio (siblings, the engine dir and `lang/<code>/…`) fail to load.
+const OFFLINE_ROOT_URI = (FileSystem.documentDirectory ?? '') + 'cr-offline/';
+
 const ALLOWED_DOMAINS = [
   'feedthemonster.curiouscontent.org',
   'curiouscontent.org',
@@ -1037,6 +1043,7 @@ true;`.trim();
             allowsInlineMediaPlayback
             mediaPlaybackRequiresUserAction={false}
             allowFileAccess={usingLocalFile}
+            allowingReadAccessToURL={usingLocalFile ? OFFLINE_ROOT_URI : undefined}
             allowFileAccessFromFileURLs={usingLocalFile}
             allowUniversalAccessFromFileURLs={usingLocalFile}
             originWhitelist={usingLocalFile ? ['*'] : ['https://*', 'http://*']}

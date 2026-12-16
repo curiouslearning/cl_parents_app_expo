@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.65 (Android builds use Kotlin 2.4.0 for React Native Firebase 27, §1) · **Last updated:** 2026-12-11
-**Trace target:** PRD v1.41 (R-01…R-27, G1…G6) · UISPEC v1.41 · TESTSPEC v1.71
+**Status:** v2.66 (iOS build settings in §1, the iOS Firebase file in §15.9, iOS read access for local games in §10) · **Last updated:** 2026-12-15
+**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.41 · TESTSPEC v1.72
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -22,10 +22,11 @@ the TESTSPEC.
 | Client dev port | Expo packager on `8081` |
 | Persistence | AsyncStorage for state; `FileSystem.documentDirectory/cr-offline/` for content |
 | Bundle ID | `org.curiouslearningparent.app` (iOS + Android) |
-| App version | `2.0.0`, Android `versionCode` 6, set in `app.json` (`appVersionSource: local` in `eas.json`). The released Play version is 1.2.0 (versionCode 5); each Play upload needs a higher `versionCode`. The version is sent on every record as `metadata.container_app_version` (§15.3) and reaches `analytics.device_summary.app_version` |
+| App version | `2.0.0`, Android `versionCode` 6, iOS `buildNumber` `"1"`, set in `app.json` (`appVersionSource: local` in `eas.json`). The released Play version is 1.2.0 (versionCode 5); each Play upload needs a higher `versionCode`, and each App Store Connect upload a higher `buildNumber`. The version is sent on every record as `metadata.container_app_version` (§15.3) and reaches `analytics.device_summary.app_version` |
 | Deep-link scheme | `curiouslearningparent` |
 | Minimum Android API | 24 (Nougat). Nothing in the app needs a higher level |
 | App name / orientation | `app.json`: name "Curious Learning Parent", slug `curious-reader`, portrait, new architecture on, typed routes on. The WebView player changes orientation per title (§10.2) |
+| iOS | Same codebase and bundle ID; built with EAS (`production` profile) and sent to TestFlight with `npm run eas:ios:submit` (`docs/ios-build.md`). `app.json` sets `ios.buildNumber`, `ios.googleServicesFile` (`./GoogleService-Info.plist`, §15.9), `infoPlist.ITSAppUsesNonExemptEncryption: false` (HTTPS and iOS-provided encryption only) and `infoPlist.SKAdNetworkItems` (§15A.3); `expo-build-properties` sets static frameworks; the camera text comes from the `expo-camera` plugin. No preloaded content (§12) and no `InstalledApp` module (§16) on iOS. No universal links: the `/coach` https link opens the app on Android only (§7D.6) |
 | Android permissions | Camera (through the `expo-camera` plugin, `recordAudioAndroid: false`). `app.json` blocks `AD_ID`, `RECORD_AUDIO` and the three `ACCESS_ADSERVICES_*` permissions. One intent filter: `https://crparentcontent.curiouslearning.net/coach…` (§7D.6) |
 
 ## 2. High-level architecture
@@ -2143,7 +2144,11 @@ because there is no game canvas in those states:
 previous `!isExpoGo` guard that forced Expo Go to the remote URL was
 removed — Expo Go's WebView handles `file://` reliably enough for
 local development, and the previous behavior made cached-content
-testing impossible in dev.
+testing impossible in dev. On iOS a local load passes
+`allowingReadAccessToURL` = `documentDirectory + 'cr-offline/'`: the iOS
+WebView otherwise grants read access to the loaded `index.html` alone, so
+the game's scripts, images and audio fail to load (issue 43). Android
+ignores the prop.
 
 Three-layer outside-traffic lockdown:
 
@@ -3564,18 +3569,22 @@ Analytics. The app calls no other analytics or advertising service.
 
 Configuration details:
 
-- **`google-services.json` is not in the repository** (gitignored). The
-  `eas-build-pre-install` script in `package.json` writes it on the EAS
-  builder from the `GOOGLE_SERVICES_JSON` environment variable (a file path
-  is copied, any other value is written out as the file's contents). If the
-  variable is unset it uses an existing non-empty `./google-services.json`,
-  and fails the build when there is none. `app.json` →
-  `android.googleServicesFile` points at it. The same script also rewrites
-  one registry host name in `package-lock.json` to `registry.npmjs.org`.
-- **`GoogleService-Info.plist`** is named in `app.json` →
-  `ios.googleServicesFile` and is also gitignored, but nothing in the
-  repository produces it. An iOS build needs it supplied by hand. The study
-  config in `telemetryConfig.ts` holds an Android `appId` only.
+- **Neither Firebase file is in the repository** (both gitignored). The
+  `eas-build-pre-install` script in `package.json` runs
+  `scripts/eas-build-pre-install.mjs` on the EAS builder before `npm ci`.
+  It writes the file for the platform in `EAS_BUILD_PLATFORM` (`android`
+  when unset): `google-services.json` from `GOOGLE_SERVICES_JSON` on
+  Android, `GoogleService-Info.plist` from `GOOGLE_SERVICE_INFO_PLIST` on
+  iOS. A value that is the path of an existing file is copied; any other
+  value is written out as the file's contents. If the variable is unset it
+  uses an existing non-empty file in the project root, and fails the build
+  when there is none. An iOS build also fails unless the plist's
+  `BUNDLE_ID` equals `ios.bundleIdentifier` in `app.json` (a binary plist
+  is not checked). `app.json` → `android.googleServicesFile` and
+  `ios.googleServicesFile` point at the two files. The iOS file comes from
+  the iOS app in project `curious-reader-parent`. The study config in
+  `telemetryConfig.ts` holds an Android `appId` only, so a study build for
+  iOS would need an iOS app registered in `crparent-cms`.
 - **Root `firebase.json`** (React Native Firebase settings, read at build
   time) sets `google_analytics_adid_collection_enabled: false`,
   `google_analytics_default_allow_ad_storage: false`,
@@ -3599,7 +3608,9 @@ Configuration details:
   `android.permission.ACCESS_ADSERVICES_TOPICS`,
   `android.permission.ACCESS_ADSERVICES_CUSTOM_AUDIENCE`.
 - **`eas.json` profiles** are `preview`, `preview-debuggable` and
-  `production`. Each sets `EXPO_PUBLIC_DOMAIN`,
+  `production` (Android App Bundle and the iOS App Store build;
+  `submit.production.ios` is empty, so `eas submit` asks for the Apple
+  account and App Store Connect app). Each sets `EXPO_PUBLIC_DOMAIN`,
   `EXPO_PUBLIC_CMS_BUCKET_BASE_URL`, `EXPO_PUBLIC_PUBLIC_BUCKET_BASE_URL` and
   `EXPO_PUBLIC_FIRESTORE_SYNC=on` (§15.6).
 - **`plugins/withDebuggableAndroid.js`** makes the Android release build
@@ -4103,3 +4114,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-07 — Claude Code — Bump to v2.63: visit code child field 10 changed in place, before any release, from a count of book sessions to book seconds for the primary and secondary language (`P+S`, `bookSecondsByLanguage` in `lib/bookMinutes.ts`), keeping the `CRP1` marker, with the decoder refusing the old single number (§7C, §9; `docs/coach-qr-format.md`); every child `app_summary` record now carries a boolean `is_book` (§15.3) (issue 39).
 - 2026-12-10 — Claude Code — Bump to v2.64: Expo SDK 54 → 58 (React Native 0.88, React 19.3, Node 22.23.5) and React Native Firebase 22 → 27, whose namespaced API is gone, so `lib/crEvents/firestore.ts`, `lib/crashReporting.ts` and `lib/adAttribution.ts` use the modular API with the same behaviour; §1 records the splash plugin options, R8 kept off in release builds and the remaining patch (issue 44).
 - 2026-12-11 — Claude Code — Bump to v2.65: §1 records `expo-build-properties` `android.kotlinVersion` 2.4.0, needed because `firebase-auth` 25 (Firebase Android BoM 35) is built with Kotlin 2.4 and the Kotlin 2.2 default of React Native 0.88 failed to compile `@react-native-firebase/auth` (issue 44).
+- 2026-12-15 — Claude Code — Bump to v2.66: §1 gains an iOS row (EAS `production` build, TestFlight through `eas:ios:submit`, `ios.buildNumber`, `ITSAppUsesNonExemptEncryption: false`, what iOS does not have) and the App version row names the iOS `buildNumber`; §15.9 describes `scripts/eas-build-pre-install.mjs`, which writes `GoogleService-Info.plist` from `GOOGLE_SERVICE_INFO_PLIST` on iOS builds and checks its `BUNDLE_ID`, and drops the lockfile rewrite the script no longer does; §10 gives local WebView loads read access to `cr-offline/` on iOS, so downloaded games and books load their files (issue 43).
