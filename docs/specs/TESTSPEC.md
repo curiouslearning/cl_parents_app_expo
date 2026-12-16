@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.72 (new §10.20 iOS build and device pass, issue 43) · **Last updated:** 2026-12-15
-**Trace targets:** PRD v1.42 · DEVSPEC v2.66 · UISPEC v1.41
+**Status:** v1.73 (new §3.31 listing-retry unit tests and §10.21 offline-first-launch device check, issue 4) · **Last updated:** 2026-12-16
+**Trace targets:** PRD v1.42 · DEVSPEC v2.67 · UISPEC v1.41
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -23,12 +23,12 @@ unless a subsection explicitly overrides it.
 
 | Layer | Tooling | Where | Run by |
 |-------|---------|-------|--------|
-| Client unit | Jest 29 + ts-jest (`jest.config.js`, `tsconfig.jest.json`; node environment; `roots` is `lib/`) | `lib/__tests__/*.test.ts` (39 files), `lib/crEvents/__tests__/*.test.ts` (10 files), `lib/milestones.test.ts` | `npm test` (the same as `npm run test:client`); CI |
+| Client unit | Jest 29 + ts-jest (`jest.config.js`, `tsconfig.jest.json`; node environment; `roots` is `lib/`) | `lib/__tests__/*.test.ts` (40 files), `lib/crEvents/__tests__/*.test.ts` (10 files), `lib/milestones.test.ts` | `npm test` (the same as `npm run test:client`); CI |
 | Content pack integrity | Not in this repository: the pack ZIPs and the test that read them stayed in the source repository | §3.6a | Wherever the packs are built |
 | Suggested-language harness | Plain Node script | `scripts/test-suggested-languages.js` (§3.8) | By hand |
 | Manual / device | Checklist | §10 | By hand on an Android phone |
 
-On 2026-12-07 the client run in this repository is **50 suites, 460 tests**, all passing. (The source repository ran 50 suites, 572 tests; the difference is the pack test of §3.6a.)
+On 2026-12-16 the client run in this repository is **51 suites, 479 tests**, all passing. (The source repository ran 50 suites, 572 tests; the difference is the pack test of §3.6a.)
 
 The client suite runs in plain Node. React Native, AsyncStorage, Firebase and
 Expo modules are replaced by the stubs in `test/mocks/` (the Firebase stubs follow the modular React Native Firebase API: `getApp`, `initializeApp`, `getFirestore`, `doc`, `setDoc`, `serverTimestamp`, `getAuth`, `signInAnonymously`) (`reactNative.ts`,
@@ -61,7 +61,7 @@ repository `tinsleygalyean/Curious-Learning-Deploy` were removed on
 | 3 | Unit tests | app |
 | 3.1 | `lib/offlineGames.ts` | app |
 | 3.1a | `lib/packDownload.ts` | app |
-| 3.2 – 3.30 | All other §3 subsections | app |
+| 3.2 – 3.31 | All other §3 subsections | app |
 | 4 | Native module tests | app |
 | 5 (5.1 – 5.6) | Integration tests | app |
 | 5.7 (5.7.1 – 5.7.8) | Server Jest layer | removed 2026-11-30 (CMS server) |
@@ -987,6 +987,27 @@ One entry per file in `lib/__tests__/`; the number is its test count on
   independently playable; legacy unscoped copies are claimed only for their
   matching provenance; a delayed old-slot scan cannot authorise content for
   a new slot.
+
+### 3.31 Listing retry after an offline start (`lib/__tests__/listingRetry.test.ts`; DEVSPEC §14, §6A.1) [auto]
+
+**Scope: app.** Issue 4. 19 tests.
+
+- `manifestListingRetryDecision` returns `retry` after an offline first
+  launch (listing `error` and `isOfflineFallback`), for a failed listing
+  alone, and for a fallback global manifest alone.
+- It returns `idle` when the listing is ready and the manifest is live,
+  when the error belongs to a bucket that is no longer active, and in
+  Server-Free Mode even with a failed listing.
+- It returns `wait` in the background, during start-up `loadData`, during
+  a slot replacement and while a listing request is loading.
+- `listingRetryDelayMs` gives 15 s, 30 s, … 300 s and repeats 300 s.
+- The controller (fake timers): no request before the first delay; after a
+  failed retry it waits the next delay; once a retry succeeds it stops and
+  resets the back-off; passing through `wait` (the listing's own
+  `loading`) keeps the back-off; a foreground retry runs at once and
+  restarts the back-off; nothing runs while `wait` or `idle`; a retry that
+  throws does not stop the schedule; two requests never overlap; `stop()`
+  cancels the timer.
 
 ## 4. Native module tests [not automated]
 
@@ -2173,6 +2194,30 @@ On an iPhone:
 - [ ] Any failure above, and each gap in `docs/ios-build.md`, is filed as a
       follow-up issue.
 
+### 10.21 First launch with no internet, then the network returns (issue 4)
+
+**Scope: app.** Open: not run yet. Branch `fix/issue-4-listing-retry`.
+DEVSPEC §14 (listing retry), §6A.1. Use a release or debug build
+(`npm run android` or `npm run android:release`), not Expo Go, on a phone
+where the app is freshly installed (or its data cleared). Server-Free Mode
+off. Watch the App Log for `[manifestListing] automatic retry`.
+
+- [ ] Aeroplane mode on, open the app: English (baked) starts; the
+      "More languages" list is empty or shows only the fallback languages.
+- [ ] Stay on the language screen and turn the network on: within about
+      15 seconds (or 15 + 30 s if one retry fell before the network was
+      up) the published languages appear, with no restart and no tap.
+- [ ] Repeat, then send the app to the background, turn the network on and
+      bring it back: the list fills in at once.
+- [ ] Repeat, finish onboarding offline and open Settings → language
+      after the network returns: the list is full; the child-home offline
+      banner has gone.
+- [ ] Leave the phone offline for 10 minutes with the app open: the App
+      Log shows retries spaced 15, 30, 60, 120 s, then every 300 s, and
+      none while the app is in the background.
+- [ ] Server-Free Mode on (Developer settings), offline: no automatic
+      retry appears in the App Log.
+
 ## 11. Validation criteria
 
 **Scope: app.**
@@ -2304,3 +2349,4 @@ the change log of every doc they touch.
 - 2026-12-10 — Claude Code — Bump to v1.70: Node 22.23.5 and Expo Go for SDK 58 in §1 and §2.1; §1 notes the Firebase stubs follow the modular API; new open §10.19 device pass for the Expo SDK 58 upgrade (Android 7 start-up, Rive, WebView games, Firebase reporting, Crashlytics, conversions, upgrade install); client run 50 suites, 460 tests; trace targets PRD v1.41, DEVSPEC v2.64 (issue 44).
 - 2026-12-11 — Claude Code — Bump to v1.71: §10.19 names Kotlin 2.4.0 in the build under test, and the trace target moves to DEVSPEC v2.65 (issue 44).
 - 2026-12-15 — Claude Code — Bump to v1.72: new §10.20 iOS build and device pass: the EAS pre-install script checks (Android and iOS Firebase files, the plist bundle ID check), run by hand and passed; the iPhone checks (Expo Go, EAS production build, TestFlight, WebView games, Rive, scanner, Firebase, Crashlytics, SKAdNetwork) are open; the Expo Go run found games and books not loading, and the retest after the iOS read-access fix is open; trace targets PRD v1.42, DEVSPEC v2.66 (issue 43).
+- 2026-12-16 — Claude — Bump to v1.73: new §3.31 unit tests for the listing retry rule and back-off controller (`lib/__tests__/listingRetry.test.ts`, 19 tests) and new open §10.21 device check (first launch in aeroplane mode, then the network returns); client run 51 suites, 479 tests; trace target DEVSPEC v2.67 (issue 4).
