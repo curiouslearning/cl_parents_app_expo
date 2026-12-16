@@ -10,7 +10,7 @@
   },
   "scripts": {
     "postinstall": "patch-package",
-    "eas-build-pre-install": "if [ -n \"$GOOGLE_SERVICES_JSON\" ]; then if [ -f \"$GOOGLE_SERVICES_JSON\" ]; then cp \"$GOOGLE_SERVICES_JSON\" ./google-services.json; else printf '%s' \"$GOOGLE_SERVICES_JSON\" > ./google-services.json; fi; elif [ -s ./google-services.json ]; then echo 'Using existing ./google-services.json (GOOGLE_SERVICES_JSON not set)'; else echo 'ERROR: GOOGLE_SERVICES_JSON env var is not set and ./google-services.json is missing or empty'; exit 1; fi",
+    "eas-build-pre-install": "node scripts/eas-build-pre-install.mjs",
     "start": "node scripts/expo-env.mjs preview start",
     "test": "npm run test:client",
     "test:client": "npm run verify:install && scripts/ensure-node.sh -- node ./node_modules/jest/bin/jest.js --config jest.config.js --runInBand",
@@ -34,7 +34,8 @@
     "eas:android:production": "npx eas-cli build --platform android --profile production",
     "eas:android:submit": "npx eas-cli submit --platform android --profile production",
     "eas:ios:preview": "npx eas-cli build --platform ios --profile preview",
-    "eas:ios:production": "npx eas-cli build --platform ios --profile production"
+    "eas:ios:production": "npx eas-cli build --platform ios --profile production",
+    "eas:ios:submit": "npx eas-cli submit --platform ios --profile production"
   },
   "dependencies": {
     "@expo-google-fonts/fira-sans": "^0.4.1",

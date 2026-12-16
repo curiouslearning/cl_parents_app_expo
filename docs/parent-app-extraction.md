@@ -123,8 +123,9 @@ Configuration:
 - `google-services.json` is not in git. On an EAS build the
   `eas-build-pre-install` script writes it from the `GOOGLE_SERVICES_JSON`
   environment variable. `app.json` also names `./GoogleService-Info.plist`
-  for iOS; nothing in this repo produces that file, and no iOS build has
-  been made from the current code.
+  for iOS; on an iOS EAS build the same script writes it from
+  `GOOGLE_SERVICE_INFO_PLIST` (issue 43, `docs/ios-build.md`). No iOS build
+  has been made from the current code yet.
 - `EXPO_PUBLIC_META_INSTALL_REFERRER_DECRYPTION_KEY` is read by the app but
   set in no `eas.json` profile; without it Meta install referrers are
   recorded undecrypted.
@@ -200,7 +201,8 @@ progress, downloaded content and reporting identity:
 - Usage reporting goes to Firebase project `curious-reader-parent` from main
   builds. `EXPO_PUBLIC_FIRESTORE_SYNC=off` in an `eas.json` profile turns it
   off for that build.
-- iOS: pre-loaded content is Android-only, and there is no current iOS build.
+- iOS: pre-loaded content is Android-only, and there is no current iOS build;
+  the build steps and the iOS-only gaps are in `docs/ios-build.md`.
 
 ## 8. Tests
 

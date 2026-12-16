@@ -44,9 +44,9 @@ captures/
 coverage/
 
 # --- Secrets and signing -----------------------------------------------------
-# Firebase config is not committed: the eas-build-pre-install hook in
-# package.json writes google-services.json on the EAS builder from the
-# GOOGLE_SERVICES_JSON environment variable; locally, ask the team for it.
+# Firebase config is not committed: scripts/eas-build-pre-install.mjs writes
+# google-services.json (GOOGLE_SERVICES_JSON) or GoogleService-Info.plist
+# (GOOGLE_SERVICE_INFO_PLIST) on the EAS builder; locally, ask the team.
 google-services.json
 GoogleService-Info.plist
 .env
