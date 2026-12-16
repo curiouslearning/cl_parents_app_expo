@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.66 (iOS build settings in §1, the iOS Firebase file in §15.9, iOS read access for local games in §10) · **Last updated:** 2026-12-15
-**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.41 · TESTSPEC v1.72
+**Status:** v2.67 (1.2.0 Firestore rules in `curious-reader-parent` no longer allow delete, §15.7) · **Last updated:** 2026-12-16
+**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.41 · TESTSPEC v1.73
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -3334,12 +3334,20 @@ outbox re-issues `set()`s to existing doc IDs, so `update` is required.)
 Everything else is denied.
 
 **Exception in `curious-reader-parent`.** That database also serves the
-published 1.2.0 app, whose rules on `user_sessions_data`, `summary_data` and
-`user_profiles` grant signed-in devices `read, write` (its merges are
-transactions). Those three rules are kept exactly as published on 2026-07-07
-for as long as 1.2.0 or older is in use; tightening or removing them silently
-stops that app's reporting. The write-only model above applies to
-`summary_v2` and `sessions_v2` there.
+published 1.2.0 app, whose merges are transactions. Its three collections
+`user_sessions_data`, `summary_data` and `user_profiles` therefore grant
+signed-in devices `read, create, update`, and deny `delete`, which 1.2.0 never
+uses (narrowed from `read, write` on 2026-12-15, issue #46). Reads stay open:
+any anonymously signed-in device can read the 1.2.0 usage records (keyed by
+device ID; no names or phone numbers), an accepted risk until 1.2.0 is
+retired. Removing `read`, `create` or `update` while 1.2.0 or older is in use
+silently stops that app's reporting. Once it is retired (replaced in the Play
+Store and old installs quiet), all three are set to `allow read, write: if
+false`, after confirming the BigQuery copies are complete
+(`analytics.legacy_profiles` and the `user_sessions_data` changelog, §15.8).
+`summary_data` has no BigQuery export in this project yet, so one is added (or
+the loss of that history is accepted) before the lock. The write-only model above applies to `summary_v2` and
+`sessions_v2` there.
 
 > **Contract:** adding a new reporting collection (or renaming one) REQUIRES a
 > matching rules entry, or its writes fail with `firestore/permission-denied`.
@@ -4115,3 +4123,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-10 — Claude Code — Bump to v2.64: Expo SDK 54 → 58 (React Native 0.88, React 19.3, Node 22.23.5) and React Native Firebase 22 → 27, whose namespaced API is gone, so `lib/crEvents/firestore.ts`, `lib/crashReporting.ts` and `lib/adAttribution.ts` use the modular API with the same behaviour; §1 records the splash plugin options, R8 kept off in release builds and the remaining patch (issue 44).
 - 2026-12-11 — Claude Code — Bump to v2.65: §1 records `expo-build-properties` `android.kotlinVersion` 2.4.0, needed because `firebase-auth` 25 (Firebase Android BoM 35) is built with Kotlin 2.4 and the Kotlin 2.2 default of React Native 0.88 failed to compile `@react-native-firebase/auth` (issue 44).
 - 2026-12-15 — Claude Code — Bump to v2.66: §1 gains an iOS row (EAS `production` build, TestFlight through `eas:ios:submit`, `ios.buildNumber`, `ITSAppUsesNonExemptEncryption: false`, what iOS does not have) and the App version row names the iOS `buildNumber`; §15.9 describes `scripts/eas-build-pre-install.mjs`, which writes `GoogleService-Info.plist` from `GOOGLE_SERVICE_INFO_PLIST` on iOS builds and checks its `BUNDLE_ID`, and drops the lockfile rewrite the script no longer does; §10 gives local WebView loads read access to `cr-offline/` on iOS, so downloaded games and books load their files (issue 43).
+- 2026-12-16 — Claude Code — Bump to v2.67: §15.7 narrows the 1.2.0 collections' rules in `curious-reader-parent` (`user_sessions_data`, `summary_data`, `user_profiles`) from `read, write` to `read, create, update` with delete denied (issue #46), records the open reads as an accepted risk until 1.2.0 is retired, and states the lock-after-retirement step, noting that `summary_data` has no BigQuery export yet; trace target TESTSPEC v1.73.

@@ -136,3 +136,19 @@ and 27 session records here and nothing to `crparent-cms`.
 - A `setup-test-1` document was written to and deleted from each of the three
   collections to prove delivery. It shows as CREATE/IMPORT/DELETE rows with
   `document_id = 'setup-test-1'` in the changelog tables and nowhere else.
+
+## Rules change 2026-12-15 (issue #46)
+
+`firestore.main.rules` was published from the console on 2026-12-15 at 08:39
+UTC (14:09 IST). It removes delete from the three 1.2.0 collections
+(`user_sessions_data`, `summary_data`, `user_profiles`: now `read, create,
+update`, delete denied); no other rule changed. Before publishing, the live
+rules were checked to be identical to the 2026-11-17 file, so there was no
+drift.
+
+Rollback, if 1.2.0 reporting stops: in the console (Firestore → Rules), pick
+the 2026-11-17 23:46 UTC entry (shown as "Nov 18, 5:16 AM" in IST) in the
+history list and publish it, or publish `git show 8e70e6d:firestore.main.rules`.
+
+Not yet done: `summary_data` has no BigQuery export here, which must be
+settled before the 1.2.0 collections are locked (DEVSPEC §15.7).
