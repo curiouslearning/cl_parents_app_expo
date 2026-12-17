@@ -1,7 +1,7 @@
 # UISPEC — Curious Reader
 
-**Status:** v1.41 (S8.8 wording rules made binding for every new or changed string; unused string keys removed) · **Last updated:** 2026-12-02
-**Trace targets:** PRD v1.38 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.60 (§3–§15B)
+**Status:** v1.42 (S1.1 "Connect to the internet to see more languages" line while offline, issue 4) · **Last updated:** 2026-12-17
+**Trace targets:** PRD v1.38 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.68 (§3–§15B)
 
 This document defines every user-facing surface — every screen, every
 state, every status-dependent visibility rule, and every acceptance
@@ -223,7 +223,7 @@ readiness is re-checked when a pending confirmation is committed.
 |---------|--------|--------------------------|
 | Top rows | none | Settings' second-language screen only: "None". |
 | Pre-loaded | **"On this phone"** | One card per baked `PreloadedManifestChoice`, showing the manifest display name only. A card is selected only by the exact identity: manifest ID, source and `delivery: 'preloaded'`. Hidden when there are none. |
-| Languages | **"More languages"** | Live language rows, each with a `language-outline` icon. A language row is selected only when its language matches and the current delivery is **not** `preloaded`. Suggestions are described below. Shown by default; hidden in Server-Free Mode (a Developer switch, off by default, S6.5). |
+| Languages | **"More languages"** | Live language rows, each with a `language-outline` icon. A language row is selected only when its language matches and the current delivery is **not** `preloaded`. Suggestions are described below. Shown by default; hidden in Server-Free Mode (a Developer switch, off by default, S6.5). While the language list cannot be fetched (no internet), the small grey line **"Connect to the internet to see more languages."** sits directly under the header, and the header shows even with no rows under it; the line goes when the list arrives (DEVSPEC §6A.3, §14). |
 | Alternative manifests | **"Alternative manifests"** | Visible only while the PIN-gated **Alternate Manifests** switch (S6.5) is on, Server-Free Mode is off, and a successful listing belongs to the active source. Rows are live manifest choices, distinct from same-ID APK snapshots. |
 
 **Suggested languages** (inside "More languages", the same in onboarding
@@ -1329,7 +1329,8 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 | Onboarding journey (S1.2) | After a primary language is committed (chosen and downloaded, or preset) or an Android resume into a persisted journey level, until "Play" |
 | "Play" / "Add child" button on the picture screen | An avatar is selected; otherwise the "Tap a picture" pill |
 | "On this phone" section (language screen) | At least one pre-loaded choice |
-| "More languages" section | Server-Free Mode is off AND at least one language |
+| "More languages" section | Server-Free Mode is off AND (at least one language OR the "Connect to the internet" line below is shown) |
+| "Connect to the internet to see more languages." line | Server-Free Mode is off AND the last language-list request for the active source failed AND the screen has something to list (otherwise the "No languages on this phone yet" message is shown) |
 | "Suggested for you" line | `hideSuggestions === false` AND the shortlist is not empty |
 | "See all languages" row | The shortlist is shown AND other languages exist AND it has not been tapped since the screen opened |
 | "Alternative manifests" section | **Alternate Manifests** switch on AND Server-Free Mode off AND the ready listing's source equals the active source AND it has at least one entry |
@@ -1423,3 +1424,4 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 - 2026-11-30 — Claude Code — Bump to v1.40: removed S7 (with S7.0a and S7.0), which described the CMS admin site of the source repository `tinsleygalyean/Curious-Learning-Deploy`, leaving the headings with a removal note, and brought the trace targets up to PRD v1.38 and DEVSPEC v2.58.
 - 2026-11-30 — Claude Code — Bump to v1.41: S8.8 now says its wording rules apply to every new or changed string and adds rules for short, concise text in words that translate well (at most two sentences of 15 words, labels of six words or fewer, no idioms, no strings joined into sentences, room for longer translations), and no longer lists `enrol.*`, `common.continue` and `common.skip` as unused keys, because they were removed from all seven string tables; no screen changed.
 - 2026-12-02 — Claude Code — v1.41: shortened the Status line to the current version and its latest note, as `CLAUDE.md` now requires; the earlier notes are in this change log; nothing else changed.
+- 2026-12-17 — Claude — Bump to v1.42: S1.1 "More languages" shows the line "Connect to the internet to see more languages." while the language list cannot be fetched, and S9 gains its visibility row and widens the "More languages" row; agreed with Tinsley (issue 4).

@@ -8,6 +8,7 @@ import {
   createListingRetryController,
   listingRetryDelayMs,
   manifestListingRetryDecision,
+  shouldShowConnectForMoreLanguages,
   type ListingRetryDecision,
   type ListingRetryState,
 } from '../listingRetry';
@@ -233,5 +234,39 @@ describe('createListingRetryController', () => {
     jest.advanceTimersByTime(60 * 60_000);
     await flush();
     expect(t.retry).not.toHaveBeenCalled();
+  });
+});
+
+describe('shouldShowConnectForMoreLanguages', () => {
+  const offline = {
+    listingStatus: 'error' as const,
+    listingSource: 'PUBLIC' as const,
+    activeSource: 'PUBLIC' as const,
+    serverFreeMode: false,
+  };
+
+  it('shows the line while the listing for the active bucket failed', () => {
+    expect(shouldShowConnectForMoreLanguages(offline)).toBe(true);
+  });
+
+  it('hides it once the listing is ready or loading', () => {
+    expect(
+      shouldShowConnectForMoreLanguages({ ...offline, listingStatus: 'ready' }),
+    ).toBe(false);
+    expect(
+      shouldShowConnectForMoreLanguages({ ...offline, listingStatus: 'loading' }),
+    ).toBe(false);
+  });
+
+  it('hides it for an error from a bucket that is no longer active', () => {
+    expect(
+      shouldShowConnectForMoreLanguages({ ...offline, listingSource: 'CMS' }),
+    ).toBe(false);
+  });
+
+  it('hides it in Server-Free Mode', () => {
+    expect(
+      shouldShowConnectForMoreLanguages({ ...offline, serverFreeMode: true }),
+    ).toBe(false);
   });
 });

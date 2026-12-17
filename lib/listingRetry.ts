@@ -178,3 +178,22 @@ export function createListingRetryController(opts: {
     },
   };
 }
+
+/**
+ * The "Connect to the internet to see more languages" line under
+ * "More languages" (DEVSPEC §6A.3, UISPEC S1). Shown while the last listing
+ * request for the active bucket failed, so the parent knows why the list is
+ * short or empty. Not in Server-Free Mode, which never asks the server.
+ */
+export function shouldShowConnectForMoreLanguages(s: {
+  listingStatus: ListingStatus;
+  listingSource: ListingSource | null;
+  activeSource: ListingSource;
+  serverFreeMode: boolean;
+}): boolean {
+  return (
+    !s.serverFreeMode &&
+    s.listingStatus === 'error' &&
+    s.listingSource === s.activeSource
+  );
+}

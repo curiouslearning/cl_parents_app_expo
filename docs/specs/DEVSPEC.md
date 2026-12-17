@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.67 (§14 listing retry: the manifest listing is fetched again when the network returns after an offline start, issue 4) · **Last updated:** 2026-12-16
-**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.41 · TESTSPEC v1.73
+**Status:** v2.68 (§6A.3: "Connect to the internet to see more languages" line while the listing cannot be fetched, issue 4) · **Last updated:** 2026-12-17
+**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.42 · TESTSPEC v1.74
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -762,7 +762,9 @@ languages" control that reveals the rest) and, when the Developer switch
 is on, **"Alternative manifests"** (hard-coded English). When there is
 nothing to list it shows "No languages on this phone yet. Connect to the
 internet and try again." (`lang.empty`). With Server-Free Mode off (the
-default) "More languages" lists the languages of the live listing; in
+default) "More languages" lists the languages of the live listing, and
+while that listing cannot be fetched it also shows "Connect to the
+internet to see more languages." (`lang.connectForMore`, §6A.3); in
 Server-Free Mode only "On this phone" is shown. It reports a tap and nothing else; the caller decides
 what choosing means.
 
@@ -1529,6 +1531,16 @@ looked up through `lib/i18n`; the English text is given here.
 
 - The languages appear under the section header `lang.more`
   ("More languages").
+- While the last listing request for the active bucket failed
+  (`manifestListing.status === 'error'`, no internet) and Server-Free Mode
+  is off, the line `lang.connectForMore` ("Connect to the internet to see
+  more languages.") is shown directly under that header, and the header is
+  shown even when no remote language is listed. The rule is
+  `shouldShowConnectForMoreLanguages` in `lib/listingRetry.ts`. It is not
+  shown when the screen has nothing at all to list (then `lang.empty`
+  says the same) and it goes away when the listing retry (§14) succeeds.
+  No language can be downloaded without the internet, so the app does not
+  list languages it cannot fetch.
 - When there are suggestions, the line `lang.suggested`
   ("Suggested for you") is shown under that header, followed by the
   suggested languages. The region name is not shown.
@@ -3979,7 +3991,7 @@ otherwise — never the device locale. `{param}` substitution; plurals via
 `key_one`/`key_other`; missing key → English → key. Each table is one flat
 JSON object of dotted keys; every new or changed English string follows
 the wording rules in UISPEC S8.8 (short, concise, words that translate
-well). `en.json` has **139 keys** and so does every
+well). `en.json` has **140 keys** and so does every
 other table. The full fallback rules, as built (`lib/i18n/index.ts`):
 
 - A key that is missing **or an empty string** in the active table falls
@@ -4152,3 +4164,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-11 — Claude Code — Bump to v2.65: §1 records `expo-build-properties` `android.kotlinVersion` 2.4.0, needed because `firebase-auth` 25 (Firebase Android BoM 35) is built with Kotlin 2.4 and the Kotlin 2.2 default of React Native 0.88 failed to compile `@react-native-firebase/auth` (issue 44).
 - 2026-12-15 — Claude Code — Bump to v2.66: §1 gains an iOS row (EAS `production` build, TestFlight through `eas:ios:submit`, `ios.buildNumber`, `ITSAppUsesNonExemptEncryption: false`, what iOS does not have) and the App version row names the iOS `buildNumber`; §15.9 describes `scripts/eas-build-pre-install.mjs`, which writes `GoogleService-Info.plist` from `GOOGLE_SERVICE_INFO_PLIST` on iOS builds and checks its `BUNDLE_ID`, and drops the lockfile rewrite the script no longer does; §10 gives local WebView loads read access to `cr-offline/` on iOS, so downloaded games and books load their files (issue 43).
 - 2026-12-16 — Claude — Bump to v2.67: §14 replaces "no retries" with a listing retry: after a failed listing or a fallback global manifest the app requests them again on a 15 s → 300 s back-off and at once on foreground, never in Server-Free Mode, in the background, during start-up or during a slot replacement (`lib/listingRetry.ts`); §5 notes the onboarding offline pause lifts on its own and §6A.1 that the picker languages fill in when that retry succeeds (issue 4).
+- 2026-12-17 — Claude — Bump to v2.68: §6A.3 and §5.4 add the line "Connect to the internet to see more languages." (`lang.connectForMore`) under "More languages" while the listing for the active bucket cannot be fetched, outside Server-Free Mode, as agreed with Tinsley in place of listing languages offline; §17A string count 140 (issue 4).

@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.73 (new §3.31 listing-retry unit tests and §10.21 offline-first-launch device check, issue 4) · **Last updated:** 2026-12-16
-**Trace targets:** PRD v1.42 · DEVSPEC v2.67 · UISPEC v1.41
+**Status:** v1.74 (§3.31 and §10.21 cover the "Connect to the internet to see more languages" line, issue 4) · **Last updated:** 2026-12-17
+**Trace targets:** PRD v1.42 · DEVSPEC v2.68 · UISPEC v1.42
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -28,7 +28,7 @@ unless a subsection explicitly overrides it.
 | Suggested-language harness | Plain Node script | `scripts/test-suggested-languages.js` (§3.8) | By hand |
 | Manual / device | Checklist | §10 | By hand on an Android phone |
 
-On 2026-12-16 the client run in this repository is **51 suites, 479 tests**, all passing. (The source repository ran 50 suites, 572 tests; the difference is the pack test of §3.6a.)
+On 2026-12-17 the client run in this repository is **51 suites, 483 tests**, all passing. (The source repository ran 50 suites, 572 tests; the difference is the pack test of §3.6a.)
 
 The client suite runs in plain Node. React Native, AsyncStorage, Firebase and
 Expo modules are replaced by the stubs in `test/mocks/` (the Firebase stubs follow the modular React Native Firebase API: `getApp`, `initializeApp`, `getFirestore`, `doc`, `setDoc`, `serverTimestamp`, `getAuth`, `signInAnonymously`) (`reactNative.ts`,
@@ -990,7 +990,7 @@ One entry per file in `lib/__tests__/`; the number is its test count on
 
 ### 3.31 Listing retry after an offline start (`lib/__tests__/listingRetry.test.ts`; DEVSPEC §14, §6A.1) [auto]
 
-**Scope: app.** Issue 4. 19 tests.
+**Scope: app.** Issue 4. 23 tests.
 
 - `manifestListingRetryDecision` returns `retry` after an offline first
   launch (listing `error` and `isOfflineFallback`), for a failed listing
@@ -1008,6 +1008,12 @@ One entry per file in `lib/__tests__/`; the number is its test count on
   restarts the back-off; nothing runs while `wait` or `idle`; a retry that
   throws does not stop the schedule; two requests never overlap; `stop()`
   cancels the timer.
+- `shouldShowConnectForMoreLanguages` (the "Connect to the internet to see
+  more languages." line, DEVSPEC §6A.3): true while the listing for the
+  active bucket is in `error`; false when it is ready or loading, when the
+  error belongs to the other bucket, and in Server-Free Mode.
+- `i18n.test.ts` covers the new `lang.connectForMore` string in all seven
+  tables, within the S8.8 length rules.
 
 ## 4. Native module tests [not automated]
 
@@ -2204,9 +2210,13 @@ off. Watch the App Log for `[manifestListing] automatic retry`.
 
 - [ ] Aeroplane mode on, open the app: English (baked) starts; the
       "More languages" list is empty or shows only the fallback languages.
+- [ ] Settings → language, still offline: "More languages" shows the line
+      "Connect to the internet to see more languages." under its header;
+      in Server-Free Mode the line and the header are not shown.
 - [ ] Stay on the language screen and turn the network on: within about
       15 seconds (or 15 + 30 s if one retry fell before the network was
-      up) the published languages appear, with no restart and no tap.
+      up) the published languages appear and the "Connect to the
+      internet" line goes away, with no restart and no tap.
 - [ ] Repeat, then send the app to the background, turn the network on and
       bring it back: the list fills in at once.
 - [ ] Repeat, finish onboarding offline and open Settings → language
@@ -2350,3 +2360,4 @@ the change log of every doc they touch.
 - 2026-12-11 — Claude Code — Bump to v1.71: §10.19 names Kotlin 2.4.0 in the build under test, and the trace target moves to DEVSPEC v2.65 (issue 44).
 - 2026-12-15 — Claude Code — Bump to v1.72: new §10.20 iOS build and device pass: the EAS pre-install script checks (Android and iOS Firebase files, the plist bundle ID check), run by hand and passed; the iPhone checks (Expo Go, EAS production build, TestFlight, WebView games, Rive, scanner, Firebase, Crashlytics, SKAdNetwork) are open; the Expo Go run found games and books not loading, and the retest after the iOS read-access fix is open; trace targets PRD v1.42, DEVSPEC v2.66 (issue 43).
 - 2026-12-16 — Claude — Bump to v1.73: new §3.31 unit tests for the listing retry rule and back-off controller (`lib/__tests__/listingRetry.test.ts`, 19 tests) and new open §10.21 device check (first launch in aeroplane mode, then the network returns); client run 51 suites, 479 tests; trace target DEVSPEC v2.67 (issue 4).
+- 2026-12-17 — Claude — Bump to v1.74: §3.31 adds the `shouldShowConnectForMoreLanguages` cases and the `lang.connectForMore` string (23 tests in `listingRetry.test.ts`); §10.21 checks the "Connect to the internet to see more languages" line offline and that it goes when the network returns; client run 51 suites, 483 tests; trace targets DEVSPEC v2.68, UISPEC v1.42 (issue 4).
