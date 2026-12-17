@@ -167,6 +167,10 @@ import {
   persistServerFreeMode,
 } from './serverFreeMode';
 import {
+  createListingRetryController,
+  manifestListingRetryDecision,
+} from './listingRetry';
+import {
   isUseCmsBucket,
   loadUseCmsBucket,
   persistUseCmsBucket,
@@ -1607,15 +1611,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Shared refresh for developer access controls. It reloads the global
   // fallback/listing and then resolves each configured slot independently.
-  const refreshManifestForToggles = useCallback(async () => {
+  // `keepRows` (automatic listing retry, §14): the bucket has not changed, so
+  // keep the rows on screen while the listing is requested again.
+  const refreshManifestForToggles = useCallback(async (
+    options?: { keepRows?: boolean },
+  ) => {
     const generation = ++manifestResolutionGenerationRef.current;
     const contentSource = activeContentSource();
     const listingRequest = ++manifestListingRequestRef.current;
 
     // Remove the prior bucket's rows immediately. The selected slot apps stay
     // untouched until the requested bucket has a confirmed listing.
-    availableManifestsRef.current = [];
-    setAvailableManifests([]);
+    if (!options?.keepRows) {
+      availableManifestsRef.current = [];
+      setAvailableManifests([]);
+    }
     setManifestListing({
       source: contentSource,
       status: 'loading',
@@ -3564,6 +3574,78 @@ export function AppProvider({ children }: { children: ReactNode }) {
       runDownloadForLanguage,
     ],
   );
+
+  // ── Automatic listing retry (issue #4, DEVSPEC §14 "Listing retry") ──────
+  // A start with no internet leaves the listing in `error` (and the global
+  // manifest on its fallback). Nothing else asks again, so the pickers would
+  // stay empty until a restart. Retry on a back-off timer while needed, and at
+  // once on foreground. The rule is `manifestListingRetryDecision`.
+  const listingRetryStateRef = useRef({
+    manifestListing,
+    isOfflineFallback,
+    isLoading,
+    appActive: AppState.currentState === 'active',
+  });
+  const refreshManifestForTogglesRef = useRef(refreshManifestForToggles);
+  useEffect(() => {
+    refreshManifestForTogglesRef.current = refreshManifestForToggles;
+  }, [refreshManifestForToggles]);
+  const listingRetryRef = useRef<ReturnType<typeof createListingRetryController> | null>(null);
+
+  useEffect(() => {
+    const decide = () => {
+      const st = listingRetryStateRef.current;
+      return manifestListingRetryDecision({
+        listingStatus: st.manifestListing.status,
+        listingSource: st.manifestListing.source,
+        activeSource: activeContentSource(),
+        isOfflineFallback: st.isOfflineFallback,
+        serverFreeMode: isServerFreeMode(),
+        appActive: st.appActive,
+        isLoading: st.isLoading,
+        replacementInFlight: slotReplacementInFlightRef.current !== null,
+      });
+    };
+    const controller = createListingRetryController({
+      decide,
+      retry: () => {
+        console.log('[manifestListing] automatic retry');
+        return refreshManifestForTogglesRef.current({ keepRows: true });
+      },
+    });
+    listingRetryRef.current = controller;
+    const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
+      const wasActive = listingRetryStateRef.current.appActive;
+      listingRetryStateRef.current = {
+        ...listingRetryStateRef.current,
+        appActive: next === 'active',
+      };
+      if (next === 'active' && !wasActive) controller.retryNow();
+      else controller.sync();
+    });
+    controller.sync();
+    return () => {
+      sub.remove();
+      controller.stop();
+      listingRetryRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    listingRetryStateRef.current = {
+      ...listingRetryStateRef.current,
+      manifestListing,
+      isOfflineFallback,
+      isLoading,
+    };
+    listingRetryRef.current?.sync();
+  }, [
+    manifestListing,
+    isOfflineFallback,
+    isLoading,
+    serverFreeMode,
+    isManifestSlotReplacementActive,
+  ]);
 
   const setPrimaryManifest = useCallback(async (selection: ManifestSlotSelection) => {
     const generation = ++manifestResolutionGenerationRef.current;

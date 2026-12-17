@@ -31,6 +31,7 @@ import {
 } from '@/lib/manifestPicker';
 import { Fonts } from '@/constants/theme';
 import { t } from '@/lib/i18n';
+import { shouldShowConnectForMoreLanguages } from '@/lib/listingRetry';
 
 export interface LanguageSelectProps {
   title: string;
@@ -192,6 +193,23 @@ export default function LanguageSelect({
 
   const suggestedRationale = hideSuggestions ? null : t('lang.suggested');
 
+  const nothingToList =
+    model.preloaded.length === 0 &&
+    model.suggestedLanguages.length === 0 &&
+    model.remainingLanguages.length === 0 &&
+    model.alternatives.length === 0 &&
+    (!extraTopEntries || extraTopEntries.length === 0);
+  // Issue 4: the listing could not be fetched (no internet). Say why the
+  // list is short; the full empty message below already says it otherwise.
+  const showConnectForMore =
+    !nothingToList &&
+    shouldShowConnectForMoreLanguages({
+      listingStatus: manifestListingStatus,
+      listingSource: manifestListingSource,
+      activeSource: contentSource,
+      serverFreeMode,
+    });
+
   const alternativesReady =
     manifestListingStatus === 'ready' &&
     manifestListingSource === contentSource;
@@ -272,11 +290,7 @@ export default function LanguageSelect({
           </>
         )}
 
-        {model.preloaded.length === 0 &&
-          model.suggestedLanguages.length === 0 &&
-          model.remainingLanguages.length === 0 &&
-          model.alternatives.length === 0 &&
-          (!extraTopEntries || extraTopEntries.length === 0) && (
+        {nothingToList && (
             <Text style={styles.emptyText}>
               {t('lang.empty')}
             </Text>
@@ -284,9 +298,18 @@ export default function LanguageSelect({
 
         {(model.suggestedLanguages.length > 0 ||
           model.remainingLanguages.length > 0 ||
-          (!serverFreeMode && languages.length > 0)) && (
+          (!serverFreeMode && languages.length > 0) ||
+          showConnectForMore) && (
           <>
             <Text style={styles.sectionHeader}>{t('lang.more')}</Text>
+            {showConnectForMore && (
+              <Text
+                style={styles.sectionRationale}
+                testID="language-picker-connect-for-more"
+              >
+                {t('lang.connectForMore')}
+              </Text>
+            )}
             {model.suggestedLanguages.length > 0 && suggestedRationale && (
               <Text style={styles.sectionRationale}>{suggestedRationale}</Text>
             )}

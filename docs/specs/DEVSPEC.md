@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.66 (iOS build settings in §1, the iOS Firebase file in §15.9, iOS read access for local games in §10) · **Last updated:** 2026-12-15
-**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.41 · TESTSPEC v1.72
+**Status:** v2.68 (§6A.3: "Connect to the internet to see more languages" line while the listing cannot be fetched, issue 4) · **Last updated:** 2026-12-17
+**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.42 · TESTSPEC v1.74
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -644,7 +644,9 @@ play between the language step and the journey.
   user start a download that cannot succeed. The offline branch is a
   **pause, not a dead end**: nothing is persisted, no onboarded flag is
   written, and relaunching the app restarts the flow from Start and
-  re-checks connectivity. `journey` is excluded from the gate: the journey is entered
+  re-checks connectivity. The pause also lifts by itself, with no tap,
+  when the automatic listing retry (§14) reaches the server and clears
+  `isOfflineFallback`. `journey` is excluded from the gate: the journey is entered
   only after a Primary selection is committed, and `handleJourneyFinish`
   returns to the language screen if none is.
   The preloaded-Primary exemption is the APK-preload exception
@@ -760,7 +762,9 @@ languages" control that reveals the rest) and, when the Developer switch
 is on, **"Alternative manifests"** (hard-coded English). When there is
 nothing to list it shows "No languages on this phone yet. Connect to the
 internet and try again." (`lang.empty`). With Server-Free Mode off (the
-default) "More languages" lists the languages of the live listing; in
+default) "More languages" lists the languages of the live listing, and
+while that listing cannot be fetched it also shows "Connect to the
+internet to see more languages." (`lang.connectForMore`, §6A.3); in
 Server-Free Mode only "On this phone" is shown. It reports a tap and nothing else; the caller decides
 what choosing means.
 
@@ -1463,7 +1467,11 @@ languages" row below the shortlist.
   `language` manifest, or, when the listing is empty, the distinct
   `language` values of the global manifest. The hook matches each
   candidate against this array on any of its four bundled names, ignoring
-  case and surrounding spaces, and returns the array's own spelling. So a
+  case and surrounding spaces, and returns the array's own spelling.
+  After a start with no internet the array holds only the global
+  manifest's fallback languages and any APK-baked manifests. When the
+  listing is fetched again after the network returns (§14, listing retry)
+  the array is rebuilt and the shortlist recomputed, with no restart. So a
   listing name of `English` matches the bundled tagId `English - US`
   (through `displayName`), and `Setswana` matches `Tswana`. A listing name
   that equals none of the four bundled names is offered in the full list
@@ -1523,6 +1531,16 @@ looked up through `lib/i18n`; the English text is given here.
 
 - The languages appear under the section header `lang.more`
   ("More languages").
+- While the last listing request for the active bucket failed
+  (`manifestListing.status === 'error'`, no internet) and Server-Free Mode
+  is off, the line `lang.connectForMore` ("Connect to the internet to see
+  more languages.") is shown directly under that header, and the header is
+  shown even when no remote language is listed. The rule is
+  `shouldShowConnectForMoreLanguages` in `lib/listingRetry.ts`. It is not
+  shown when the screen has nothing at all to list (then `lang.empty`
+  says the same) and it goes away when the listing retry (§14) succeeds.
+  No language can be downloaded without the internet, so the app does not
+  list languages it cannot fetch.
 - When there are suggestions, the line `lang.suggested`
   ("Suggested for you") is shown under that header, followed by the
   suggested languages. The region name is not shown.
@@ -2546,10 +2564,40 @@ manifests for the active source are added to the listing when the live
 listing does not contain them (`mergeBundledManifestListing`), so a
 preloaded language is listed even with no network.
 
-**No retries or timeouts on manifest requests.** Each manifest or listing
-URL is requested once with `fetch` and no timeout. A non-2xx answer, a
+**No timeouts on manifest requests.** Each manifest or listing URL is
+requested once per attempt with `fetch` and no timeout. A non-2xx answer, a
 network error or invalid JSON moves on to the fallback URL when there is
-one, then to the cache.
+one, then to the cache. The only automatic repeat is the listing retry
+below; single manifest documents are requested again only by the refresh
+of §14.2.
+
+**Listing retry (issue 4).** The app has no operating-system "network came
+back" signal. It notices the network has returned the way onboarding does,
+by asking the content server again. `lib/listingRetry.ts` holds the rule and
+`AppContext` runs it. A retry is **needed** when the last listing request
+for the active bucket failed (`manifestListing.status === 'error'` and its
+`source` is the active bucket) or the global manifest is a cache/bundled
+fallback (`isOfflineFallback`). `manifestListingRetryDecision` returns:
+
+- `idle` when no retry is needed, or Server-Free Mode is on (zero network
+  requests). The back-off is reset.
+- `wait` when a retry is needed but the app is in the background, start-up
+  `loadData` is running, a slot replacement (§14.2) is running, or a listing
+  request is already loading. Nothing is sent and the back-off is kept.
+- `retry` otherwise.
+
+While the decision is `retry`, a timer retries after 15 s, 30 s, 60 s,
+120 s, then every 300 s (`LISTING_RETRY_DELAYS_MS`). Returning to the
+foreground retries at once and restarts the schedule. Only one retry runs
+at a time. A retry calls the same refresh as the picker's Retry button
+(`refreshManifestForToggles`: global manifest, listing, then the Primary
+and Secondary re-resolution) with `keepRows`, so the rows already on screen
+stay until the new listing arrives. Success updates `availableManifests`,
+`manifestListing` (`ready`), `isOfflineFallback` and `lastSyncedAt`, so the
+onboarding and Settings language lists fill in without a restart, the
+child-home offline banner (§8) clears, and onboarding leaves its offline
+pause (§5) by itself. A failure
+leaves the listing in `error` and the schedule continues.
 
 **Caches (AsyncStorage), one set per bucket (`public` / `cms`):**
 
@@ -3943,7 +3991,7 @@ otherwise — never the device locale. `{param}` substitution; plurals via
 `key_one`/`key_other`; missing key → English → key. Each table is one flat
 JSON object of dotted keys; every new or changed English string follows
 the wording rules in UISPEC S8.8 (short, concise, words that translate
-well). `en.json` has **139 keys** and so does every
+well). `en.json` has **140 keys** and so does every
 other table. The full fallback rules, as built (`lib/i18n/index.ts`):
 
 - A key that is missing **or an empty string** in the active table falls
@@ -4115,3 +4163,5 @@ retranslated from `en.json` before the next study build.
 - 2026-12-10 — Claude Code — Bump to v2.64: Expo SDK 54 → 58 (React Native 0.88, React 19.3, Node 22.23.5) and React Native Firebase 22 → 27, whose namespaced API is gone, so `lib/crEvents/firestore.ts`, `lib/crashReporting.ts` and `lib/adAttribution.ts` use the modular API with the same behaviour; §1 records the splash plugin options, R8 kept off in release builds and the remaining patch (issue 44).
 - 2026-12-11 — Claude Code — Bump to v2.65: §1 records `expo-build-properties` `android.kotlinVersion` 2.4.0, needed because `firebase-auth` 25 (Firebase Android BoM 35) is built with Kotlin 2.4 and the Kotlin 2.2 default of React Native 0.88 failed to compile `@react-native-firebase/auth` (issue 44).
 - 2026-12-15 — Claude Code — Bump to v2.66: §1 gains an iOS row (EAS `production` build, TestFlight through `eas:ios:submit`, `ios.buildNumber`, `ITSAppUsesNonExemptEncryption: false`, what iOS does not have) and the App version row names the iOS `buildNumber`; §15.9 describes `scripts/eas-build-pre-install.mjs`, which writes `GoogleService-Info.plist` from `GOOGLE_SERVICE_INFO_PLIST` on iOS builds and checks its `BUNDLE_ID`, and drops the lockfile rewrite the script no longer does; §10 gives local WebView loads read access to `cr-offline/` on iOS, so downloaded games and books load their files (issue 43).
+- 2026-12-16 — Claude — Bump to v2.67: §14 replaces "no retries" with a listing retry: after a failed listing or a fallback global manifest the app requests them again on a 15 s → 300 s back-off and at once on foreground, never in Server-Free Mode, in the background, during start-up or during a slot replacement (`lib/listingRetry.ts`); §5 notes the onboarding offline pause lifts on its own and §6A.1 that the picker languages fill in when that retry succeeds (issue 4).
+- 2026-12-17 — Claude — Bump to v2.68: §6A.3 and §5.4 add the line "Connect to the internet to see more languages." (`lang.connectForMore`) under "More languages" while the listing for the active bucket cannot be fetched, outside Server-Free Mode, as agreed with Tinsley in place of listing languages offline; §17A string count 140 (issue 4).
