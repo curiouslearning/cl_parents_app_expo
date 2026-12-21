@@ -1,7 +1,15 @@
+// Issues #54/#55: the phone's country from a chosen locale region, else its
+// time zone, and the region inside the country from the phone's languages.
 // Issue #54: every list in lib/localeLanguages.json names only languages the
-// app can offer, and India, South Africa and Nigeria have region lists.
+// app can offer.
 import localeMap from '../localeLanguages.json';
 import languagesJson from '../../assets/standalone-games/languages.json';
+import timeZoneTable from '../timeZoneCountries.json';
+import {
+  countryForTimeZone,
+  guessCountry,
+  guessRegion,
+} from '../countryDetection';
 
 const OFFERED = new Set(
   Object.keys((languagesJson as { languages: Record<string, unknown> }).languages),
@@ -13,6 +21,94 @@ const map = localeMap as unknown as {
   regionalEnglishByCountry: Record<string, string>;
   bcp47ToInternal: Record<string, string>;
 };
+
+describe('country from the time zone (issue #55)', () => {
+  test.each([
+    ['Africa/Johannesburg', 'ZA'],
+    ['Africa/Lagos', 'NG'],
+    ['Asia/Kolkata', 'IN'],
+    ['Asia/Calcutta', 'IN'], // legacy name older Android phones report
+    ['Africa/Nairobi', 'KE'],
+    ['America/New_York', 'US'],
+  ])('%s → %s', (zone, country) => {
+    expect(countryForTimeZone(zone)).toBe(country);
+  });
+
+  test('an unknown or missing zone gives no country', () => {
+    expect(countryForTimeZone('GMT+1')).toBeNull();
+    expect(countryForTimeZone(null)).toBeNull();
+  });
+
+  test('the time zone wins over the locale region (often a factory "US")', () => {
+    expect(guessCountry({ timeZone: 'Africa/Johannesburg', localeRegion: 'US' })).toEqual({
+      country: 'ZA',
+      source: 'timezone',
+    });
+  });
+
+  test('a region the owner chose wins over the time zone (#54)', () => {
+    expect(
+      guessCountry({ timeZone: 'Asia/Calcutta', localeRegion: 'ZA', localeLanguage: 'en-ZA' }),
+    ).toEqual({ country: 'ZA', source: 'locale' });
+    expect(
+      guessCountry({ timeZone: 'Africa/Johannesburg', localeRegion: 'IN', localeLanguage: 'ta-IN' }),
+    ).toEqual({ country: 'IN', source: 'locale' });
+  });
+
+  test("a language's home region is treated as a factory default", () => {
+    expect(
+      guessCountry({ timeZone: 'Africa/Dakar', localeRegion: 'FR', localeLanguage: 'fr-FR' }),
+    ).toEqual({ country: 'SN', source: 'timezone' });
+    expect(
+      guessCountry({ timeZone: 'Africa/Lagos', localeRegion: 'GB', localeLanguage: 'en-GB' }),
+    ).toEqual({ country: 'NG', source: 'timezone' });
+  });
+
+  test('a factory region is still used when the time zone names no country', () => {
+    expect(guessCountry({ timeZone: 'UTC', localeRegion: 'US' })).toEqual({
+      country: 'US',
+      source: 'locale',
+    });
+  });
+
+  test('the locale region is used when the time zone names no country', () => {
+    expect(guessCountry({ timeZone: 'UTC', localeRegion: 'ng' })).toEqual({
+      country: 'NG',
+      source: 'locale',
+    });
+  });
+
+  test('nothing known gives null', () => {
+    expect(guessCountry({ timeZone: null, localeRegion: null })).toEqual({
+      country: null,
+      source: null,
+    });
+  });
+
+  test('every zone in the table maps to a two-letter country', () => {
+    for (const country of Object.values((timeZoneTable as { zones: Record<string, string> }).zones)) {
+      expect(country).toMatch(/^[A-Z]{2}$/);
+    }
+  });
+});
+
+describe('region from the phone languages (issue #55)', () => {
+  test('a language that belongs to one region names it', () => {
+    expect(guessRegion('IN', ['tamil', 'english'])).toBe('IN-TN');
+    expect(guessRegion('ZA', ['english', 'isixhosa'])).toBe('ZA-EC');
+    expect(guessRegion('NG', ['hausa'])).toBe('NG-NORTH');
+  });
+
+  test('a language spoken across regions names none', () => {
+    expect(guessRegion('IN', ['hindi', 'english'])).toBeNull();
+    expect(guessRegion('ZA', ['english'])).toBeNull();
+  });
+
+  test('a country without region lists, or no country, gives no region', () => {
+    expect(guessRegion('KE', ['swahili'])).toBeNull();
+    expect(guessRegion(null, ['tamil'])).toBeNull();
+  });
+});
 
 describe('localeLanguages.json data (issue #54)', () => {
   test('every country list names only languages the app can offer', () => {
