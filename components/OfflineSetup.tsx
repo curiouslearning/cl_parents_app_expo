@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { OfflineProgress } from '@/lib/offlineGames';
+import { OfflineProgress, type LanguageInstallStep } from '@/lib/offlineGames';
 import Colors from '@/constants/colors';
 import { t } from '@/lib/i18n';
 import { Fonts } from '@/constants/theme';
@@ -22,6 +22,8 @@ interface Props {
   dismissLabel?: string;
   /** Cancel an in-flight acquisition and restore the previous selection. */
   onAbort?: () => void;
+  /** Which language of a multi-language save is downloading. */
+  languageStep?: LanguageInstallStep | null;
 }
 
 export default function OfflineSetup({
@@ -34,6 +36,7 @@ export default function OfflineSetup({
   onRetry,
   dismissLabel,
   onAbort,
+  languageStep,
 }: Props) {
   const insets = useSafeAreaInsets();
 
@@ -118,6 +121,16 @@ export default function OfflineSetup({
 
             <Text style={styles.title}>{title ?? t('download.title')}</Text>
             <Text style={styles.subtitle}>{subtitle ?? t('download.subtitle')}</Text>
+
+            {languageStep ? (
+              <Text style={styles.languageStep} testID="offline-setup-language-step">
+                {t('download.languageOf', {
+                  x: languageStep.index,
+                  n: languageStep.total,
+                  name: languageStep.name,
+                })}
+              </Text>
+            ) : null}
 
             <View style={styles.progressArea}>
               <View style={styles.track}>
@@ -206,6 +219,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 8,
+  },
+  languageStep: {
+    fontSize: 17,
+    fontFamily: Fonts.bodyBold,
+    color: Colors.text,
+    textAlign: 'center',
+    marginBottom: 12,
   },
   progressArea: {
     width: '100%',

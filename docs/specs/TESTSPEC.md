@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.74 (§3.31 and §10.21 cover the "Connect to the internet to see more languages" line, issue 4) · **Last updated:** 2026-12-17
-**Trace targets:** PRD v1.42 · DEVSPEC v2.68 · UISPEC v1.42
+**Status:** v1.76 (new §3.33 for the language tick list and save plan, and §10.23 phone results for the tick list, "Your child plays in" and the engine core copied between languages) · **Last updated:** 2026-12-21
+**Trace targets:** PRD v1.43 · DEVSPEC v2.69 · UISPEC v1.43
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -342,11 +342,11 @@ only `text.json`). Runs under `npm test` and CI in well under a second.
 
 ### 3.8 `lib/useSuggestedLanguages.ts`
 
-**Scope: app.** Two layers. `lib/__tests__/suggestedLanguages.test.ts` (4 tests) runs in `npm test` and CI: a language listed under its display name (`Zulu`, `Setswana`, `Swahili`) is still suggested and comes back in the list's spelling; `suggested` and `others` never overlap and together cover the list; a list that uses tagIds keeps working; with no known region there are no suggestions and every language is in `others` once. The fuller harness below is run by hand with `node scripts/test-suggested-languages.js`; it is not part of `npm test` or CI.
+**Scope: app.** Two layers. `lib/__tests__/suggestedLanguages.test.ts` (12 tests) runs in `npm test` and CI: a language listed under its display name (`Zulu`, `Setswana`, `Swahili`) is still suggested and comes back in the list's spelling; `suggested` and `others` never overlap and together cover the list; a list that uses tagIds keeps working; with no known country the phone's language alone is suggested, and with an unsupported phone language too there are no suggestions and every language is in `others` once. Issue 53 cases: the phone's language is first (Swahili ahead of the ZA list); an English phone in ZA gets South African English first; an unsupported phone language adds nothing; region ZA-EC gives exactly isiXhosa, South African English, Afrikaans, Sesotho; an unknown region falls back to the country list; web hides suggestions. The fuller harness below is run by hand with `node scripts/test-suggested-languages.js`; it is not part of `npm test` or CI.
 
 Test harness: `scripts/test-suggested-languages.js` calls the pure
-`computeSuggestedLanguages` with synthetic `(availableTagIds, region,
-deviceLanguageCodes, { isWeb })` tuples — no React, no
+`computeSuggestedLanguages` with synthetic `(availableTagIds, country,
+deviceLanguageCodes, { isWeb, region })` tuples — no React, no
 `expo-localization`. Required contract:
 
 - **Regional-English override** (e.g. en-ZA): when the device speaks
@@ -356,17 +356,20 @@ deviceLanguageCodes, { isWeb })` tuples — no React, no
 - **Country seed** (e.g. en-ZA): the country's `countries[region]`
   list contributes the rest of the shortlist in order (e.g. `zulu`,
   `isixhosa`, `afrikaans` for ZA).
-- **Device-language prepend**: a device-preferred internal code that
-  isn't already in the shortlist is unshifted to the front, except
-  plain `english` is skipped when a regional English pack was just
-  promoted.
+- **Phone language first**: the phone's interface language
+  (`deviceLanguageCodes[0]`) is at position 0 when the list offers it
+  (for example Arabic first for an Arabic phone in France); the other
+  phone languages are not prepended. Region case: IN with region `IN-TN`
+  starts with the Tamil Nadu list.
 - **Plain English when no regional override** (e.g. en-US): shortlist
   contains plain `english`.
 - **Non-English device language** (e.g. hi-IN, sw-KE, pt-BR via
   `bcp47ToInternal["pt-br"] = "brazilianportuguese"`): the mapped
   pack appears in `suggested`.
-- **Hide-when-no-region**: when `region` is null OR `countries[region]`
-  is missing OR `isWeb === true`, `hideSuggestions === true`,
+- **Unknown country**: the phone's language alone is suggested when the
+  list offers it (Spanish for an unknown country).
+- **Hide**: when `isWeb === true`, or the country is unknown and the
+  phone's language is not offered, `hideSuggestions === true`,
   `suggested === []`, and `others` equals the full input sorted
   alphabetically.
 - **Dedup**: any name in `suggested` does NOT appear in `others`.
@@ -575,9 +578,16 @@ file was deleted with the code.
 
 **Scope: app.**
 
-- A complete version-4 snapshot round-trips `{version, primary,
-  secondary, childSlot}`; malformed JSON and unsupported versions are
-  rejected. Version 3 upgrades through the delivery/source resolver.
+- A complete version-5 snapshot round-trips `{version, primary,
+  secondary, tertiary, childSlot}`; malformed JSON and unsupported
+  versions are rejected. Version 4 upgrades to 5 with `tertiary: null`;
+  version 3 upgrades through the delivery/source resolver. Third-slot
+  cases (issue 52): a v5 snapshot with a tertiary and `childSlot:
+  'tertiary'` round-trips; a v4 snapshot naming `'tertiary'` is
+  rejected; `childSlot: 'tertiary'` with no tertiary falls back to
+  primary; an interrupted tertiary replacement is restored from the
+  journal; `matchingManifestSlotKind` finds the tertiary; refresh lists
+  the tertiary; clearing the third slot asks "Remove third language?".
 - `migrateSlotSelection` refreshes stable identity, display/type/language
   metadata from the current listing, preserves valid saved
   delivery/source, falls back through remembered language/display name,
@@ -586,7 +596,7 @@ file was deleted with the code.
   ignored.
 - AppContext hydration scenarios assert precedence in this order: on a
   fresh install the configured baked preload role; otherwise the
-  persisted v4 snapshot; then legacy manifest-selection keys; finally a
+  persisted v5 (or upgraded v4) snapshot; then legacy manifest-selection keys; finally a
   legacy language-string fallback. Runtime does not resolve configured
   display names: the fresh-install selection comes from baked index role
   metadata.
@@ -990,7 +1000,7 @@ One entry per file in `lib/__tests__/`; the number is its test count on
 
 ### 3.31 Listing retry after an offline start (`lib/__tests__/listingRetry.test.ts`; DEVSPEC §14, §6A.1) [auto]
 
-**Scope: app.** Issue 4. 23 tests.
+**Scope: app.** Issue 4 and issue 56. 27 tests.
 
 - `manifestListingRetryDecision` returns `retry` after an offline first
   launch (listing `error` and `isOfflineFallback`), for a failed listing
@@ -1014,6 +1024,63 @@ One entry per file in `lib/__tests__/`; the number is its test count on
   error belongs to the other bucket, and in Server-Free Mode.
 - `i18n.test.ts` covers the new `lang.connectForMore` string in all seven
   tables, within the S8.8 length rules.
+- `shouldPollFirstOpenConnection` (issue 56, DEVSPEC §5.1): true while the
+  onboarding offline pause is shown, the app is active, Server-Free Mode
+  is off and the listing is not ready; false once the listing is ready, in
+  the background, in Server-Free Mode, and when the pause is not shown.
+  `FIRST_OPEN_CONNECT_POLL_MS` is 5 000.
+
+### 3.32 Country, region and `?manifests=` links (`countryDetection.test.ts`, `deepLinkManifests.test.ts`; DEVSPEC §5.4, §6A.1) [auto]
+
+**Scope: app.** Issues 52, 54 and 55. 39 tests.
+
+- `countryForTimeZone`: `Africa/Johannesburg` → ZA, `Africa/Lagos` → NG,
+  `Asia/Kolkata` and the legacy `Asia/Calcutta` → IN, `Africa/Nairobi` →
+  KE, `America/New_York` → US; `GMT+1` and null → null; every zone in the
+  table maps to a two-letter code.
+- `guessCountry`: a region the parent chose wins over the time zone
+  (`en-ZA` in `Asia/Calcutta` is ZA; `ta-IN` in `Africa/Johannesburg` is
+  IN); a factory region loses to the time zone (`US` in
+  `Africa/Johannesburg` is ZA, `en-GB` in `Africa/Lagos` is NG, `fr-FR` in
+  `Africa/Dakar` is SN); any locale region is used when the zone (`UTC`)
+  gives no country; neither → `{country: null,
+  source: null}`.
+- `guessRegion`: the first phone language tied to a region names it
+  (`tamil` in IN → `IN-TN`, `isixhosa` in ZA → `ZA-EC`, `hausa` in NG →
+  `NG-NORTH`); a language spoken across regions (`hindi`, `english`), a
+  country with no region lists (KE) or no country → null.
+- Data (issue 54): every code in `countries`, `regions`,
+  `regionalEnglishByCountry` and `bcp47ToInternal` exists in
+  `assets/standalone-games/languages.json`; IN, NG and ZA have region
+  lists; every region list's country has a country list; every
+  `regionByLanguage` entry points at a region of that country; no list
+  repeats a code.
+- `parseDeepLinkManifestIds`: one, two and three comma-separated IDs in
+  order; at most three, blanks and repeats dropped; a repeated parameter
+  is read like a list; no parameter, or only `?lang=`, → [].
+- `planDeepLinkManifestSlots`: one, two and three known IDs fill primary,
+  secondary and tertiary in order; an unknown ID is skipped and the later
+  ones move up; a non-language manifest counts as unknown; all unknown →
+  []; a manifest baked into the APK from the same bucket uses the baked
+  copy.
+- `decideDeepLinkManifests`: `none` with no IDs; `wait` while the listing
+  is loading or failed, or belongs to the other bucket; `install` with a
+  plan; `fallback` when no ID is known.
+
+### 3.33 Language tick list and save plan (`lib/__tests__/languageChoices.test.ts`; DEVSPEC §5.1, §11.1, §14.1) [auto]
+
+**Scope: app.** 12 tests.
+
+- `toggleLanguageChoice`: at most three (`MAX_CHOSEN_LANGUAGES`); taps add
+  in order and a second tap removes; a fourth language is ignored; a
+  pre-loaded and a downloaded copy of the same manifest are different
+  choices (`sameSelection` compares manifest ID, source and delivery).
+- `choicesFromSlots`: the slots give the ticked list, first slot first.
+- `planLanguageSave`: nothing changed gives no steps; adding fills the next
+  empty slot with nothing removed; adding two fills both slots in tick
+  order; removing the second moves the third up (set before cleared);
+  removing the first moves the others up; replacing the second moves the
+  third up and puts the new one last; an empty list changes nothing.
 
 ## 4. Native module tests [not automated]
 
@@ -1055,10 +1122,10 @@ with the relevant `AppContext` mock and assert the initial step.
 - **Auto path:** with a committed baked PRIMARY choice and no deep link,
   assert the language screen is never rendered and the journey is shown
   with no download.
-- **Language choice → journey handoff** (DEVSPEC §5.1/§5.4): tap a
-  language that is not pre-loaded; assert the "Download this language?"
-  alert, then on Download that `replaceManifestSlot('primary', …)` is
-  awaited behind the `OfflineSetup` overlay and the step becomes `journey`
+- **Language choice → journey handoff** (DEVSPEC §5.1/§5.4): tick
+  languages that are not pre-loaded and tap "Continue"; assert no alert
+  when online, then that `replaceManifestSlot` is awaited for each ticked
+  slot, Primary first, behind the `OfflineSetup` overlay and the step becomes `journey`
   only after it resolves. A rejection returns to the language screen with
   the error shown; an abort returns there with no error.
 - **One language only:** assert the onboarding language screen has no
@@ -1183,9 +1250,9 @@ No browser test tool is installed. Intended coverage on the Expo web build:
 ### 6.1 Onboarding (web)
 
 - Fresh storage → `/onboarding` is the first route, showing the language
-  screen ("Choose a language"); web never presets a language.
-- Tap a language and confirm "Download"; the progress overlay shows, then
-  the Choose Avatar screen. No second-language choice is offered.
+  screen ("Choose languages"); web never presets a language.
+- Tick a language and tap "Continue"; the progress overlay shows with no
+  question, then the Choose Avatar screen.
 - **Journey → profile**: pick an avatar → "Ready to play" lands on the
   profile screen.
 
@@ -1207,8 +1274,8 @@ No browser test tool is installed. Intended coverage on the Expo web build:
 
 ### 6.4 Settings
 
-- Change the first language → confirm Alert → on confirm, manifest
-  filtering changes.
+- Languages → untick one, tick another, Save → "Remove languages?" →
+  on Remove, manifest filtering changes.
 - Developer PIN: typing `314159` reveals the toggles; `111111` does not.
 - Block Outside Traffic toggle is OFF by default and persists across
   reload once toggled ON.
@@ -1334,21 +1401,18 @@ separate `docs/release/checklist-<version>.md` file.
       a build with **no** baked PRIMARY role → the language screen opens
       with that language's row marked; nothing downloads until the parent
       taps a language and confirms.
-- [ ] On the language screen, tapping a language that is not pre-loaded
-      asks "Download this language?"; Download shows the "Getting ready"
-      overlay and then the Choose Avatar screen. Cancel stays on
-      the language screen. Offline, the same tap says an internet
-      connection is required.
+- [ ] On the language screen, tick up to three languages that are not
+      pre-loaded and tap "Continue": no question, the "Getting ready"
+      overlay, then the Choose Avatar screen. Offline, "Continue" says
+      "No internet" and the ticks stay.
 - [ ] "Suggested" languages appear first with the device's region in the
       rationale line; "See all languages" reveals the rest without
       duplicating the shortlist. On a device with no region the list is
       alphabetical with no rationale line.
-- [ ] Settings → First language and Second language open the **same
-      screen** full-screen with a back arrow and the matching title; the
-      second-language screen has "None" at the top and leaves out the
-      first language.
-      Back changes nothing; choosing a language closes it and asks to
-      confirm the replacement.
+- [ ] Settings → Languages opens the **same screen** full-screen with a
+      back arrow, the title "Languages", the chosen languages ticked and
+      "Save". Back changes nothing; Save asks only when a language is
+      removed.
 - [ ] No device and no connection: the offline pause appears and "Try
       again" proceeds once online; relaunching restarts onboarding.
 - [ ] There is no Daily Reminder screen and no notification-permission
@@ -2228,14 +2292,91 @@ off. Watch the App Log for `[manifestListing] automatic retry`.
 - [ ] Server-Free Mode on (Developer settings), offline: no automatic
       retry appears in the App Log.
 
+### 10.22 Onboarding and language selection for 2.0 (issues 52–57)
+
+**Scope: app.** Run on 2026-12-21 on a Redmi 23129RN51H (Android 16,
+locale `en-IN`, time zone `Asia/Calcutta`); all passed. Branch
+`feat/2.0-onboarding-language`. DEVSPEC §5.1,
+§5.4, §6A, §14.1; UISPEC S1, S1.1, S3.1, S6.1. Release build of the branch
+(`npm run android:release`) with no baked first language (the test build
+emptied `manifests` in `assets/bundled-content/index.json`, issue 60 is
+separate), app data cleared before each first-open case. Manifest IDs from
+the PUBLIC listing: Zulu `812b07c0-11be-4f17-9767-80d90f1c6be0`, isiXhosa
+`89111942-fc51-4013-869d-a181d382eedf`, Afrikaans
+`63b08dc1-2027-4c97-92dc-68068dcc1dc8`. Open a link with
+`adb shell am start -a android.intent.action.VIEW -d "curiouslearningparent://?manifests=<ids>"`.
+
+- [x] First open, online, no link: the language screen shows "Suggested
+      for you" with the phone's language first, then its country's list.
+      Seen: Indian English, Hindi, Bangla, Gujarati, Kannada, Marathi,
+      Punjabi, Tamil…
+- [x] First open with three IDs: no language screen, the download screen,
+      then Choose a picture; Settings shows the three languages as First,
+      Second and Third; the child home globe lists all three. (Settings
+      rows and globe superseded by §10.23.) Seen: Zulu,
+      isiXhosa, Afrikaans installed in that order (about 2½ minutes on
+      Wi-Fi); choosing Afrikaans in the popup shows its games and is kept
+      after a restart; Parent home shows Letters and Books rows for all
+      three.
+- [x] First open with one unknown and one known ID: only the known one is
+      installed, as the first language (isiXhosa).
+- [x] First open with only unknown IDs: the language screen with its
+      shortlist; nothing downloads.
+- [x] First open offline (aeroplane mode): "Please connect to the
+      internet" with the "We will carry on…" line; turning the network on
+      opens the language screen with no tap. Seen: 9 s after aeroplane
+      mode was turned off, including the time Wi-Fi took to reconnect.
+- [x] First open offline with a three-ID link: the same pause; when the
+      network returns the three languages install without a tap. Seen:
+      the install started 8 s after aeroplane mode was turned off.
+- [x] Settings → Third language → None: "Remove third language?"; the
+      third row then shows "None", "Games and books" goes from 3 of 3 to
+      2 of 2, and the child, who was on the third language, is back on
+      the first. (Superseded by §10.23: the Third language row is now part
+      of the one Languages row.)
+- [x] Layout of the offline pause: the title, both lines and the "Try
+      again" button are centred and the button's text is not cut off
+      (fixed in this branch: the title was left-aligned and the button
+      had no side padding).
+
+### 10.23 Language tick list, "Your child plays in" and faster later languages
+
+**Scope: app.** Run on 2026-12-21 on the same Redmi 23129RN51H, Wi-Fi, a
+release build of `feat/2.0-onboarding-language` with no baked first
+language (same test-build trick as §10.22), app data cleared first.
+DEVSPEC §5.1, §6.5, §11.1; UISPEC S1.1, S3, S5, S6.1. All passed.
+
+- [x] The language screen reads "Choose languages" / "Choose up to 3
+      languages your child will learn in." with an empty tick on each row
+      and "Continue" at the bottom.
+- [x] Ticking Indian English, Hindi and Kannada numbers them 1, 2, 3; the
+      other rows grey out and a tap on Gujarati ticks nothing.
+- [x] "Continue" online asks nothing: "Getting ready" downloads all three,
+      then Choose a picture. Seen: about 15 minutes on Wi-Fi, nearly all
+      for Hindi, which has 15 games and books (14 books with their own
+      packs, and Feed The Monster); the others have 1 each.
+- [x] The third language's engine core was copied, not downloaded: log
+      `[PackDownload] core copied from another language: 168/169 files`;
+      Kannada took 23 s from start to commit.
+- [x] Child home has no globe button and names the active language.
+- [x] Settings shows "LANGUAGES: Indian English, Hindi, Kannada" and
+      "YOUR CHILD PLAYS IN" with the three, Indian English selected;
+      tapping Hindi selects it at once.
+- [x] Languages sheet: the three are ticked in order with "Save"; unticking
+      Kannada and ticking Tamil, then Save, asks "Remove languages?";
+      Remove installs Tamil in 16 s (core copied, 168/169 files) and the
+      row reads "Indian English, Hindi, Tamil"; Hindi stays selected for
+      the child. "Games and books" read 16 of 17 straight after the save
+      and 17 of 17 when Settings was opened again.
+
 ## 11. Validation criteria
 
 **Scope: app.**
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (50 suites, 460 tests on
-   2026-12-07), with `npm run verify:lockfile`, `npm run verify:install` and
+1. The client suite is green: `npm test` (54 suites, 552 tests on
+   2026-12-21), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
 2. (Removed 2026-11-30: the CMS server suite of the source repository.)
@@ -2361,3 +2502,5 @@ the change log of every doc they touch.
 - 2026-12-15 — Claude Code — Bump to v1.72: new §10.20 iOS build and device pass: the EAS pre-install script checks (Android and iOS Firebase files, the plist bundle ID check), run by hand and passed; the iPhone checks (Expo Go, EAS production build, TestFlight, WebView games, Rive, scanner, Firebase, Crashlytics, SKAdNetwork) are open; the Expo Go run found games and books not loading, and the retest after the iOS read-access fix is open; trace targets PRD v1.42, DEVSPEC v2.66 (issue 43).
 - 2026-12-16 — Claude — Bump to v1.73: new §3.31 unit tests for the listing retry rule and back-off controller (`lib/__tests__/listingRetry.test.ts`, 19 tests) and new open §10.21 device check (first launch in aeroplane mode, then the network returns); client run 51 suites, 479 tests; trace target DEVSPEC v2.67 (issue 4).
 - 2026-12-17 — Claude — Bump to v1.74: §3.31 adds the `shouldShowConnectForMoreLanguages` cases and the `lang.connectForMore` string (23 tests in `listingRetry.test.ts`); §10.21 checks the "Connect to the internet to see more languages" line offline and that it goes when the network returns; client run 51 suites, 483 tests; trace targets DEVSPEC v2.68, UISPEC v1.42 (issue 4).
+- 2026-12-21 — Ashwin Nair — Bump to v1.75: §3.8 covers the new shortlist order (phone language first, region or country list); §3.14 covers slot snapshot version 5 and the third slot; §3.31 adds `shouldPollFirstOpenConnection`; new §3.32 covers country and region detection and the `?manifests=` link helpers; new §10.22 device checks for issues 52–57, run on an Android 16 phone and passed.
+- 2026-12-21 — Ashwin Nair — Bump to v1.76: new §3.33 for `languageChoices.test.ts` (12 tests: ticking up to three languages and turning the ticked list into slot changes); §5, §6.1, §6.4 and §10 describe the tick list with Continue or Save and no download question; new §10.23 records the phone pass for the tick list, "Your child plays in", the removed home-screen switch and the engine core copied between languages; §11 counts 54 suites and 549 tests.

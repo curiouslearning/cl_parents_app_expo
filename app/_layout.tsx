@@ -178,6 +178,7 @@ function RootLayoutNav() {
     offlineProgress,
     cancelManifestSlotReplacement,
     isManifestSlotReplacementActive,
+    languageInstallStep,
   } = useAppContext();
   // Onboarding shows its own OfflineSetup overlay for the language download
   // (DEVSPEC §5.5), so suppress the global progress modal on that route.
@@ -193,6 +194,7 @@ function RootLayoutNav() {
       <OfflineSetup
         visible={isSettingUpOffline && !onOnboarding}
         progress={offlineProgress}
+        languageStep={languageInstallStep}
         onAbort={
           isManifestSlotReplacementActive
             ? cancelManifestSlotReplacement
