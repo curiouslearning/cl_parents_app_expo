@@ -39,6 +39,11 @@ import {
   type OnboardingManifestReadiness,
 } from '@/lib/onboardingManifestPicker';
 import { isPackDownloadAbortError } from '@/lib/packDownload';
+import {
+  decideDeepLinkManifests,
+  parseDeepLinkManifestIds,
+  type DeepLinkSlotPlan,
+} from '@/lib/deepLinkManifests';
 import OnboardingJourney from '@/components/OnboardingJourney';
 import LanguageSelect from '@/components/LanguageSelect';
 import {
@@ -164,11 +169,14 @@ export default function OnboardingScreen() {
   const webBottomInset = Platform.OS === 'web' ? 34 : 0;
 
   // ── Default or deep-link language? ───────────────────────────────────────
-  // A deep link can preselect the onboarding language via `?lang=` on the URL
-  // that opened the app, e.g. `curiousreader://onboarding?lang=English`. It is
-  // matched against the loaded manifest and wins over the build-time preload:
-  // the language screen shows with that row selected. `?secondary=` is parsed
-  // and ignored. Only a committed baked Primary, with no deep link, skips the
+  // A deep link can name the onboarding languages in two ways (DEVSPEC §5.4):
+  // - `?manifests=<id1>,<id2>,<id3>` (issue #52): one to three language
+  //   manifest IDs, installed on first open with no language screen and no
+  //   confirmation (primary, secondary, tertiary slot in that order).
+  // - `?lang=<name>`: preselects one row on the language screen; the parent
+  //   still taps to confirm the download.
+  // Either wins over the build-time preload. `?secondary=` is parsed and
+  // ignored. Only a committed baked Primary, with no deep link, skips the
   // language screen (no download).
   const liveIncomingUrl = Linking.useURL();
   const [initialIncomingUrl, setInitialIncomingUrl] = useState<string | null>(
@@ -194,7 +202,12 @@ export default function OnboardingScreen() {
     };
   }, []);
   const deepLinkLangs = useMemo(() => {
-    if (!incomingUrl) return { primary: null as string | null, secondary: null as string | null };
+    const none = {
+      primary: null as string | null,
+      secondary: null as string | null,
+      manifestIds: [] as string[],
+    };
+    if (!incomingUrl) return none;
     try {
       const { queryParams } = Linking.parse(incomingUrl);
       const first = (v: unknown): string | null =>
@@ -202,11 +215,31 @@ export default function OnboardingScreen() {
       return {
         primary: first(queryParams?.lang),
         secondary: first(queryParams?.secondary),
+        manifestIds: parseDeepLinkManifestIds(queryParams),
       };
     } catch {
-      return { primary: null, secondary: null };
+      return none;
     }
   }, [incomingUrl]);
+  const deepLinkManifestDecision = useMemo(
+    () =>
+      decideDeepLinkManifests({
+        ids: deepLinkLangs.manifestIds,
+        listingStatus: manifestListing.status,
+        listingSource: manifestListing.source,
+        activeSource: activeContentSource,
+        listing: availableManifests,
+        preloaded: preloadedManifestChoices,
+      }),
+    [
+      activeContentSource,
+      availableManifests,
+      deepLinkLangs.manifestIds,
+      manifestListing.source,
+      manifestListing.status,
+      preloadedManifestChoices,
+    ],
+  );
 
   // A coach link that led to this install can also name the language
   // (DEVSPEC §7D.6). It arrives through the Play install referrer, as a
@@ -275,6 +308,70 @@ export default function OnboardingScreen() {
     setDidFail(false);
     setStep('journey');
   }, []);
+
+  // ── Deep-link install (issue #52) ─────────────────────────────────────────
+  // Install the languages a `?manifests=` link names, one slot after another,
+  // behind the "Getting ready" overlay, then go on to the journey. A failed
+  // or cancelled primary download returns to the language screen with the
+  // error, as a tapped language does. A failed second or third language does
+  // not stop onboarding: the parent can add it later in Settings.
+  const [deepLinkInstalling, setDeepLinkInstalling] = useState(false);
+  const [deepLinkInstallStarted, setDeepLinkInstallStarted] = useState(false);
+  const installLanguagePlan = useCallback(
+    async (plan: DeepLinkSlotPlan[]) => {
+      setDeepLinkInstallStarted(true);
+      setDeepLinkInstalling(true);
+      setIsStarting(true);
+      setDownloadError(null);
+      setDidFail(false);
+      try {
+        for (const { kind, selection } of plan) {
+          try {
+            await replaceManifestSlot(kind, selection);
+          } catch (error) {
+            if (kind === 'primary') throw error;
+            console.warn(
+              `[onboarding] ${kind} language "${selection.displayName}" failed`,
+              error,
+            );
+          }
+        }
+        enterJourney();
+      } catch (error) {
+        if (!isPackDownloadAbortError(error)) {
+          setDownloadError(error instanceof Error ? error.message : String(error));
+          setDidFail(true);
+        }
+        setStep('primary');
+      } finally {
+        setIsStarting(false);
+        setDeepLinkInstalling(false);
+      }
+    },
+    [enterJourney, replaceManifestSlot],
+  );
+  useEffect(() => {
+    if (deepLinkInstallStarted) return;
+    if (isOnboarded || step !== 'primary' || isLoading || !initialUrlChecked) return;
+    if (isStarting || deepLinkManifestDecision.action !== 'install') return;
+    void installLanguagePlan(deepLinkManifestDecision.plan);
+  }, [
+    deepLinkInstallStarted,
+    deepLinkManifestDecision,
+    initialUrlChecked,
+    installLanguagePlan,
+    isLoading,
+    isOnboarded,
+    isStarting,
+    step,
+  ]);
+  // While a `?manifests=` link waits for the listing, or its install is about
+  // to start, keep the language screen back.
+  const deepLinkPending =
+    !isOnboarded &&
+    !deepLinkInstallStarted &&
+    (deepLinkManifestDecision.action === 'wait' ||
+      deepLinkManifestDecision.action === 'install');
 
   const acquirePrimary = useCallback(
     async (selection: ManifestSlotSelection) => {
@@ -362,7 +459,8 @@ export default function OnboardingScreen() {
         hasCommittedPrimary: hasCommittedPrimarySelection,
         currentPrimary: primaryManifest,
         preloaded: preloadedManifestChoices,
-        deepLinkedLanguage: deepLinkedPrimary,
+        deepLinkedLanguage:
+          deepLinkedPrimary ?? deepLinkLangs.manifestIds[0] ?? null,
       })
     ) return;
     autoStartedRef.current = true;
@@ -370,6 +468,7 @@ export default function OnboardingScreen() {
   }, [
     enterJourney,
     deepLinkedPrimary,
+    deepLinkLangs.manifestIds,
     hasCommittedPrimarySelection,
     initialUrlChecked,
     isLoading,
@@ -409,10 +508,28 @@ export default function OnboardingScreen() {
   // EXCEPTION: when the default primary language is fully baked into the
   // APK, onboarding proceeds fully offline (the auto-start effect above
   // handles it) — don't pause.
+  // A `?manifests=` deep link is being installed: no language screen, only
+  // the "Getting ready" progress (issue #52).
+  if (step !== 'journey' && deepLinkInstalling) {
+    return (
+      <View style={styles.container} testID="onboarding-deep-link-install">
+        <StatusBar style="dark" />
+        <OfflineSetup
+          visible
+          title={t('lang.gettingReady')}
+          subtitle={t('lang.gettingReadyBody')}
+          progress={offlineProgress}
+          onAbort={cancelManifestSlotReplacement}
+        />
+      </View>
+    );
+  }
+
   if (
     step !== 'journey' &&
     (isLoading ||
       waitingForReferrer ||
+      deepLinkPending ||
       (languages.length === 0 && preloadedManifestChoices.length === 0) ||
       (isOfflineFallback && preloadedManifestChoices.length === 0))
   ) {

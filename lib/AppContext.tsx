@@ -43,6 +43,9 @@ import {
   selectionLabel,
   sharesRetainedLanguageFiles,
   stampSlotApps,
+  isManifestSlotKind,
+  MANIFEST_SLOT_KINDS,
+  type ManifestSlotKind,
   type ManifestSlotSelection,
   type VersionedManifestPersistence,
   type SlotReplacementJournal,
@@ -286,7 +289,7 @@ function parseSlotReplacementJournal(
     if (
       value.version !== 1 ||
       (value.state !== 'acquiring' && value.state !== 'ready') ||
-      (value.kind !== 'primary' && value.kind !== 'secondary') ||
+      !isManifestSlotKind(value.kind) ||
       !value.backup ||
       typeof value.backup.rootPath !== 'string' ||
       !Array.isArray(value.backup.entries)
@@ -402,8 +405,10 @@ interface AppContextValue {
   secondaryLanguage: string | null;
   setSecondaryLanguage: (lang: string | null) => void;
   setSelectedLanguage: (lang: string) => void;
-  selectedLanguageSlot: 'primary' | 'secondary';
-  setSelectedLanguageSlot: (slot: 'primary' | 'secondary') => void;
+  /** The third language (DEVSPEC §14.1), or null. */
+  tertiaryLanguage: string | null;
+  selectedLanguageSlot: ManifestSlotKind;
+  setSelectedLanguageSlot: (slot: ManifestSlotKind) => void;
   refresh: () => Promise<void>;
   manifestVersion: string;
   cachedAppIds: Set<number>;
@@ -436,12 +441,14 @@ interface AppContextValue {
   retryManifestListing: () => void;
   primaryManifest: ManifestSlotSelection | null;
   secondaryManifest: ManifestSlotSelection | null;
+  tertiaryManifest: ManifestSlotSelection | null;
   primaryManifestApps: WebApp[];
   secondaryManifestApps: WebApp[];
+  tertiaryManifestApps: WebApp[];
   setPrimaryManifest: (selection: ManifestSlotSelection) => Promise<void>;
   setSecondaryManifest: (selection: ManifestSlotSelection | null) => Promise<void>;
   replaceManifestSlot: (
-    kind: 'primary' | 'secondary',
+    kind: ManifestSlotKind,
     selection: ManifestSlotSelection | null,
   ) => Promise<void>;
   cancelManifestSlotReplacement: () => void;
@@ -449,7 +456,7 @@ interface AppContextValue {
   hasCommittedPrimarySelection: boolean;
   isManifestSlotReplacementActive: boolean;
   downloadForManifestSlot: (
-    kind: 'primary' | 'secondary',
+    kind: ManifestSlotKind,
     phase?: ContentPhase,
   ) => Promise<void>;
   // Developer-only reveal flag; alternate manifests still replace one slot.
@@ -558,6 +565,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [secondaryManifest, setSecondaryManifestState] = useState<ManifestSlotSelection | null>(null);
   const [primaryManifestApps, setPrimaryManifestApps] = useState<WebApp[]>([]);
   const [secondaryManifestApps, setSecondaryManifestApps] = useState<WebApp[]>([]);
+  const [tertiaryManifest, setTertiaryManifestState] = useState<ManifestSlotSelection | null>(null);
+  const [tertiaryManifestApps, setTertiaryManifestApps] = useState<WebApp[]>([]);
   // Server-Free Mode (default OFF): when on, suppress every call to the
   // content server and run entirely from cache / bundled (APK-baked) content. Mirrors the
   // module-level flag in lib/serverFreeMode.ts so non-React code can read it.
@@ -567,8 +576,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [useCmsBucket, setUseCmsBucketState] = useState<boolean>(false);
   const [primaryLanguage, setPrimaryLanguageState] = useState<string>('English - US');
   const [secondaryLanguage, setSecondaryLanguageState] = useState<string | null>(null);
+  const [tertiaryLanguage, setTertiaryLanguageState] = useState<string | null>(null);
   const [selectedLanguageSlot, setSelectedLanguageSlotState] =
-    useState<'primary' | 'secondary'>('primary');
+    useState<ManifestSlotKind>('primary');
   const [isOnboarded, setIsOnboarded] = useState<boolean>(false);
   const [hasCommittedPrimarySelection, setHasCommittedPrimarySelection] =
     useState(false);
@@ -621,7 +631,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [locallyAvailableAppIds, setLocallyAvailableAppIds] = useState<Set<number>>(new Set());
 
   const setupInProgressRef = useRef(false);
-  const childLangSlotRef = useRef<'primary' | 'secondary'>('primary');
+  const childLangSlotRef = useRef<ManifestSlotKind>('primary');
   const sessionStartRef = useRef<number>(Date.now());
   const activeAppIdRef = useRef<number | null>(null);
   const activeAppTitleRef = useRef<string>('');
@@ -1350,8 +1360,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const manifestListingRequestRef = useRef(0);
   const primaryManifestRef = useRef<ManifestSlotSelection | null>(null);
   const secondaryManifestRef = useRef<ManifestSlotSelection | null>(null);
+  const tertiaryManifestRef = useRef<ManifestSlotSelection | null>(null);
   const primaryManifestAppsRef = useRef<WebApp[]>([]);
   const secondaryManifestAppsRef = useRef<WebApp[]>([]);
+  const tertiaryManifestAppsRef = useRef<WebApp[]>([]);
+  // Slot lookups by kind (DEVSPEC §14.1: primary, secondary, tertiary).
+  // Stable callbacks over the refs, so effects can read any slot by kind.
+  const getSlotSelection = useCallback(
+    (kind: ManifestSlotKind): ManifestSlotSelection | null =>
+      kind === 'primary'
+        ? primaryManifestRef.current
+        : kind === 'secondary'
+          ? secondaryManifestRef.current
+          : tertiaryManifestRef.current,
+    [],
+  );
+  const getSlotApps = useCallback(
+    (kind: ManifestSlotKind): WebApp[] =>
+      kind === 'primary'
+        ? primaryManifestAppsRef.current
+        : kind === 'secondary'
+          ? secondaryManifestAppsRef.current
+          : tertiaryManifestAppsRef.current,
+    [],
+  );
+  const setSlotAppsRef = useCallback((kind: ManifestSlotKind, apps: WebApp[]) => {
+    if (kind === 'primary') primaryManifestAppsRef.current = apps;
+    else if (kind === 'secondary') secondaryManifestAppsRef.current = apps;
+    else tertiaryManifestAppsRef.current = apps;
+  }, []);
+  /** Every slot's apps together. */
+  const allSlotApps = useCallback(
+    (): WebApp[] =>
+      combineManifestSlotApps(
+        primaryManifestAppsRef.current,
+        secondaryManifestAppsRef.current,
+        tertiaryManifestAppsRef.current,
+      ),
+    [],
+  );
+  /** The slot the child plays in, falling back to primary when it is empty. */
+  const childSlotKind = useCallback((): ManifestSlotKind => {
+    const kind = childLangSlotRef.current;
+    return kind !== 'primary' && !getSlotSelection(kind) ? 'primary' : kind;
+  }, [getSlotSelection]);
   const globalManifestAppsRef = useRef<WebApp[]>([]);
   const releaseReplacedManifestAppsRef = useRef<
     (previous: WebApp[], retained: WebApp[]) => Promise<void>
@@ -1359,10 +1411,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const replacementManifestIsReadyRef = useRef<
     (apps: WebApp[]) => Promise<boolean>
   >(async () => false);
-  const pendingReplacedAppsRef = useRef<{
-    primary: WebApp[];
-    secondary: WebApp[];
-  }>({ primary: [], secondary: [] });
+  const pendingReplacedAppsRef = useRef<Record<ManifestSlotKind, WebApp[]>>({
+    primary: [],
+    secondary: [],
+    tertiary: [],
+  });
   // Keeps the global OfflineSetup modal open across the whole Settings
   // replacement transaction, including manifest resolution, verification,
   // persistence, and old-content cleanup.
@@ -1374,7 +1427,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   type PersistedManifestSlots = {
     primary: ManifestSlotSelection;
     secondary: ManifestSlotSelection | null;
-    childSlot: 'primary' | 'secondary';
+    tertiary: ManifestSlotSelection | null;
+    childSlot: ManifestSlotKind;
   };
   const manifestPersistenceWriterRef = useRef<
     ((snapshot: VersionedManifestPersistence<PersistedManifestSlots>) => Promise<void>) | null
@@ -1384,7 +1438,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       write: async ({ value }) => {
         await AsyncStorage.setItem(
           MANIFEST_SLOTS_SNAPSHOT_KEY,
-          JSON.stringify({ version: 4, ...value }),
+          JSON.stringify({ version: 5, ...value }),
         );
       },
       current: () => ({
@@ -1399,21 +1453,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
               activeContentSource(),
             ),
           secondary: secondaryManifestRef.current,
+          tertiary: tertiaryManifestRef.current,
           childSlot: childLangSlotRef.current,
         },
       }),
     });
   }
+  // `tertiary` defaults to the slot as it stands: callers that change only
+  // the first two slots need not name it.
   const persistManifestSlots = useCallback(
     (
       generation: number,
       primary: ManifestSlotSelection,
       secondary: ManifestSlotSelection | null,
-      childSlot: 'primary' | 'secondary' = childLangSlotRef.current,
+      childSlot: ManifestSlotKind = childLangSlotRef.current,
+      tertiary: ManifestSlotSelection | null = tertiaryManifestRef.current,
     ) =>
       manifestPersistenceWriterRef.current!({
         generation,
-        value: { primary, secondary, childSlot },
+        value: { primary, secondary, tertiary, childSlot },
       }),
     [],
   );
@@ -1558,12 +1616,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const activeManifestApps = useCallback(() => {
-    const secondary = secondaryManifestAppsRef.current;
-    return childLangSlotRef.current === 'secondary' && secondaryManifestRef.current
-      ? secondary
-      : primaryManifestAppsRef.current;
-  }, []);
+  const activeManifestApps = useCallback(
+    () => getSlotApps(childSlotKind()),
+    [childSlotKind, getSlotApps],
+  );
 
   const availabilityIdentity = useCallback(
     (apps: WebApp[]) =>
@@ -1732,6 +1788,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     let recoveredPrimary = recoverSelection(primaryManifestRef.current, true)!;
     let recoveredSecondary = recoverSelection(secondaryManifestRef.current, false);
+    let recoveredTertiary = recoverSelection(tertiaryManifestRef.current, false);
     const primaryResolved = await resolveUsableSlot(
       recoveredPrimary,
       manifests,
@@ -1744,8 +1801,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       false,
     );
     if (generation !== manifestResolutionGenerationRef.current) return;
+    const tertiaryResolved = await resolveUsableSlot(
+      recoveredTertiary,
+      manifests,
+      false,
+    );
+    if (generation !== manifestResolutionGenerationRef.current) return;
     recoveredPrimary = primaryResolved.selection!;
     recoveredSecondary = secondaryResolved.selection;
+    recoveredTertiary = tertiaryResolved.selection;
     const primaryChanged = !sameManifestSlotSelection(
       recoveredPrimary,
       primaryManifestRef.current,
@@ -1754,51 +1818,57 @@ export function AppProvider({ children }: { children: ReactNode }) {
       recoveredSecondary,
       secondaryManifestRef.current,
     );
-    if (primaryChanged || secondaryChanged) {
+    const tertiaryChanged = !sameManifestSlotSelection(
+      recoveredTertiary,
+      tertiaryManifestRef.current,
+    );
+    if (primaryChanged || secondaryChanged || tertiaryChanged) {
       await persistManifestSlots(
         generation,
         recoveredPrimary,
         recoveredSecondary,
+        childLangSlotRef.current,
+        recoveredTertiary,
       );
       if (generation !== manifestResolutionGenerationRef.current) return;
       primaryManifestRef.current = recoveredPrimary;
       secondaryManifestRef.current = recoveredSecondary;
+      tertiaryManifestRef.current = recoveredTertiary;
       setPrimaryManifestState(recoveredPrimary);
       setSecondaryManifestState(recoveredSecondary);
+      setTertiaryManifestState(recoveredTertiary);
       const primaryLabel = selectionLabel(recoveredPrimary)!;
       const secondaryLabel = selectionLabel(recoveredSecondary);
+      const tertiaryLabel = selectionLabel(recoveredTertiary);
       setPrimaryLanguageState(primaryLabel);
       setSecondaryLanguageState(secondaryLabel);
+      setTertiaryLanguageState(tertiaryLabel);
       setSelectedLanguageState(
-        childLangSlotRef.current === 'secondary' && secondaryLabel
-          ? secondaryLabel
-          : primaryLabel,
+        selectionLabel(getSlotSelection(childSlotKind())) ?? primaryLabel,
       );
     }
     if (generation !== manifestResolutionGenerationRef.current) return;
     const primary = primaryResolved.apps;
     const secondary = secondaryResolved.apps;
+    const tertiary = tertiaryResolved.apps;
     primaryManifestAppsRef.current = primary;
     secondaryManifestAppsRef.current = secondary;
+    tertiaryManifestAppsRef.current = tertiary;
     setPrimaryManifestApps(primary);
     setSecondaryManifestApps(secondary);
-    const apps = combineManifestSlotApps(primary, secondary);
+    setTertiaryManifestApps(tertiary);
+    const apps = combineManifestSlotApps(primary, secondary, tertiary);
     setWebApps(apps);
     setManifestVersion(manifest.version);
     setIsOfflineFallback(isFromCache);
     setLastSyncedAt(cachedAt);
     registerManifestApps(apps);
-    registerManifestApps(
-      childLangSlotRef.current === 'secondary' && recoveredSecondary
-        ? secondary
-        : primary,
-    );
-    await reconcileLocallyAvailableApps(
-      childLangSlotRef.current === 'secondary' && recoveredSecondary
-        ? secondary
-        : primary,
-    );
+    registerManifestApps(getSlotApps(childSlotKind()));
+    await reconcileLocallyAvailableApps(getSlotApps(childSlotKind()));
   }, [
+    childSlotKind,
+    getSlotApps,
+    getSlotSelection,
     persistManifestSlots,
     reconcileLocallyAvailableApps,
     registerManifestApps,
@@ -1948,15 +2018,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Delete all locally-cached files for a given language and purge it from the
   // downloaded-langs list so it will be re-downloaded if turned back on.
   const clearCachedAppsForLanguage = useCallback(async (lang: string) => {
-    const isPrimary = lang === selectionLabel(primaryManifestRef.current);
-    const appsForLang = isPrimary
-      ? primaryManifestAppsRef.current
-      : lang === selectionLabel(secondaryManifestRef.current)
-        ? secondaryManifestAppsRef.current
-        : filterByLanguage(webApps, lang);
-    const retained = isPrimary
-      ? secondaryManifestAppsRef.current
-      : primaryManifestAppsRef.current;
+    const kind = MANIFEST_SLOT_KINDS.find(
+      (k) => lang === selectionLabel(getSlotSelection(k)),
+    );
+    const appsForLang = kind
+      ? getSlotApps(kind)
+      : filterByLanguage(webApps, lang);
+    const retained = combineManifestSlotApps(
+      ...MANIFEST_SLOT_KINDS.filter((k) => k !== (kind ?? 'primary')).map(
+        (k) => getSlotApps(k),
+      ),
+    );
     const stillOwned = new Set(retained.map(manifestAppStorageIdentity));
     const deletable = appsForLang.filter(
       (app) => !stillOwned.has(manifestAppStorageIdentity(app)),
@@ -1990,7 +2062,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const updated = langs.filter((l) => l !== lang);
       await AsyncStorage.setItem(OFFLINE_LANGS_KEY, JSON.stringify(updated));
     } catch {}
-  }, [webApps]);
+  }, [getSlotApps, getSlotSelection, webApps]);
 
   // ─── Mid-session language-slot correction ─────────────────────────────────
   //
@@ -1999,14 +2071,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // This effect snaps selectedLanguage to the slot's new language automatically.
   useEffect(() => {
     if (isLoading) return;
-    const validPair = [primaryLanguage, secondaryLanguage].filter(Boolean) as string[];
+    const bySlot: Record<ManifestSlotKind, string | null> = {
+      primary: primaryLanguage,
+      secondary: secondaryLanguage,
+      tertiary: tertiaryLanguage,
+    };
+    const validSet = Object.values(bySlot).filter(Boolean) as string[];
     setSelectedLanguageState((current) => {
-      if (validPair.length > 0 && !validPair.includes(current)) {
+      if (validSet.length > 0 && !validSet.includes(current)) {
         const slot = childLangSlotRef.current;
-        const newActive =
-          slot === 'secondary' && secondaryLanguage ? secondaryLanguage : primaryLanguage;
-        // If the child was on secondary and secondary is now gone, move them to primary slot
-        if (slot === 'secondary' && !secondaryLanguage) {
+        const newActive = bySlot[slot] ?? primaryLanguage;
+        // If the child's slot is now empty, move them to the primary slot.
+        if (slot !== 'primary' && !bySlot[slot]) {
           childLangSlotRef.current = 'primary';
           setSelectedLanguageSlotState('primary');
           AsyncStorage.setItem(CHILD_LANG_SLOT_KEY, 'primary');
@@ -2017,7 +2093,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return current;
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [primaryLanguage, secondaryLanguage]);
+  }, [primaryLanguage, secondaryLanguage, tertiaryLanguage]);
 
   // ─── Offline download (single path: paced per-file cloud delivery) ───────
 
@@ -2044,7 +2120,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       withProgress: boolean,
       phase: ContentPhase = 'both',
       exactSlot?: {
-        kind: 'primary' | 'secondary';
+        kind: ManifestSlotKind;
         selection: ManifestSlotSelection;
         apps: WebApp[];
         signal?: PackDownloadAbortSignal;
@@ -2082,21 +2158,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
           primaryManifestRef.current,
           secondaryManifestRef.current,
           childLangSlotRef.current,
+          tertiaryManifestRef.current,
         );
         const slotSelection =
           exactSlot?.selection ??
-          (selectedKind === 'primary'
-            ? primaryManifestRef.current
-            : selectedKind === 'secondary'
-              ? secondaryManifestRef.current
-              : null);
+          (selectedKind ? getSlotSelection(selectedKind) : null);
         let appsForLang =
           exactSlot?.apps ??
-          (selectedKind === 'primary'
-            ? primaryManifestAppsRef.current
-            : selectedKind === 'secondary'
-              ? secondaryManifestAppsRef.current
-              : filterByLanguage(webApps, language));
+          (selectedKind
+            ? getSlotApps(selectedKind)
+            : filterByLanguage(webApps, language));
         try {
           if (exactSlot) {
             // A refresh or explicit slot switch already resolved this exact
@@ -2266,7 +2337,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         inflightDownloadsRef.current.delete(inflightKey);
       }
     },
-    [registerManifestApps, resolveManifestSelectionApps, webApps],
+    [getSlotApps, getSlotSelection, registerManifestApps, resolveManifestSelectionApps, webApps],
   );
 
   /**
@@ -2284,15 +2355,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Refresh each selected manifest id and rebuild the slot. Alternate
   // selections are replaced with the exact refreshed document membership.
   const refreshActiveStaticManifests = useCallback(async (
-    onlyKind?: 'primary' | 'secondary',
+    onlyKind?: ManifestSlotKind,
   ) => {
     if (!hydratedRef.current || isServerFreeMode()) return;
     const generation = manifestResolutionGenerationRef.current;
-    const previousPrimary = primaryManifestAppsRef.current;
-    const previousSecondary = secondaryManifestAppsRef.current;
+    const previousApps: Record<ManifestSlotKind, WebApp[]> = {
+      primary: primaryManifestAppsRef.current,
+      secondary: secondaryManifestAppsRef.current,
+      tertiary: tertiaryManifestAppsRef.current,
+    };
     const currentSlots = {
       primary: primaryManifestRef.current,
       secondary: secondaryManifestRef.current,
+      tertiary: tertiaryManifestRef.current,
     };
     const slots = manifestSlotKindsForRefresh(
       currentSlots,
@@ -2302,8 +2377,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       kind,
       selection: currentSlots[kind]!,
     }));
-    const freshAppsBySlot = new Map<'primary' | 'secondary', WebApp[]>();
-    const changedSlots = new Set<'primary' | 'secondary'>();
+    const freshAppsBySlot = new Map<ManifestSlotKind, WebApp[]>();
+    const changedSlots = new Set<ManifestSlotKind>();
     for (const slot of slots) {
       try {
         if (!slot.selection.manifestId) {
@@ -2334,69 +2409,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     if (generation !== manifestResolutionGenerationRef.current) return;
-    const nextPrimary =
-      freshAppsBySlot.get('primary') ?? primaryManifestAppsRef.current;
-    const nextSecondary =
-      freshAppsBySlot.get('secondary') ?? secondaryManifestAppsRef.current;
-    if (changedSlots.has('primary')) {
-      pendingReplacedAppsRef.current.primary = combineManifestSlotApps(
-        pendingReplacedAppsRef.current.primary,
-        previousPrimary,
-      );
+    for (const kind of MANIFEST_SLOT_KINDS) {
+      if (changedSlots.has(kind)) {
+        pendingReplacedAppsRef.current[kind] = combineManifestSlotApps(
+          pendingReplacedAppsRef.current[kind],
+          previousApps[kind],
+        );
+      }
+      const fresh = freshAppsBySlot.get(kind);
+      if (fresh) setSlotAppsRef(kind, fresh);
     }
-    if (changedSlots.has('secondary')) {
-      pendingReplacedAppsRef.current.secondary = combineManifestSlotApps(
-        pendingReplacedAppsRef.current.secondary,
-        previousSecondary,
-      );
-    }
-    const combined = combineManifestSlotApps(
-      nextPrimary,
-      nextSecondary,
-    );
-    primaryManifestAppsRef.current = nextPrimary;
-    secondaryManifestAppsRef.current = nextSecondary;
-    setPrimaryManifestApps(nextPrimary);
-    setSecondaryManifestApps(nextSecondary);
+    setPrimaryManifestApps(primaryManifestAppsRef.current);
+    setSecondaryManifestApps(secondaryManifestAppsRef.current);
+    setTertiaryManifestApps(tertiaryManifestAppsRef.current);
+    const combined = allSlotApps();
     setWebApps(combined);
     registerManifestApps(combined);
-    registerManifestApps(
-      childLangSlotRef.current === 'secondary'
-        ? nextSecondary
-        : nextPrimary,
-    );
-    await reconcileLocallyAvailableApps(
-      childLangSlotRef.current === 'secondary'
-        ? nextSecondary
-        : nextPrimary,
-    );
+    registerManifestApps(getSlotApps(childSlotKind()));
+    await reconcileLocallyAvailableApps(getSlotApps(childSlotKind()));
     if (generation !== manifestResolutionGenerationRef.current) return;
 
     const slotsToReconcile = new Set(changedSlots);
-    if (
-      (!onlyKind || onlyKind === 'primary') &&
-      pendingReplacedAppsRef.current.primary.length > 0
-    ) {
-      slotsToReconcile.add('primary');
-    }
-    if (
-      (!onlyKind || onlyKind === 'secondary') &&
-      pendingReplacedAppsRef.current.secondary.length > 0
-    ) {
-      slotsToReconcile.add('secondary');
+    for (const kind of MANIFEST_SLOT_KINDS) {
+      if (
+        (!onlyKind || onlyKind === kind) &&
+        pendingReplacedAppsRef.current[kind].length > 0
+      ) {
+        slotsToReconcile.add(kind);
+      }
     }
     for (const kind of slotsToReconcile) {
       if (generation !== manifestResolutionGenerationRef.current) return;
-      const selection =
-        kind === 'primary'
-          ? primaryManifestRef.current
-          : secondaryManifestRef.current;
+      const selection = getSlotSelection(kind);
       if (!selection) continue;
       const label = selectionLabel(selection)!;
-      const changedApps =
-        kind === 'primary'
-          ? primaryManifestAppsRef.current
-          : secondaryManifestAppsRef.current;
+      const changedApps = getSlotApps(kind);
       console.log(`[ManifestRefresh] "${label}" changed → silent download`);
       try {
         await runDownloadForLanguage(label, false, 'both', {
@@ -2419,10 +2466,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     }
   }, [
+    allSlotApps,
     buildManifestSelectionApps,
+    childSlotKind,
+    getSlotApps,
+    getSlotSelection,
     reconcileLocallyAvailableApps,
     registerManifestApps,
     runDownloadForLanguage,
+    setSlotAppsRef,
   ]);
   const refreshActiveStaticManifestsRef = useRef(refreshActiveStaticManifests);
   useEffect(() => {
@@ -2464,12 +2516,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const appsForLang =
-      selectedLanguage === selectionLabel(primaryManifestRef.current)
-        ? primaryManifestAppsRef.current
-        : selectedLanguage === selectionLabel(secondaryManifestRef.current)
-          ? secondaryManifestAppsRef.current
-          : filterByLanguage(webApps, selectedLanguage);
+    const activeKind = MANIFEST_SLOT_KINDS.find(
+      (k) => selectedLanguage === selectionLabel(getSlotSelection(k)),
+    );
+    const appsForLang = activeKind
+      ? getSlotApps(activeKind)
+      : filterByLanguage(webApps, selectedLanguage);
     if (appsForLang.length === 0) {
       console.log(`[Backfill] skipped — no apps for "${selectedLanguage}"`);
       return;
@@ -2484,12 +2536,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .map((a) => `${a.appId}:${(a.zips ?? []).map((z) => z.packId ?? '').join('+')}`)
       .sort()
       .join(',');
-    const activeManifestId =
-      selectedLanguage === selectionLabel(primaryManifestRef.current)
-        ? primaryManifestRef.current?.manifestId
-        : selectedLanguage === selectionLabel(secondaryManifestRef.current)
-          ? secondaryManifestRef.current?.manifestId
-          : '';
+    const activeManifestId = activeKind
+      ? getSlotSelection(activeKind)?.manifestId
+      : '';
     const triggerKey = `${activeManifestId ?? ''}|${selectedLanguage}|${cacheableIds.sort((a, b) => a - b).join(',')}|${packSig}`;
     if (standardTriggeredKeyRef.current === triggerKey) {
       console.log(`[Backfill] skipped — already evaluated key ${triggerKey}`);
@@ -2538,6 +2587,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     });
   }, [
+    getSlotApps,
+    getSlotSelection,
     isOnboarded,
     isLoading,
     reconcileLocallyAvailableApps,
@@ -2864,24 +2915,67 @@ export function AppProvider({ children }: { children: ReactNode }) {
         resolvedSecondary = null;
       }
 
+      // The third slot exists only in version 5 snapshots (DEVSPEC §14.1);
+      // there is no legacy key or baked role for it.
+      let resolvedTertiary: ManifestSlotSelection | null =
+        savedSnapshot?.tertiary ?? null;
+      if (
+        resolvedTertiary?.type === 'other' &&
+        resolvedTertiary.delivery === 'remote' &&
+        !altEnabled
+      ) {
+        resolvedTertiary = languageSelection(
+          resolvedTertiary.language,
+          manifests,
+          contentSource,
+        );
+      }
+      if (
+        resolvedTertiary?.type === 'language' &&
+        resolvedTertiary.delivery === 'remote' &&
+        resolvedTertiary.source === contentSource &&
+        !listed.error &&
+        !globalLanguages.includes(resolvedTertiary.language) &&
+        !manifests.some((m) => m.id === resolvedTertiary!.manifestId)
+      ) {
+        resolvedTertiary = null;
+      }
+      if (
+        sameManifestSlotSelection(resolvedTertiary, resolvedPrimary) ||
+        sameManifestSlotSelection(resolvedTertiary, resolvedSecondary)
+      ) {
+        resolvedTertiary = null;
+      }
+
       const primaryResolved = configuredPrimary
         ? configuredPrimary
         : await resolveUsableSlot(resolvedPrimary, manifests, true);
       const secondaryResolved = configuredSecondary
         ? configuredSecondary
         : await resolveUsableSlot(resolvedSecondary, manifests, false);
+      const tertiaryResolved = await resolveUsableSlot(
+        resolvedTertiary,
+        manifests,
+        false,
+      );
       resolvedPrimary = primaryResolved.selection!;
       resolvedSecondary = secondaryResolved.selection;
+      resolvedTertiary = tertiaryResolved.selection;
       const resolvedPrimaryApps = primaryResolved.apps;
       const resolvedSecondaryApps = secondaryResolved.apps;
+      const resolvedTertiaryApps = tertiaryResolved.apps;
       primaryManifestRef.current = resolvedPrimary;
       secondaryManifestRef.current = resolvedSecondary;
+      tertiaryManifestRef.current = resolvedTertiary;
       primaryManifestAppsRef.current = resolvedPrimaryApps;
       secondaryManifestAppsRef.current = resolvedSecondaryApps;
+      tertiaryManifestAppsRef.current = resolvedTertiaryApps;
       setPrimaryManifestState(resolvedPrimary);
       setSecondaryManifestState(resolvedSecondary);
+      setTertiaryManifestState(resolvedTertiary);
       setPrimaryManifestApps(resolvedPrimaryApps);
       setSecondaryManifestApps(resolvedSecondaryApps);
+      setTertiaryManifestApps(resolvedTertiaryApps);
       const primaryCommitted =
         savedPrimaryCommitted === 'true' ||
         wasOnboarded ||
@@ -2891,35 +2985,52 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (configuredPrimary) {
         await AsyncStorage.setItem(PRIMARY_SELECTION_COMMITTED_KEY, 'true');
       }
-      const resolvedApps = combineManifestSlotApps(resolvedPrimaryApps, resolvedSecondaryApps);
+      const resolvedApps = combineManifestSlotApps(
+        resolvedPrimaryApps,
+        resolvedSecondaryApps,
+        resolvedTertiaryApps,
+      );
       setWebApps(resolvedApps);
       registerManifestApps(resolvedApps);
 
       const effectivePrimary = selectionLabel(resolvedPrimary) || legacyPrimary;
       const effectiveSecondary = selectionLabel(resolvedSecondary);
-      // Use saved slot so the child returns to the same position (primary vs
-      // secondary) even if the parent has since changed which language
-      // occupies that slot.
-      const resolvedSlot: 'primary' | 'secondary' =
+      const effectiveTertiary = selectionLabel(resolvedTertiary);
+      // Use saved slot so the child returns to the same position (primary,
+      // secondary or tertiary) even if the parent has since changed which
+      // language occupies that slot.
+      const resolvedSlot: ManifestSlotKind =
         effectiveSavedSlot === 'secondary' && !!effectiveSecondary
           ? 'secondary'
-          : 'primary';
+          : effectiveSavedSlot === 'tertiary' && !!effectiveTertiary
+            ? 'tertiary'
+            : 'primary';
       childLangSlotRef.current = resolvedSlot;
       setSelectedLanguageSlotState(resolvedSlot);
       registerManifestApps(
-        resolvedSlot === 'secondary' ? resolvedSecondaryApps : resolvedPrimaryApps,
+        resolvedSlot === 'secondary'
+          ? resolvedSecondaryApps
+          : resolvedSlot === 'tertiary'
+            ? resolvedTertiaryApps
+            : resolvedPrimaryApps,
       );
       const effectiveActive =
-        resolvedSlot === 'secondary' ? effectiveSecondary! : effectivePrimary;
+        resolvedSlot === 'secondary'
+          ? effectiveSecondary!
+          : resolvedSlot === 'tertiary'
+            ? effectiveTertiary!
+            : effectivePrimary;
 
       setPrimaryLanguageState(effectivePrimary);
       setSecondaryLanguageState(effectiveSecondary);
+      setTertiaryLanguageState(effectiveTertiary);
       setSelectedLanguageState(effectiveActive);
       await persistManifestSlots(
         manifestResolutionGenerationRef.current,
         resolvedPrimary,
         resolvedSecondary,
         resolvedSlot,
+        resolvedTertiary,
       );
 
       const stored = await AsyncStorage.getItem(CACHED_APPS_KEY);
@@ -3096,20 +3207,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Switches only the ACTIVE language (used by home screen toggle).
   // Also persists the slot ('primary' or 'secondary') so the child returns to
   // the same position even if the parent later changes which language is in each slot.
-  const setSelectedLanguageSlot = useCallback((slot: 'primary' | 'secondary') => {
-    const lang =
-      slot === 'secondary'
-        ? selectionLabel(secondaryManifestRef.current)
-        : selectionLabel(primaryManifestRef.current);
+  const setSelectedLanguageSlot = useCallback((slot: ManifestSlotKind) => {
+    const lang = selectionLabel(getSlotSelection(slot));
     if (!lang) return;
     setSelectedLanguageState(lang);
     saveLanguage(lang);
     childLangSlotRef.current = slot;
     setSelectedLanguageSlotState(slot);
-    const activeApps =
-      slot === 'primary'
-        ? primaryManifestAppsRef.current
-        : secondaryManifestAppsRef.current;
+    const activeApps = getSlotApps(slot);
     registerManifestApps(activeApps);
     void reconcileLocallyAvailableApps(
       activeApps,
@@ -3124,18 +3229,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
     }
   }, [
+    getSlotApps,
+    getSlotSelection,
     persistManifestSlots,
     reconcileLocallyAvailableApps,
     registerManifestApps,
   ]);
 
   const setSelectedLanguage = useCallback((lang: string) => {
-    const primary = selectionLabel(primaryManifestRef.current);
-    const secondary = selectionLabel(secondaryManifestRef.current);
-    const slot: 'primary' | 'secondary' =
-      lang === secondary && lang !== primary ? 'secondary' : 'primary';
+    const slot =
+      MANIFEST_SLOT_KINDS.find(
+        (k) => lang === selectionLabel(getSlotSelection(k)),
+      ) ?? 'primary';
     setSelectedLanguageSlot(slot);
-  }, [setSelectedLanguageSlot]);
+  }, [getSlotSelection, setSelectedLanguageSlot]);
 
   const releaseReplacedManifestApps = useCallback(async (
     previous: WebApp[],
@@ -3189,38 +3296,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
   replacementManifestIsReadyRef.current = replacementManifestIsReady;
 
   const releasePendingSlotApps = useCallback(async (
-    kind: 'primary' | 'secondary',
+    kind: ManifestSlotKind,
   ) => {
     const previous = pendingReplacedAppsRef.current[kind];
     if (previous.length === 0) return;
-    const currentApps =
-      kind === 'primary'
-        ? primaryManifestAppsRef.current
-        : secondaryManifestAppsRef.current;
+    const currentApps = getSlotApps(kind);
     if (!(await replacementManifestIsReady(currentApps))) return;
-    await releaseReplacedManifestApps(
-      previous,
-      combineManifestSlotApps(
-        primaryManifestAppsRef.current,
-        secondaryManifestAppsRef.current,
-      ),
-    );
+    await releaseReplacedManifestApps(previous, allSlotApps());
     pendingReplacedAppsRef.current[kind] = [];
-  }, [releaseReplacedManifestApps, replacementManifestIsReady]);
+  }, [allSlotApps, getSlotApps, releaseReplacedManifestApps, replacementManifestIsReady]);
 
   const downloadForManifestSlot = useCallback(async (
-    kind: 'primary' | 'secondary',
+    kind: ManifestSlotKind,
     phase: ContentPhase = 'both',
   ) => {
-    const selection =
-      kind === 'primary'
-        ? primaryManifestRef.current
-        : secondaryManifestRef.current;
+    const selection = getSlotSelection(kind);
     if (!selection) return;
-    const apps =
-      kind === 'primary'
-        ? primaryManifestAppsRef.current
-        : secondaryManifestAppsRef.current;
+    const apps = getSlotApps(kind);
     await runDownloadForLanguage(selectionLabel(selection)!, true, phase, {
       kind,
       selection,
@@ -3228,16 +3320,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
     if (
       phase !== 'download' &&
-      (kind === 'primary'
-        ? primaryManifestRef.current?.manifestId
-        : secondaryManifestRef.current?.manifestId) === selection.manifestId
+      getSlotSelection(kind)?.manifestId === selection.manifestId
     ) {
       await releasePendingSlotApps(kind);
     }
-  }, [releasePendingSlotApps, runDownloadForLanguage]);
+  }, [getSlotApps, getSlotSelection, releasePendingSlotApps, runDownloadForLanguage]);
 
   type PreparedSlotReplacement = {
-    kind: 'primary' | 'secondary';
+    kind: ManifestSlotKind;
     generation: number;
     selection: ManifestSlotSelection | null;
     apps: WebApp[];
@@ -3257,7 +3347,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
    */
   const replaceManifestSlot = useCallback(
     async (
-      kind: 'primary' | 'secondary',
+      kind: ManifestSlotKind,
       selection: ManifestSlotSelection | null,
     ): Promise<void> => {
       if (kind === 'primary' && !selection) {
@@ -3308,10 +3398,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 generation,
                 selection,
                 apps,
-                previousApps:
-                  kind === 'primary'
-                    ? primaryManifestAppsRef.current
-                    : secondaryManifestAppsRef.current,
+                previousApps: getSlotApps(kind),
                 backup: null,
               };
             },
@@ -3397,11 +3484,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 prepared.kind === 'secondary'
                   ? prepared.selection
                   : secondaryManifestRef.current;
-              const nextChildSlot: 'primary' | 'secondary' =
+              const nextTertiary =
+                prepared.kind === 'tertiary'
+                  ? prepared.selection
+                  : tertiaryManifestRef.current;
+              const nextChildSlot: ManifestSlotKind =
                 prepared.kind === 'primary' ||
-                (prepared.kind === 'secondary' &&
-                  !prepared.selection &&
-                  childLangSlotRef.current === 'secondary')
+                (!prepared.selection &&
+                  childLangSlotRef.current === prepared.kind)
                   ? 'primary'
                   : childLangSlotRef.current;
 
@@ -3427,6 +3517,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 nextPrimary,
                 nextSecondary,
                 nextChildSlot,
+                nextTertiary,
               );
               if (
                 prepared.generation !==
@@ -3452,30 +3543,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
                   PRIMARY_SELECTION_COMMITTED_KEY,
                   'true',
                 );
-              } else {
+              } else if (prepared.kind === 'secondary') {
                 secondaryManifestRef.current = prepared.selection;
                 secondaryManifestAppsRef.current = prepared.apps;
                 setSecondaryManifestState(prepared.selection);
                 setSecondaryManifestApps(prepared.apps);
                 setSecondaryLanguageState(selectionLabel(prepared.selection));
+              } else {
+                tertiaryManifestRef.current = prepared.selection;
+                tertiaryManifestAppsRef.current = prepared.apps;
+                setTertiaryManifestState(prepared.selection);
+                setTertiaryManifestApps(prepared.apps);
+                setTertiaryLanguageState(selectionLabel(prepared.selection));
               }
 
               childLangSlotRef.current = nextChildSlot;
               setSelectedLanguageSlotState(nextChildSlot);
-              const activeSelection =
-                nextChildSlot === 'secondary' ? nextSecondary : nextPrimary;
-              const activeApps =
-                nextChildSlot === 'secondary'
-                  ? secondaryManifestAppsRef.current
-                  : primaryManifestAppsRef.current;
+              const activeSelection = getSlotSelection(nextChildSlot);
+              const activeApps = getSlotApps(nextChildSlot);
               const activeLabel = selectionLabel(activeSelection) ?? '';
               setSelectedLanguageState(activeLabel);
               saveLanguage(activeLabel);
 
-              const combined = combineManifestSlotApps(
-                primaryManifestAppsRef.current,
-                secondaryManifestAppsRef.current,
-              );
+              const combined = allSlotApps();
               setWebApps(combined);
               registerManifestApps(combined);
               registerManifestApps(activeApps);
@@ -3494,10 +3584,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
               try {
                 await releaseReplacedManifestApps(
                   prepared.previousApps,
-                  combineManifestSlotApps(
-                    primaryManifestAppsRef.current,
-                    secondaryManifestAppsRef.current,
-                  ),
+                  allSlotApps(),
                 );
               } catch (error) {
                 // The new slot is already durable and playable. Cleanup is
@@ -3565,6 +3652,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [
       activeManifestApps,
+      allSlotApps,
+      getSlotApps,
+      getSlotSelection,
       persistManifestSlots,
       reconcileLocallyAvailableApps,
       registerManifestApps,
@@ -3663,7 +3753,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     primaryManifestAppsRef.current = apps;
     setPrimaryManifestState(selection);
     setPrimaryManifestApps(apps);
-    const combined = combineManifestSlotApps(apps, secondaryManifestAppsRef.current);
+    const combined = combineManifestSlotApps(
+      apps,
+      secondaryManifestAppsRef.current,
+      tertiaryManifestAppsRef.current,
+    );
     setWebApps(combined);
     registerManifestApps(combined);
     registerManifestApps(apps);
@@ -3730,7 +3824,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       secondaryManifestAppsRef.current = apps;
       setSecondaryManifestState(selection);
       setSecondaryManifestApps(apps);
-      const combined = combineManifestSlotApps(primaryManifestAppsRef.current, apps);
+      const combined = combineManifestSlotApps(
+        primaryManifestAppsRef.current,
+        apps,
+        tertiaryManifestAppsRef.current,
+      );
       setWebApps(combined);
       registerManifestApps(combined);
       const label = selectionLabel(selection);
@@ -3784,7 +3882,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } else {
         await releaseReplacedManifestApps(
           pendingReplacedAppsRef.current.secondary,
-          primaryManifestAppsRef.current,
+          combineManifestSlotApps(
+            primaryManifestAppsRef.current,
+            tertiaryManifestAppsRef.current,
+          ),
         );
         pendingReplacedAppsRef.current.secondary = [];
       }
@@ -3848,12 +3949,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
       secondaryManifestRef.current.delivery === 'remote'
         ? secondaryManifestRef.current.language
         : null;
-    if (!primaryFallback && !secondaryFallback) return;
+    const tertiaryFallback =
+      tertiaryManifestRef.current?.type === 'other' &&
+      tertiaryManifestRef.current.delivery === 'remote'
+        ? languageSelection(
+            tertiaryManifestRef.current.language,
+            availableManifestsRef.current,
+            activeContentSource(),
+          )
+        : null;
+    const tertiaryIsAlternate =
+      tertiaryManifestRef.current?.type === 'other' &&
+      tertiaryManifestRef.current.delivery === 'remote';
+    if (!primaryFallback && !secondaryFallback && !tertiaryIsAlternate) return;
     (async () => {
       if (primaryFallback) await setPrimaryLanguage(primaryFallback);
       if (secondaryFallback) await setSecondaryLanguage(secondaryFallback);
+      // The third slot returns to its remembered language, or is emptied
+      // when that language is not listed.
+      if (tertiaryIsAlternate) await replaceManifestSlot('tertiary', tertiaryFallback);
     })().catch((e) => console.warn('[altManifests] fallback failed', e));
-  }, [altManifestsEnabled, setPrimaryLanguage, setSecondaryLanguage]);
+  }, [altManifestsEnabled, replaceManifestSlot, setPrimaryLanguage, setSecondaryLanguage]);
 
   const languages = useMemo(
     () => {
@@ -3879,15 +3995,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       primaryManifest,
       secondaryManifest,
       selectedLanguageSlot,
+      tertiaryManifest,
     );
     if (kind === 'primary') return primaryManifestApps;
     if (kind === 'secondary') return secondaryManifestApps;
+    if (kind === 'tertiary') return tertiaryManifestApps;
     return filterByLanguage(webApps, selectedLanguage);
   }, [
     primaryManifest,
     primaryManifestApps,
     secondaryManifest,
     secondaryManifestApps,
+    tertiaryManifest,
+    tertiaryManifestApps,
     selectedLanguage,
     selectedLanguageSlot,
     webApps,
@@ -3978,6 +4098,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setPrimaryLanguage,
       secondaryLanguage,
       setSecondaryLanguage,
+      tertiaryLanguage,
       setSelectedLanguage,
       selectedLanguageSlot,
       setSelectedLanguageSlot,
@@ -4007,8 +4128,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       retryManifestListing,
       primaryManifest,
       secondaryManifest,
+      tertiaryManifest,
       primaryManifestApps,
       secondaryManifestApps,
+      tertiaryManifestApps,
       setPrimaryManifest,
       setSecondaryManifest,
       replaceManifestSlot,
@@ -4068,6 +4191,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setPrimaryLanguage,
       secondaryLanguage,
       setSecondaryLanguage,
+      tertiaryLanguage,
       setSelectedLanguage,
       selectedLanguageSlot,
       setSelectedLanguageSlot,
@@ -4096,8 +4220,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       retryManifestListing,
       primaryManifest,
       secondaryManifest,
+      tertiaryManifest,
       primaryManifestApps,
       secondaryManifestApps,
+      tertiaryManifestApps,
       setPrimaryManifest,
       setSecondaryManifest,
       replaceManifestSlot,

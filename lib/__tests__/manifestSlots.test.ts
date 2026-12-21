@@ -298,9 +298,10 @@ test('manifest slot persistence upgrades v3 and accepts complete v4 snapshots', 
       }),
     ),
   ).toEqual({
-    version: 4,
+    version: 5,
     primary,
     secondary: null,
+    tertiary: null,
     childSlot: 'primary',
   });
   expect(
@@ -312,9 +313,10 @@ test('manifest slot persistence upgrades v3 and accepts complete v4 snapshots', 
       }),
     ),
   ).toEqual({
-    version: 4,
+    version: 5,
     primary,
     secondary: null,
+    tertiary: null,
     childSlot: 'secondary',
   });
   expect(parseManifestSlotsSnapshot('{"version":3,"primary":')).toBeNull();
@@ -341,7 +343,7 @@ test('legacy snapshot migration can pin an installed APK manifest', () => {
   }));
   expect(parsed?.primary.delivery).toBe('preloaded');
   expect(parsed?.primary.source).toBe('PUBLIC');
-  expect(parsed?.version).toBe(4);
+  expect(parsed?.version).toBe(5);
 });
 
 test('delivery intent distinguishes a preloaded snapshot from its live manifest', () => {
@@ -443,9 +445,10 @@ test('v4 persistence retains same-id preloaded primary and live secondary', () =
       }),
     ),
   ).toEqual({
-    version: 4,
+    version: 5,
     primary,
     secondary,
+    tertiary: null,
     childSlot: 'secondary',
   });
   expect(sameManifestSlotSelection(primary, secondary)).toBe(false);
@@ -565,9 +568,10 @@ test('interrupted replacement recovery follows the durable slot snapshot', () =>
     language: 'Next',
   };
   const snapshot = {
-    version: 4 as const,
+    version: 5 as const,
     primary: oldSelection,
     secondary: null,
+    tertiary: null,
     childSlot: 'primary' as const,
   };
   expect(
@@ -778,4 +782,100 @@ test('failed verification remains retryable without committing or deleting', asy
   ).rejects.toThrow('could not be verified');
   expect(commit).not.toHaveBeenCalled();
   expect(cleanup).not.toHaveBeenCalled();
+});
+// Issue #52: a third language slot. Version 5 snapshots carry it; version 4
+// snapshots (two slots) still parse, with no third language.
+describe('third language slot (snapshot v5)', () => {
+  const sel = (id: string) => ({
+    manifestId: id,
+    type: 'language' as const,
+    displayName: id,
+    langCode: id,
+    language: id,
+    delivery: 'remote' as const,
+    source: 'PUBLIC' as const,
+  });
+
+  test('a v5 snapshot keeps the third language and a third-language child slot', () => {
+    const raw = JSON.stringify({
+      version: 5,
+      primary: sel('zu'),
+      secondary: sel('en'),
+      tertiary: sel('xh'),
+      childSlot: 'tertiary',
+    });
+    expect(parseManifestSlotsSnapshot(raw)).toEqual({
+      version: 5,
+      primary: sel('zu'),
+      secondary: sel('en'),
+      tertiary: sel('xh'),
+      childSlot: 'tertiary',
+    });
+  });
+
+  test('a third-language child slot with no third language falls back to primary', () => {
+    const raw = JSON.stringify({
+      version: 5,
+      primary: sel('zu'),
+      secondary: null,
+      tertiary: null,
+      childSlot: 'tertiary',
+    });
+    expect(parseManifestSlotsSnapshot(raw)?.childSlot).toBe('primary');
+  });
+
+  test('a v4 snapshot cannot name the third slot', () => {
+    const raw = JSON.stringify({
+      version: 4,
+      primary: sel('zu'),
+      secondary: null,
+      childSlot: 'tertiary',
+    });
+    expect(parseManifestSlotsSnapshot(raw)).toBeNull();
+  });
+
+  test('a malformed third language rejects the snapshot', () => {
+    const raw = JSON.stringify({
+      version: 5,
+      primary: sel('zu'),
+      secondary: null,
+      tertiary: { manifestId: 'x' },
+      childSlot: 'primary',
+    });
+    expect(parseManifestSlotsSnapshot(raw)).toBeNull();
+  });
+
+  test('the third slot is refreshed like the others and matched by name', () => {
+    expect(
+      manifestSlotKindsForRefresh(
+        { primary: sel('zu'), secondary: null, tertiary: sel('xh') },
+        'PUBLIC',
+      ),
+    ).toEqual(['primary', 'tertiary']);
+    expect(
+      matchingManifestSlotKind('xh', sel('zu'), sel('en'), 'primary', sel('xh')),
+    ).toBe('tertiary');
+  });
+
+  test('an interrupted third-slot replacement keeps new bytes only once committed', () => {
+    const snapshot = {
+      version: 5 as const,
+      primary: sel('zu'),
+      secondary: null,
+      tertiary: sel('xh'),
+      childSlot: 'primary' as const,
+    };
+    expect(
+      shouldRestoreInterruptedReplacement(
+        { version: 1, state: 'ready', kind: 'tertiary', nextSelection: sel('xh') },
+        snapshot,
+      ),
+    ).toBe(false);
+    expect(
+      shouldRestoreInterruptedReplacement(
+        { version: 1, state: 'ready', kind: 'tertiary', nextSelection: sel('st') },
+        snapshot,
+      ),
+    ).toBe(true);
+  });
 });
