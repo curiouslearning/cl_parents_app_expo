@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   View,
@@ -58,9 +58,17 @@ import {
   alternateManifestChoices,
   alternateSelection,
   fallbackLanguageSelection,
-  presentSlotReplacementConfirmation,
+  MANIFEST_SLOT_KINDS,
+  type ManifestSlotKind,
   type ManifestSlotSelection,
 } from '@/lib/manifestSlots';
+import {
+  MAX_CHOSEN_LANGUAGES,
+  choicesFromSlots,
+  planLanguageSave,
+  toggleLanguageChoice,
+  type LanguageChoice,
+} from '@/lib/languageChoices';
 import {
   isPreloadedManifestSelection,
   type PreloadedManifestChoice,
@@ -102,6 +110,9 @@ export default function SettingsScreen() {
     languages,
     primaryLanguage,
     secondaryLanguage,
+    tertiaryLanguage,
+    selectedLanguageSlot,
+    setSelectedLanguageSlot,
     dataSyncDebug,
     setDataSyncDebug,
     blockOutsideTraffic,
@@ -111,9 +122,12 @@ export default function SettingsScreen() {
     retryManifestListing,
     primaryManifest,
     secondaryManifest,
+    tertiaryManifest,
     primaryManifestApps,
     secondaryManifestApps,
+    tertiaryManifestApps,
     replaceManifestSlot,
+    setLanguageInstallStep,
     preloadedManifestChoices,
     altManifestsEnabled,
     setAltManifestsEnabled,
@@ -153,14 +167,12 @@ export default function SettingsScreen() {
     [childProfiles.length, removeChildProfile],
   );
 
+  // Settings › Languages (UISPEC S6.1): one tick list for up to three
+  // languages. `draft` is what is ticked while the sheet is open;
+  // `pendingSave` is the list being applied (kept for "Try again").
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
-  const [showSecondaryPicker, setShowSecondaryPicker] = useState(false);
-  const [pendingReplacement, setPendingReplacement] = useState<{
-    kind: 'primary' | 'secondary';
-    selection: ManifestSlotSelection | null;
-    fromLabel: string;
-    toLabel: string;
-  } | null>(null);
+  const [draft, setDraft] = useState<LanguageChoice[]>([]);
+  const [pendingSave, setPendingSave] = useState<ManifestSlotSelection[] | null>(null);
   const [replacementError, setReplacementError] = useState<string | null>(null);
   const [isReplacingLanguage, setIsReplacingLanguage] = useState(false);
   // Children's names go in the visit code unless the parent switches them off
@@ -364,6 +376,8 @@ export default function SettingsScreen() {
         primaryApps: primaryManifestApps,
         secondarySelection: secondaryManifest,
         secondaryApps: secondaryManifestApps,
+        tertiarySelection: tertiaryManifest,
+        tertiaryApps: tertiaryManifestApps,
         bundledManifests,
         bundledApps,
         statusByIdentity: cacheAvailability,
@@ -376,6 +390,8 @@ export default function SettingsScreen() {
       primaryManifestApps,
       secondaryManifest,
       secondaryManifestApps,
+      tertiaryManifest,
+      tertiaryManifestApps,
     ],
   );
 
@@ -391,6 +407,7 @@ export default function SettingsScreen() {
     const selectedApps = [
       ...primaryManifestApps,
       ...secondaryManifestApps,
+      ...tertiaryManifestApps,
     ];
     const [statuses, coresSize] = await Promise.all([
       Promise.all(
@@ -432,7 +449,7 @@ export default function SettingsScreen() {
     );
     setEngineCoresSize(coresSize);
     setIsLoadingCacheSizes(false);
-  }, [primaryManifestApps, secondaryManifestApps]);
+  }, [primaryManifestApps, secondaryManifestApps, tertiaryManifestApps]);
 
   // Keep exact source-aware availability current whenever either slot changes.
   React.useEffect(() => {
@@ -498,203 +515,141 @@ export default function SettingsScreen() {
 
   // ─── Atomic language replacement flow ────────────────────────────────────
 
-  const runPendingReplacement = useCallback(
-    async (request: NonNullable<typeof pendingReplacement>) => {
+  const currentSlots = useMemo(
+    () => ({
+      primary: primaryManifest,
+      secondary: secondaryManifest,
+      tertiary: tertiaryManifest,
+    }),
+    [primaryManifest, secondaryManifest, tertiaryManifest],
+  );
+  const slotLabels = useMemo(
+    () => ({
+      primary: primaryLanguage,
+      secondary: secondaryLanguage,
+      tertiary: tertiaryLanguage,
+    }),
+    [primaryLanguage, secondaryLanguage, tertiaryLanguage],
+  );
+  const chosenKinds = MANIFEST_SLOT_KINDS.filter((kind) => !!currentSlots[kind]);
+  // The languages chosen now are listed first in the picker (UISPEC S1.1).
+  const pinnedLanguages = useMemo(
+    () =>
+      MANIFEST_SLOT_KINDS.filter((kind) => !!currentSlots[kind])
+        .map((kind) => slotLabels[kind])
+        .filter((label): label is string => !!label),
+    [currentSlots, slotLabels],
+  );
+
+  // Applies a saved list: each slot change runs the atomic replacement
+  // (DEVSPEC §14.2), first slot first. Run again from the current slots on
+  // "Try again", so changes that already finished are not repeated.
+  const runLanguageSave = useCallback(
+    async (target: ManifestSlotSelection[]) => {
       if (isReplacingLanguage) return;
       setReplacementError(null);
       setIsReplacingLanguage(true);
       try {
-        await replaceManifestSlot(request.kind, request.selection);
-        setPendingReplacement(null);
+        const { changes } = planLanguageSave(currentSlots, target);
+        // Number only the languages that download; a removal is quick.
+        const downloads = changes.filter((change) => change.selection);
+        for (const change of changes) {
+          const at = change.selection ? downloads.indexOf(change) : -1;
+          setLanguageInstallStep(
+            change.selection && at >= 0
+              ? {
+                  index: at + 1,
+                  total: downloads.length,
+                  name: change.selection.displayName || change.selection.language,
+                }
+              : null,
+          );
+          await replaceManifestSlot(change.kind, change.selection);
+        }
+        setPendingSave(null);
         await loadCacheSizes();
       } catch (e) {
         if (isPackDownloadAbortError(e)) {
           setReplacementError(null);
-          setPendingReplacement(null);
+          setPendingSave(null);
           return;
         }
         const message = e instanceof Error ? e.message : String(e);
-        console.warn(`[settings] ${request.kind} replacement failed:`, e);
+        console.warn('[settings] language save failed:', e);
         setReplacementError(message);
       } finally {
+        setLanguageInstallStep(null);
         setIsReplacingLanguage(false);
       }
     },
-    [isReplacingLanguage, loadCacheSizes, replaceManifestSlot],
-  );
-
-  const requestReplacement = useCallback(
-    (
-      kind: 'primary' | 'secondary',
-      selection: ManifestSlotSelection | null,
-    ) => {
-      const current = kind === 'primary' ? primaryManifest : secondaryManifest;
-      const sameSelection =
-        current?.manifestId === selection?.manifestId &&
-        current?.type === selection?.type &&
-        current?.displayName === selection?.displayName &&
-        current?.delivery === selection?.delivery &&
-        current?.source === selection?.source;
-      if (sameSelection || (!current && !selection)) return;
-
-      const fromLabel = current?.displayName ?? 'None';
-      const toLabel = selection?.displayName ?? 'None';
-      const request = { kind, selection, fromLabel, toLabel };
-      const preloaded = isPreloadedManifestSelection(
-        selection,
-        preloadedManifestChoices,
-      );
-      if (!preloaded && selection && isOfflineFallback) {
-        Alert.alert(t('common.noInternet'), t('common.connect'));
-        return;
-      }
-      setPendingReplacement(request);
-
-      if (preloaded) {
-        void runPendingReplacement(request);
-        return;
-      }
-
-      presentSlotReplacementConfirmation({
-        kind,
-        fromLabel,
-        toLabel: selection?.displayName ?? null,
-        onCancel: () => setPendingReplacement(null),
-        onConfirm: () => {
-          void runPendingReplacement(request);
-        },
-        present: (confirmation, actions) => {
-          Alert.alert(
-            confirmation.title,
-            confirmation.message,
-            [
-              {
-                text: t('common.cancel'),
-                style: 'cancel',
-                onPress: actions.cancel,
-              },
-              {
-                text: confirmation.confirmLabel,
-                style: confirmation.destructive ? 'destructive' : 'default',
-                onPress: actions.confirm,
-              },
-            ],
-            {
-              cancelable: true,
-              onDismiss: actions.cancel,
-            },
-          );
-        },
-      });
-    },
     [
-      primaryManifest,
-      preloadedManifestChoices,
-      isOfflineFallback,
-      runPendingReplacement,
-      secondaryManifest,
+      currentSlots,
+      isReplacingLanguage,
+      loadCacheSizes,
+      replaceManifestSlot,
+      setLanguageInstallStep,
     ],
   );
 
-  const handlePreloadedSelect = useCallback(
-    (kind: 'primary' | 'secondary', choice: PreloadedManifestChoice) => {
-      if (kind === 'primary') setShowLanguagePicker(false);
-      else setShowSecondaryPicker(false);
-      requestReplacement(kind, choice.selection);
-    },
-    [requestReplacement],
-  );
+  const openLanguagePicker = useCallback(() => {
+    setDraft(
+      choicesFromSlots(currentSlots, (selection) => {
+        const kind = MANIFEST_SLOT_KINDS.find((k) => currentSlots[k] === selection);
+        return (kind && slotLabels[kind]) || selection.displayName;
+      }),
+    );
+    setShowLanguagePicker(true);
+  }, [currentSlots, slotLabels]);
 
-  const handlePrimaryLanguageSelect = useCallback((newLang: string) => {
-    if (
-      newLang === primaryLanguage &&
-      primaryManifest?.delivery === 'remote' &&
-      primaryManifest.source === activeContentSource
-    ) {
+  const tick = useCallback((label: string, selection: ManifestSlotSelection) => {
+    setDraft((list) => toggleLanguageChoice(list, { label, selection }));
+  }, []);
+
+  // Save: nothing changed closes the sheet. A language to download needs
+  // the internet; with it nothing is asked. Removing a language asks first.
+  const saveLanguages = useCallback(() => {
+    if (draft.length === 0) return;
+    const target = draft.map((c) => c.selection);
+    const plan = planLanguageSave(currentSlots, target);
+    if (plan.changes.length === 0) {
       setShowLanguagePicker(false);
       return;
     }
-    setShowLanguagePicker(false);
-    const langCode = availableManifests.find(
-      (manifest) =>
-        manifest.type === 'language' &&
-        (manifest.displayName === newLang || manifest.name === newLang),
-    )?.langCode;
-    requestReplacement(
-      'primary',
-      fallbackLanguageSelection(
-        newLang,
-        availableManifests,
-        langCode,
-        activeContentSource,
-      ),
+    const needsDownload = plan.added.some(
+      (selection) => !isPreloadedManifestSelection(selection, preloadedManifestChoices),
     );
+    if (needsDownload && (isOfflineFallback || effectiveServerFreeMode)) {
+      Alert.alert(t('common.noInternet'), t('common.connect'));
+      return;
+    }
+    const start = () => {
+      setShowLanguagePicker(false);
+      setPendingSave(target);
+      void runLanguageSave(target);
+    };
+    if (plan.removed.length === 0) {
+      start();
+      return;
+    }
+    Alert.alert(t('lang.removeTitle'), t('lang.removeBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('common.remove'), style: 'destructive', onPress: start },
+    ]);
   }, [
-    activeContentSource,
-    availableManifests,
-    primaryManifest,
-    primaryLanguage,
-    requestReplacement,
+    currentSlots,
+    draft,
+    effectiveServerFreeMode,
+    isOfflineFallback,
+    preloadedManifestChoices,
+    runLanguageSave,
   ]);
 
-  const handleSecondaryLanguageSelect = useCallback((langOrNone: string) => {
-    setShowSecondaryPicker(false);
-    if (langOrNone === 'None') {
-      requestReplacement('secondary', null);
-      return;
-    }
-    const langCode = availableManifests.find(
-      (manifest) =>
-        manifest.type === 'language' &&
-        (manifest.displayName === langOrNone || manifest.name === langOrNone),
-    )?.langCode;
-    requestReplacement(
-      'secondary',
-      fallbackLanguageSelection(
-        langOrNone,
-        availableManifests,
-        langCode,
-        activeContentSource,
-      ),
-    );
-  }, [activeContentSource, availableManifests, requestReplacement]);
-
-  const handlePrimaryManifestSelect = useCallback(
-    (manifest: (typeof otherManifests)[number]) => {
-      setShowLanguagePicker(false);
-      const selection = alternateSelection(
-        manifest,
-        primaryManifest?.language || primaryLanguage,
-        activeContentSource,
-      );
-      requestReplacement('primary', selection);
+  const chooseChildLanguage = useCallback(
+    (kind: ManifestSlotKind) => {
+      if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setSelectedLanguageSlot(kind);
     },
-    [
-      activeContentSource,
-      primaryLanguage,
-      primaryManifest,
-      requestReplacement,
-    ],
-  );
-
-  const handleSecondaryManifestSelect = useCallback(
-    (manifest: (typeof otherManifests)[number]) => {
-      setShowSecondaryPicker(false);
-      const selection = alternateSelection(
-        manifest,
-        secondaryManifest?.language || secondaryLanguage || primaryManifest?.language || primaryLanguage,
-        activeContentSource,
-      );
-      requestReplacement('secondary', selection);
-    },
-    [
-      activeContentSource,
-      primaryLanguage,
-      primaryManifest,
-      requestReplacement,
-      secondaryLanguage,
-      secondaryManifest,
-    ],
+    [setSelectedLanguageSlot],
   );
 
   return (
@@ -721,10 +676,10 @@ export default function SettingsScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t('settings.language')}</Text>
 
-          {/* Primary Language */}
-          <Text style={styles.languageLabel}>{t('settings.primary')}</Text>
+          {/* One row for all chosen languages (up to three) */}
+          <Text style={styles.languageLabel}>{t('settings.languages')}</Text>
           <Pressable
-            onPress={() => setShowLanguagePicker(true)}
+            onPress={openLanguagePicker}
             disabled={isReplacingLanguage}
             style={({ pressed }) => [
               styles.settingsRow,
@@ -733,28 +688,44 @@ export default function SettingsScreen() {
             testID="language-select"
           >
             <Ionicons name="language-outline" size={22} color={Colors.primary} />
-            <Text style={styles.settingsRowText}>{primaryLanguage}</Text>
+            <Text style={styles.settingsRowText}>
+              {chosenKinds.map((kind) => slotLabels[kind]).join(', ')}
+            </Text>
             <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
           </Pressable>
-          {/* Secondary Language — shown when 2+ languages available */}
-          {(languages.length >= 2 || preloadedManifestChoices.length >= 2) && (
+
+          {/* The language the child plays in: only the parent changes it */}
+          {chosenKinds.length >= 2 && (
             <>
-              <Text style={[styles.languageLabel, { marginTop: 10 }]}>{t('settings.secondary')}</Text>
-              <Pressable
-                onPress={() => setShowSecondaryPicker(true)}
-                 disabled={isReplacingLanguage}
-                style={({ pressed }) => [
-                  styles.settingsRow,
-                  pressed && { opacity: 0.7 },
-                ]}
-                testID="secondary-language-select"
-              >
-                <Ionicons name="language-outline" size={22} color={Colors.secondary} />
-                <Text style={styles.settingsRowText}>
-                  {secondaryLanguage ?? t('common.none')}
-                </Text>
-                <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
-              </Pressable>
+              <Text style={[styles.languageLabel, { marginTop: 14 }]}>
+                {t('settings.childLanguage')}
+              </Text>
+              {chosenKinds.map((kind) => {
+                const active = kind === selectedLanguageSlot;
+                return (
+                  <Pressable
+                    key={kind}
+                    onPress={() => chooseChildLanguage(kind)}
+                    disabled={isReplacingLanguage}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
+                    style={({ pressed }) => [
+                      styles.settingsRow,
+                      { marginBottom: 8 },
+                      active && styles.childLanguageActive,
+                      pressed && { opacity: 0.7 },
+                    ]}
+                    testID={`child-language-${kind}`}
+                  >
+                    <Ionicons
+                      name={active ? 'radio-button-on' : 'radio-button-off'}
+                      size={22}
+                      color={active ? Colors.primary : Colors.textMuted}
+                    />
+                    <Text style={styles.settingsRowText}>{slotLabels[kind]}</Text>
+                  </Pressable>
+                );
+              })}
             </>
           )}
 
@@ -1610,68 +1581,82 @@ export default function SettingsScreen() {
         progress={null}
         errorMessage={replacementError}
         onRetry={
-          pendingReplacement
+          pendingSave
             ? () => {
-                void runPendingReplacement(pendingReplacement);
+                void runLanguageSave(pendingSave);
               }
             : undefined
         }
         onDismissError={() => {
           setReplacementError(null);
-          setPendingReplacement(null);
+          setPendingSave(null);
         }}
         dismissLabel={t('common.ok')}
       />
 
-      {/* Primary language picker — updates both configured primary and active language */}
+      {/* Languages: tick up to three, then Save */}
       <LanguagePicker
-        title={t('lang.first')}
+        title={t('settings.languages')}
+        subtitle={t('lang.chooseUpTo')}
         languages={languages}
-        selectedLanguage={primaryLanguage}
-        onSelect={handlePrimaryLanguageSelect}
+        selectedLanguage=""
+        chosen={draft.map((c) => ({
+          label: c.label,
+          manifestId: c.selection.manifestId,
+          delivery: c.selection.delivery,
+          source: c.selection.source,
+        }))}
+        maxChosen={MAX_CHOSEN_LANGUAGES}
+        pinnedFirst={pinnedLanguages}
+        onSelect={(lang) => {
+          const langCode = availableManifests.find(
+            (manifest) =>
+              manifest.type === 'language' &&
+              (manifest.displayName === lang || manifest.name === lang),
+          )?.langCode;
+          tick(
+            lang,
+            fallbackLanguageSelection(lang, availableManifests, langCode, activeContentSource),
+          );
+        }}
         visible={showLanguagePicker}
         onClose={() => setShowLanguagePicker(false)}
         alternateManifests={otherManifests}
         alternatesEnabled={altManifestsEnabled}
-        selectedManifestId={primaryManifest?.manifestId ?? null}
-        selectedDelivery={primaryManifest?.delivery ?? null}
-        selectedSource={primaryManifest?.source ?? null}
-        onSelectManifest={handlePrimaryManifestSelect}
+        onSelectManifest={(manifest) =>
+          tick(
+            manifest.name || manifest.displayName,
+            alternateSelection(
+              manifest,
+              primaryManifest?.language || primaryLanguage,
+              activeContentSource,
+            ),
+          )
+        }
         preloadedManifests={preloadedManifestChoices}
-        onSelectPreloaded={(choice) => handlePreloadedSelect('primary', choice)}
+        onSelectPreloaded={(choice: PreloadedManifestChoice) =>
+          tick(choice.selection.displayName, choice.selection)
+        }
         serverFreeMode={effectiveServerFreeMode}
         contentSource={activeContentSource}
         manifestListingSource={manifestListing.source}
         manifestListingStatus={manifestListing.status}
         manifestListingError={manifestListing.error}
         onRetryManifestListing={retryManifestListing}
-      />
-
-      {/* Secondary language picker — options exclude the primary; "None" always first */}
-      <LanguagePicker
-        title={t('lang.second')}
-        languages={languages.filter((l) => l !== primaryLanguage)}
-        selectedLanguage={secondaryLanguage ?? 'None'}
-        onSelect={handleSecondaryLanguageSelect}
-        visible={showSecondaryPicker}
-        onClose={() => setShowSecondaryPicker(false)}
-        extraTopEntries={['None']}
-        alternateManifests={otherManifests}
-        alternatesEnabled={altManifestsEnabled}
-        selectedManifestId={secondaryManifest?.manifestId ?? null}
-        selectedDelivery={secondaryManifest?.delivery ?? null}
-        selectedSource={secondaryManifest?.source ?? null}
-        onSelectManifest={handleSecondaryManifestSelect}
-        preloadedManifests={preloadedManifestChoices.filter(
-          (choice) => choice.selection.manifestId !== primaryManifest?.manifestId,
-        )}
-        onSelectPreloaded={(choice) => handlePreloadedSelect('secondary', choice)}
-        serverFreeMode={effectiveServerFreeMode}
-        contentSource={activeContentSource}
-        manifestListingSource={manifestListing.source}
-        manifestListingStatus={manifestListing.status}
-        manifestListingError={manifestListing.error}
-        onRetryManifestListing={retryManifestListing}
+        footer={
+          <Pressable
+            onPress={saveLanguages}
+            disabled={draft.length === 0}
+            testID="language-save"
+            style={({ pressed }) => [
+              styles.saveButton,
+              draft.length === 0 && styles.saveButtonDisabled,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Text style={styles.saveButtonText}>{t('common.save')}</Text>
+          </Pressable>
+        }
       />
 
     </View>
@@ -1683,6 +1668,19 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
+  childLanguageActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primaryWash,
+  },
+  saveButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.primary,
+    paddingVertical: 16,
+    borderRadius: 8,
+  },
+  saveButtonDisabled: { backgroundColor: Colors.borderLight },
+  saveButtonText: { fontFamily: Fonts.bodySemibold, fontSize: 16, color: Colors.white },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',

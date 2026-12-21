@@ -1,6 +1,6 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.68 (§6A.3: "Connect to the internet to see more languages" line while the listing cannot be fetched, issue 4) · **Last updated:** 2026-12-17
+**Status:** v2.71 (a Region the parent chose decides the country before the time zone; the download screen names each language being installed; Settings lists the chosen languages first) · **Last updated:** 2026-12-21
 **Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.42 · TESTSPEC v1.74
 
 This document is the source of truth for **what the system does and how it
@@ -218,10 +218,10 @@ Play Store's own data, so a retry records the same referrer.
 
 | Key | Value | Written by | Read by | Purpose |
 |-----|-------|------------|---------|---------|
-| `@cr_manifest_slots_v3` | JSON `{version: 4, primary, secondary, childSlot}`; `primary` / `secondary` are `ManifestSlotSelection` (secondary may be `null`), `childSlot` is `'primary'` or `'secondary'` | manifest-slot persistence in `AppContext` | boot, replacement recovery, Settings Developer (shown raw) | The committed Primary and Secondary selections and which one the child last used. The key suffix `_v3` is older than payload version 4 |
+| `@cr_manifest_slots_v3` | JSON `{version: 5, primary, secondary, tertiary, childSlot}`; `primary` / `secondary` / `tertiary` are `ManifestSlotSelection` (secondary and tertiary may be `null`), `childSlot` is `'primary'`, `'secondary'` or `'tertiary'`. Version 4 (`{version: 4, primary, secondary, childSlot}`, app 1.x and earlier 2.0 builds) is still read and upgraded to 5 with `tertiary: null` | manifest-slot persistence in `AppContext` | boot, replacement recovery, Settings Developer (shown raw) | The committed Primary, Secondary and Tertiary selections and which one the child last used. The key suffix `_v3` is older than payload versions 4 and 5 |
 | `@cr_slot_replacement_journal_v1` | JSON `{version: 1, state: 'acquiring' or 'ready', kind, nextSelection, backup: {rootPath, entries[]}}` | `replaceManifestSlot` | boot recovery, Settings Developer (shown raw) | A slot replacement in progress (§14.2); removed after commit, recovery or rollback |
 | `@curious_reader_selected_language` | string (language display name) | `lib/manifest.ts` `saveLanguage`, called whenever the active language changes | boot (`getSavedLanguage`; `'English - US'` when absent) | Active language name. Used at boot only as a fallback for the Primary label when no slot data resolves |
-| `@cr_child_lang_slot` | `'primary'` / `'secondary'` | Only one path today: set to `'primary'` when the Secondary language disappears while the child was on it. The live value is `childSlot` in the snapshot | boot, as a fallback when there is no snapshot | Which slot the child last used |
+| `@cr_child_lang_slot` | `'primary'` / `'secondary'` (`'tertiary'` is never written here) | Only one path today: set to `'primary'` when the Secondary language disappears while the child was on it. The live value is `childSlot` in the snapshot | boot, as a fallback when there is no snapshot | Which slot the child last used |
 | `@cr_primary_language` | string | **Legacy** | boot, as a fallback when there is no snapshot and no legacy slot key | Primary language display name |
 | `@cr_secondary_language` | string or `'null'` | **Legacy** | boot, same fallback | Secondary language display name |
 | `@cr_primary_manifest_slot_v2` | `ManifestSlotSelection` JSON | **Legacy** | boot, when there is no v4 snapshot | Older per-slot Primary selection |
@@ -514,8 +514,9 @@ the Developer App Log viewer (`app/settings.tsx`).
 `journey`). First-run onboarding is **at most two screens**:
 
 1. **Language** (`primary`) — shown only when the build presets no Primary
-   language (§5.4). It asks for the **primary language only**; there is no
-   secondary-selection step, and a second language is set later in Settings.
+   language (§5.4). The parent ticks **up to three languages**
+   (`MAX_CHOSEN_LANGUAGES`, `lib/languageChoices.ts`) and taps "Continue";
+   the ticks fill the Primary, Secondary and Tertiary slots in order.
 2. **Choose Avatar**, for the first child — the one-screen `journey`
    (§5.5).
 
@@ -567,14 +568,17 @@ The download behaviour described in the rest of this section applies with
 Server-Free Mode **off**, which is the default (and on iOS, web and Expo Go,
 where the mode has no effect).
 
-Content is acquired **when the language is chosen, before the journey**:
-tapping a language that is not APK-preloaded shows the alert "Download this
-language?" / "This needs the internet." with Cancel and Download
-(`lang.downloadTitle`, `lang.downloadBody`); Download runs `acquirePrimary`,
-which awaits `replaceManifestSlot('primary', selection)` behind the
+Content is acquired **when the languages are chosen, before the journey**:
+"Continue" with ticked languages that are not APK-preloaded asks nothing
+when online and runs `installLanguagePlan`, which awaits
+`replaceManifestSlot` for each ticked slot, Primary first, behind the
 `OfflineSetup` progress overlay titled "Getting ready", with the line
 "Downloading games and books. Keep the app open." (`lang.gettingReady`,
-`lang.gettingReadyBody`). Only when that resolves does the wizard enter
+`lang.gettingReadyBody`). Before each slot it sets the context's
+`languageInstallStep` (`{index, total, name}`, `LanguageInstallStep` in
+`lib/offlineGames.ts`), which `OfflineSetup` shows in bold over the bar as
+"Language 2 of 3: Zulu" (`download.languageOf`); the count under the bar
+reads "Games and books: 1 of 15" (`download.appOf`). Only when that resolves does the wizard enter
 `journey`. A preloaded choice needs no download and enters at once. The
 journey therefore never waits on content, and finishing it calls
 `markOnboarded()` then `router.replace('/')`. `markOnboarded()` throws
@@ -596,9 +600,9 @@ written without content in place.
           ▼
    ┌──────────────┐  baked PRIMARY role committed, no `?lang=` deep
    │   primary    │  link ──► skipped entirely
-   │  (language)  │  tap a pre-loaded row → committed at once
-   └──────┬───────┘  tap another row → "Download this language?" →
-          │          replaceManifestSlot('primary') behind OfflineSetup
+   │  (language)  │  tick up to 3 rows, "Continue" → installLanguagePlan:
+   └──────┬───────┘  replaceManifestSlot per ticked slot behind
+          │          OfflineSetup (no question; offline → "No internet")
           │ Primary selection committed
           ▼
    ┌──────────────┐  one screen: Choose Avatar (first child)
@@ -618,13 +622,20 @@ play between the language step and the journey.
   mount-time effect may override it by resuming from the persisted
   onboarding level (§5.2).
 - The `primary` step renders the shared language screen
-  (`components/LanguageSelect.tsx`, §5.4). There is no "Continue" button and
-  no confirm screen: tapping a row is the choice. A preloaded row commits at
-  once; any other row shows the "Download this language?" alert and, on
-  Download, runs `acquirePrimary`. When the manifest came from cache or
-  bundle (`isOfflineFallback`) or Server-Free Mode is on, that row shows
-  the alert "No internet" / "Connect to the internet and try again."
-  instead. A download failure returns to the language screen with the
+  (`components/LanguageSelect.tsx`, §5.4) in tick-list mode. A tap ticks or
+  unticks a row (`toggleLanguageChoice`; at most three, later ticks move
+  up when one is removed). "Continue" (`onboarding-language-continue`) is
+  disabled until one row is ticked. There is no confirm screen and no
+  download question: "Continue" calls `setPrimary` with the first ticked
+  label and `installLanguagePlan` with one `{kind, selection}` per tick
+  (Primary, Secondary, Tertiary), the same routine the `?manifests=` link
+  uses. Pre-loaded ticks commit with no download. When any tick needs a
+  download and the manifest came from cache or bundle
+  (`isOfflineFallback`) or Server-Free Mode is on, "Continue" shows the
+  alert "No internet" / "Connect to the internet and try again." instead
+  and nothing starts. A ticked remote alternative manifest that is no
+  longer listed is unticked with the "Alternative manifest changed" alert.
+  A Primary download failure returns to the language screen with the
   error's own message (not a string-table entry) shown under its heading;
   cancelling the download returns there silently.
 - **Online? gate:** while `step !== 'journey'`, an early-return renders
@@ -634,10 +645,21 @@ play between the language step and the journey.
   fallback with no preload choices. While
   loading, and while waiting for the referrer when neither of the last two
   conditions holds, it shows a spinner and "Loading…". Once loading has settled,
-  the pause shows the title **"Connect to the internet"** and the line
+  the pause shows the title **"Please connect to the internet"**, the line
   "Curious Reader needs the internet the first time, to download games and
-  books." (`offline.title`, `offline.body`) with a "Try again" button wired
-  to `refresh()`.
+  books." and the line "Turn on Wi-Fi or mobile data. We will carry on when
+  you are connected." (`offline.title`, `offline.body`, `offline.waiting`),
+  with a "Try again" button wired to `refresh()`. The same pause is shown
+  while a `?manifests=` link (§5.4) waits for a listing that cannot be
+  fetched.
+- **Carry on when connected (issue 56).** While that pause is shown, the
+  app is in the foreground and Server-Free Mode is off, onboarding asks for
+  the listing again every 5 seconds (`FIRST_OPEN_CONNECT_POLL_MS`,
+  `shouldPollFirstOpenConnection` in `lib/listingRetry.ts`), on top of the
+  listing retry's own back-off (§14). As soon as the listing arrives the
+  pause goes and onboarding continues where it was (the language screen,
+  or the `?manifests=` install) with no tap. The poll stops once the
+  listing has loaded.
   `isOfflineFallback` is the real connectivity signal — the manifest
   fetch failed and cached/bundled data is being served; without this
   gate a cached manifest could render the picker offline and let the
@@ -662,7 +684,9 @@ play between the language step and the journey.
   the language via `?lang=` on the URL that opened the app; it is matched
   against the manifest's language names (case-insensitive) and **wins
   over** the build-time preload. A `?secondary=` parameter is parsed and
-  then ignored: nothing uses it. A language named by the install referrer
+  then ignored: nothing uses it. A `?manifests=` link (§5.4) also wins
+  over the build-time preload: its first manifest ID counts as the
+  deep-linked language for `shouldAutoEnterJourneyFromPreload`. A language named by the install referrer
   (§7D.6) preselects a row in the same way when no deep link names one,
   but only on a build with no baked PRIMARY role; on a build that has one
   it is not applied and never holds back the auto-advance. `shouldAutoEnterJourneyFromPreload` requires no
@@ -745,13 +769,36 @@ choice exists, and the child home later shows the offline banner (§8).
   back to the picker.
 - A launch URL's **deep-link** `?lang=` is matched against the available
   languages and takes precedence (`?secondary=` is ignored, §5.1).
+- **`?manifests=` deep link (issue 52, `lib/deepLinkManifests.ts`).** A
+  link such as `curiouslearningparent://?manifests=<id1>,<id2>,<id3>`
+  carries one to three manifest IDs (comma-separated; a repeated
+  `manifests` parameter is read the same way; blanks and repeats dropped;
+  anything after the third ignored). Only the URL that opened the app on
+  first run is read, and only before onboarding is complete. Each ID is
+  looked up among the `language` manifests of the active bucket's listing;
+  IDs that are not there are skipped. The first known ID goes into the
+  Primary slot, the second into Secondary and the third into Tertiary
+  (§14.1). When the APK carries the same manifest from the same bucket the
+  baked copy is used with no download. `decideDeepLinkManifests` returns:
+  `wait` while the listing for the active bucket has not loaded (the
+  language screen is held back behind "Loading…", or the offline pause of
+  §5.1 when the listing failed); `install` when at least one ID is known;
+  `fallback` when none is (the language screen opens with the shortlist,
+  as with no link); `none` when the link carries no IDs. On `install` the
+  language screen is skipped: the slots are filled one after another
+  through `installLanguagePlan` (`replaceManifestSlot` per slot), behind
+  the download screen, with no question, then the journey starts. A failed
+  Primary download returns to the language screen with the error line
+  (Stop returns there silently); a failed Secondary or Tertiary download
+  is logged and onboarding continues without that language. When the
+  link also has `?lang=`, `?manifests=` is used.
   `shouldAutoEnterJourneyFromPreload` permits preload auto-entry only when
   a Primary slot is committed, `deepLinkedLanguage` is absent, and the
   current Primary exactly matches a preloaded choice.
 
 **`primary`** renders `components/LanguageSelect.tsx`, **the one language
-selection screen in the app**. Settings uses the same component for the
-primary and the secondary language (§11), wrapped in a full-screen sheet by
+selection screen in the app**. Settings uses the same component for its
+Languages sheet (§11), wrapped in a full-screen sheet by
 `components/LanguagePicker.tsx`. It is built on the shared manifest picker
 model (§14.1) and the suggestion rules of §6A.3, and shows: an optional back
 arrow, an optional kicker, title and subtitle, an optional error line, then
@@ -766,17 +813,22 @@ default) "More languages" lists the languages of the live listing, and
 while that listing cannot be fetched it also shows "Connect to the
 internet to see more languages." (`lang.connectForMore`, §6A.3); in
 Server-Free Mode only "On this phone" is shown. It reports a tap and nothing else; the caller decides
-what choosing means.
+what choosing means. When the caller passes `chosen` (rows `{label,
+manifestId, delivery, source}`) the screen is a tick list: each row shows
+an empty round tick, or a filled CL Pink circle with its place (1–3);
+with `maxChosen` (default 3) rows ticked, the others are greyed and taps on
+them are ignored. A `footer` node (Continue or Save) is pinned under the
+list. `LanguagePicker` keeps its sheet open on a tap in this mode.
 
 - Onboarding shows it when no valid configured Primary preload can
   auto-enter (web, iOS, Expo Go, a build with no baked PRIMARY role, an
   install with a saved slot, or a deep-link language). It passes no back
   arrow, the kicker "Welcome to Curious Reader" (`lang.welcome`), the title
-  "Choose a language" (`lang.title`) and the subtitle "Choose the language
-  your child will learn in. You can add another later." (`lang.subtitle`),
-  and asks for the primary language only.
-- A deep-link `?lang=` preselects (highlights) its row; the parent still
-  taps to confirm the download.
+  "Choose languages" (`lang.title`) and the subtitle "Choose up to 3
+  languages your child will learn in." (`lang.subtitle`), and the
+  "Continue" footer (`lang.continue`).
+- A deep-link `?lang=` ticks its row first (when nothing is ticked yet);
+  the parent can tick more and still taps "Continue".
 - **Install-referrer language (§7D.6).** The referrer record is read
   asynchronously after launch. On a build with a baked PRIMARY role
   (`hasPreloadedPrimary`) the referrer's language is not applied: the
@@ -785,10 +837,10 @@ what choosing means.
   build with no baked PRIMARY role the language screen is held back, behind
   the loading spinner, until the referrer has answered or 2 seconds have
   passed (`shouldWaitForInstallReferrer`, `INSTALL_REFERRER_WAIT_MS`); it
-  then opens with the referrer's language row highlighted when that
-  language is in the list, and the parent taps a row to confirm. A referrer
-  that answers after the 2 seconds still highlights its row if the parent
-  has not yet chosen one. The rule is covered by unit tests of the helpers
+  then opens with the referrer's language row ticked when that language is
+  in the list, and the parent taps "Continue". A referrer that answers
+  after the 2 seconds still ticks its row if the parent has not yet ticked
+  one. The rule is covered by unit tests of the helpers
   (TESTSPEC §3.13); it has not been checked on a device with a real Play
   install.
 - A remote alternative manifest is actionable only while its listing still
@@ -1150,6 +1202,18 @@ loop). It returns without doing anything on web and in Server-Free Mode
      different packId (core updated on the server) or any other content
      never matches, forcing one clean pack fetch — a new language tile can
      never finalize against a stale core.
+   - **Core copied from another language:** core files live in each
+     manifest's own scoped folder, so a second language would fetch the
+     same core again. When this core's folder has no matching marker,
+     `findCoreDonorDir` looks under
+     `cr-offline/engines/_scoped/<source>/*/<engine>/` for another
+     manifest's folder whose `.cr-core-v9` holds exactly the expected
+     marker; `copyCoreFromDonor` then copies every donor file that has the
+     pack manifest's exact size (not `index.html`, which is patched) with
+     `FileSystem.copyAsync`, 3 lanes, and logs `[PackDownload] core copied
+     from another language: <n>/<total> files`. The download queue below
+     then skips those files as already present, and finalize still checks
+     each one's md5, so a bad copy is downloaded again.
    - **Pack manifest:** request the static pack manifest; if that fails,
      request the legacy API path on the same host (§14.4 row 4). Each URL
      gets up to `MAX_ATTEMPTS = 3` attempts with a delay of
@@ -1420,10 +1484,11 @@ _Removed 2026-11-30. This section described the CMS server of the source reposit
 
 **Scope: app.** Nothing in this section is fetched from a content server.
 
-The onboarding `primary` step (when shown) and the Settings primary /
-secondary language pickers all put a shortlist of suggested languages
-first in the "More languages" section, drawn from the device's locale and
-region. The rest of the alphabetical list is collapsed under a "See all
+The onboarding `primary` step (when shown) and the Settings Languages
+sheet both put a shortlist of suggested languages
+first in the "More languages" section, drawn from the phone's interface
+language, its country and, where it can be told, the region inside the
+country. The rest of the alphabetical list is collapsed under a "See all
 languages" row below the shortlist.
 
 ### 6A.1 Inputs
@@ -1443,11 +1508,40 @@ languages" row below the shortlist.
   - `countries: Record<CountryCode, string[]>` — ordered list of
     internal language codes commonly used in each country. Note the
     JSON key is literally `countries`.
-  - `fallback: string[]` — reserved for a future "language-only,
-    no-country" path. **Not consumed by the current hook**: when
-    `region` is unknown the hook hides the shortlist entirely (see
-    Algorithm step 1 below). Kept in the JSON so a later revision can
-    add a softer fallback without a data migration.
+  - `regions: Record<CountryCode, Record<RegionCode, string[]>>` —
+    ordered language lists for regions inside a country (issue 54):
+    India by state (`IN-AP`, `IN-BR`, `IN-DL`, `IN-GJ`, `IN-KA`, `IN-MH`,
+    `IN-MP`, `IN-PB`, `IN-RJ`, `IN-TG`, `IN-TN`, `IN-UP`, `IN-WB`),
+    Nigeria by zone (`NG-NORTH`, `NG-SE`, `NG-SS`, `NG-SW`) and South
+    Africa by province (`ZA-EC`, `ZA-FS`, `ZA-GP`, `ZA-KZN`, `ZA-LP`,
+    `ZA-MP`, `ZA-NC`, `ZA-NW`, `ZA-WC`).
+  - `regionByLanguage: Record<CountryCode, Record<string, RegionSuffix>>`
+    — a phone language that points to one region of the country (for
+    example `tamil` → `TN` in India, `isixhosa` → `EC` in South Africa,
+    `yoruba` → `SW` in Nigeria).
+  Every code in `countries` and `regions` exists in `languages.json`
+  (checked by `lib/__tests__/countryDetection.test.ts`).
+  - `fallback: string[]` — reserved. **Not consumed by the current
+    hook.**
+- **`lib/timeZoneCountries.json`** — maps every IANA time zone that
+  belongs to one country (from the tz database's `zone.tab`, plus legacy
+  names such as `Asia/Calcutta`) to its ISO country code; 500 zones.
+  Regenerated by `scripts/generate-timezone-countries.py`.
+- **Country and region (issue 55, `lib/countryDetection.ts`).**
+  `guessCountry` first takes the first locale's `regionCode` when it looks
+  chosen by the parent (`isChosenLocaleRegion`): not `US` or `GB`, which
+  phones often carry from the factory, and not the language's own home
+  country (`fr-FR`, `pt-PT`/`pt-BR`, `es-ES`, `de-DE`, `it-IT`, `ru-RU`,
+  `zh-CN`, `ar-EG`/`ar-SA`). Otherwise it takes the country of the phone's
+  time zone (`getCalendars()[0].timeZone`, then `Intl`), which Android sets
+  from the mobile network by default and which works offline with no
+  permission; when the zone is unknown it falls back to any locale
+  `regionCode`. So English (South Africa) on a phone in India's time zone
+  gives ZA, and English (United States) in Lagos gives NG. `guessRegion` takes the first phone language that
+  `regionByLanguage` ties to one region of that country; otherwise the
+  region is unknown. No GPS, SIM or network lookup is used; the methods
+  that were compared are written up in `docs/country-region-detection.md`.
+  Usage reporting still sends the locale `regionCode` (§15), unchanged.
 - **`assets/standalone-games/languages.json`** (§6.1) — compiled into the
   app; the hook uses it to map an internal language code to the names that
   language may be listed under (`tagId`, `displayName`,
@@ -1456,11 +1550,13 @@ languages" row below the shortlist.
   the server can be chosen from the full list but is never *suggested*
   until this file (and `localeLanguages.json`) is updated and the app
   rebuilt.
-- **`expo-localization`** — `Localization.getLocales()`. Every locale in
-  the list, in order, contributes a preferred language (`languageTag` /
-  `languageCode`, mapped and de-duplicated); `regionCode` is taken from
-  the first locale only. Wrapped by `lib/deviceLocale.ts` for testability
-  (`getDeviceLocale`, `getRegionDisplayName`).
+- **`expo-localization`** — `Localization.getLocales()` and
+  `getCalendars()`. Every locale in the list, in order, contributes a
+  preferred language (`languageTag` / `languageCode`, mapped and
+  de-duplicated); the first one is the phone's interface language.
+  `regionCode` is taken from the first locale only. Wrapped by
+  `lib/deviceLocale.ts` for testability (`getDeviceLocale`,
+  `getDeviceTimeZone`, `getDeviceLocation`, `getRegionDisplayName`).
 - **`languages` array passed in by the caller** — the language names the
   picker offers, and the only ones the hook may suggest. `AppContext`
   builds it from the manifest listing: `displayName` (or `name`) of every
@@ -1485,42 +1581,37 @@ Returns:
 {
   suggested: string[];        // ordered, deduped, capped at MAX_SUGGESTED
   others: string[];           // remaining languages, alphabetical
-  region: string | null;      // device region code, e.g. 'ZA'
-  regionDisplayName: string | null;  // 'South Africa', 'India', …
+  country: string | null;     // guessed country, e.g. 'ZA'
+  countryDisplayName: string | null; // 'South Africa', 'India', …
+  region: string | null;      // region inside the country, e.g. 'ZA-EC', or null
   deviceLanguageCodes: string[];     // internal codes from the device locales, in order
   hideSuggestions: boolean;   // true ⇒ render only the alphabetical list
 }
 ```
 
-Algorithm:
+Algorithm (`computeSuggestedLanguages(available, country,
+deviceLanguageCodes, { isWeb, region })`, issue 53):
 
-1. Read device locale. If `Platform.OS === 'web'` **or** the device
-   `regionCode` is missing **or** `countries[regionCode]` is not
-   defined → set `hideSuggestions: true`, return `suggested: []` and
-   `others` = the full `languages` list sorted alphabetically. The
-   picker then renders only the alphabetical list — no "Suggested for
-   you" line, no error. This is intentional: a
-   region-less heuristic ("we know your language but not where you
-   are") was deemed worse than no heuristic at all.
-2. Seed the shortlist from `countries[regionCode]` in order, mapping
-   each internal code to the name used in the caller-supplied list (matched
-   on any bundled name, §6A.1) and dropping any code with no match.
-3. If any device-preferred locale resolves to `english` AND
-   `regionalEnglishByCountry[regionCode]` exists, promote the regional
-   English pack (e.g. `southafricanenglish`) to position 0.
-4. For each device-preferred internal code (in priority order),
-   unshift its listed name if not already present. Plain `english` is
-   skipped in this step when a regional English pack was just
-   promoted (otherwise generic English would jump above the regional
-   override).
-5. Cap the shortlist at `MAX_SUGGESTED = 10`.
-6. `others` is the full `languages` list minus everything already in
-   `suggested`, alphabetised.
-7. `hideSuggestions` is also `true` when steps 2–5 leave the shortlist
-   empty.
-8. `regionDisplayName` is from `Intl.DisplayNames` (via
-   `getRegionDisplayName`; the raw region code when that API is missing).
-   The hook returns it, but the picker does not display it.
+1. On web → `hideSuggestions: true`, `suggested: []`, `others` = the full
+   list sorted alphabetically.
+2. The phone's interface language (`deviceLanguageCodes[0]`) comes first
+   when the list offers it. When it is English and
+   `regionalEnglishByCountry[country]` exists, the regional English pack
+   (for example `southafricanenglish`) takes its place. An interface
+   language the list does not offer adds nothing.
+3. Then the region's list (`regions[country][region]`) when the region is
+   known and has a list, otherwise `countries[country]`, in order, mapping
+   each internal code to the listed name (§6A.1) and dropping codes with
+   no match or already present. With an unknown country only step 2
+   applies.
+4. Cap the shortlist at `MAX_SUGGESTED = 10`.
+5. `others` is the full list minus everything already in `suggested`,
+   alphabetised.
+6. `hideSuggestions` is `true` when the shortlist is empty; the picker
+   then lists every language once, with no "Suggested for you" line.
+7. `countryDisplayName` is from `Intl.DisplayNames` (via
+   `getRegionDisplayName`; the raw code when that API is missing). The
+   hook returns it, but the picker does not display it.
 
 ### 6A.3 Picker rendering rules (consumed by §11 Settings + § 5.4 onboarding)
 
@@ -1551,12 +1642,9 @@ looked up through `lib/i18n`; the English text is given here.
 - When there are no suggestions, the full alphabetical list is shown
   directly under the header, each language once.
 - Suggested entries are NOT duplicated in the remaining list.
-- The Settings secondary picker filters whatever is set as primary out
-  of BOTH `suggested` and `others`.
-- All three picker locations (onboarding primary, Settings primary,
-  Settings secondary) consume the same hook so the shortlist is
-  identical across surfaces. (Onboarding has no secondary picker — see
-  §5.4.)
+- Chosen languages are not filtered out; they stay in place, ticked.
+- Both picker locations (onboarding and the Settings Languages sheet)
+  consume the same hook so the shortlist is identical across surfaces.
 
 ### 6A.4 Test harness
 
@@ -1973,10 +2061,10 @@ before any release.) Warehouse columns for these fields are not added yet.
 - **Language.** On a build with no first language baked in
   (`hasPreloadedPrimary` false), `app/onboarding.tsx` resolves the
   referrer's `l` to an available language (by `langCode`, then by name) and
-  uses it as the preselected primary when no deep link named one. Onboarding
-  waits up to 2 seconds for the referrer before showing the language screen
-  (§5). It applies only during onboarding and it only preselects: the parent
-  still taps a row to confirm and start the download. On a build with a
+  ticks it first when no deep link named one. Onboarding waits up to 2
+  seconds for the referrer before showing the language screen (§5). It
+  applies only during onboarding and it only ticks: the parent still taps
+  "Continue" to start the download. On a build with a
   first language baked in, the referrer's `l` is not applied: the app goes
   straight to Choose Avatar in the baked language, online or offline,
   without waiting for the Play Store. The coach is added either way. A
@@ -2037,13 +2125,9 @@ screen enters the child area and blur leaves it (§7.2).
 
 - **Header:** a back arrow (`router.back()`), the active child's avatar
   (§7A; a book icon on a gradient when the child has none), the title
-  "Curious Reader" with the active language name under it, and, only when
-  `secondaryLanguage` is set, a globe button.
-- **Language switch:** the globe opens a small popup titled "Change
-  language" (UISPEC S3.1) listing the Primary and, if set, the Secondary
-  language, with a tick on the active one. Choosing one calls
-  `setSelectedLanguageSlot(slot)`. When both slots show the same name the
-  rows are tagged "(First)" and "(Second)".
+  "Curious Reader" with the active language name under it. There is no
+  language switch here (or on Parent home): only the parent changes the
+  active slot, under "Your child plays in" in Settings (§11.1).
 - **Offline banner:** when `isOfflineFallback` is true **and** Server-Free
   Mode is not in effect, a banner reads "No internet. Games and books still
   work." with a refresh icon. A build with a baked first language that is
@@ -2080,9 +2164,7 @@ screen enters the child area and blur leaves it (§7.2).
    `'both'`. A grid of those apps, each with its installed icon, a short
    title (`formatLangShortTitle`), a `cloud-download-outline` badge when it
    is not in `locallyAvailableAppIds`, and a "DEV" badge for development
-   entries. When a Secondary language is set, a globe button in the section
-   header opens the same "Change language" popup as the child home; it
-   changes the active language slot for the whole app. A tap opens the
+   entries. A tap opens the
    WebView with the same params as the child grid plus `audience: 'parent'`
    (§7A.3).
 3. **Child row (R-22)** — up to four small avatars in creation order. While
@@ -2289,32 +2371,45 @@ under the visit code on Parent home (§7C, UISPEC S5.3).
 Shown unless Server-Free Mode is in effect **and** the build has no
 pre-loaded choice **and** the Primary selection is not a pre-loaded one.
 
-- **First language** row (`settings.primary`) with the Primary language
-  name. Tapping opens the shared language screen (`LanguageSelect`, §5.4)
-  as a full-screen sheet (`components/LanguagePicker.tsx`) titled "First
-  language" (`lang.first`).
-- **Second language** row (`settings.secondary`), shown only when at least
-  two languages or two pre-loaded choices exist. It shows the Secondary
-  language name or "None". Its sheet is titled "Second language"
-  (`lang.second`), puts "None" first, and leaves out the Primary language
-  and the Primary's pre-loaded choice.
-- Choosing a row closes the sheet and calls `requestReplacement(kind,
-  selection)`:
-  - the same selection as now → nothing;
-  - a **pre-loaded** selection → replaced at once, no question;
-  - a selection that needs a download while `isOfflineFallback` is true →
-    the alert "No internet" / "Connect to the internet and try again."
-    (this is always the case in Server-Free Mode, where the sheet lists
-    only pre-loaded choices anyway);
-  - otherwise a confirmation built by `presentSlotReplacementConfirmation`
-    (`lib/manifestSlots.ts`; UISPEC S6.1 has the wording), then
-    `replaceManifestSlot(kind, selection)`: the replacement is downloaded
-    and verified first, then committed, then content owned only by the
-    previous selection is released (§14.2). On failure the old selection
-    stays in place.
-- Both rows are disabled while a replacement is running. The global
-  `OfflineSetup` modal shows the progress, with a Stop button that cancels
-  the replacement.
+- **Languages** row (`settings.languages`, test ID `language-select`)
+  listing the chosen slots' names in order, joined with commas. Tapping
+  seeds a draft with `choicesFromSlots` and opens the shared language
+  screen (`LanguageSelect`, §5.4) in tick-list mode as a full-screen sheet
+  (`components/LanguagePicker.tsx`) titled "Languages" with the subtitle
+  "Choose up to 3." (`lang.chooseUpTo`) and a **Save** footer
+  (`common.save`, test ID `language-save`, disabled with no tick). The
+  back arrow drops the draft.
+- **Save** runs `planLanguageSave(currentSlots, draft)`
+  (`lib/languageChoices.ts`): languages that stay keep their relative
+  order and move up to fill gaps, new ones follow in tick order, and the
+  result is a list of `{kind, selection|null}` changes, first slot first,
+  plus the `added` and `removed` selections.
+  - no changes → the sheet closes;
+  - an added selection that is not pre-loaded while `isOfflineFallback` is
+    true or Server-Free Mode is in effect → the alert "No internet" /
+    "Connect to the internet and try again."; the sheet stays open;
+  - something removed → the alert "Remove languages?" / "Their games and
+    books will be removed from this phone." (`lang.removeTitle`,
+    `lang.removeBody`; Cancel / destructive Remove);
+  - otherwise (only added or reordered) no question.
+  Each change that installs a language sets `languageInstallStep` (numbered
+  among the changes that install), so the global `OfflineSetup` in
+  `app/_layout.tsx` reads "Language 1 of 2: Tamil"; it is cleared when the
+  save ends. The sheet passes `pinnedFirst` (the labels of the filled
+  slots when it opens), so `LanguageSelect` lists them first under
+  "Your languages" (`lang.yours`) and leaves them out of the shortlist and
+  the full list.
+  Then `runLanguageSave` calls `replaceManifestSlot` for each change in
+  order: each is downloaded and verified first, then committed, then
+  content owned only by the previous selection is released (§14.2). On
+  failure that slot keeps its old selection; "Try again" recomputes the
+  plan from the current slots, so finished changes are not repeated.
+- **Your child plays in** (`settings.childLanguage`), shown when two or
+  three slots are set: one radio row per set slot (test IDs
+  `child-language-<kind>`). A tap calls `setSelectedLanguageSlot(kind)`;
+  nothing downloads. This is the only language switch in the app.
+- Both are disabled while a change is running. The global `OfflineSetup`
+  modal shows the progress, with a Stop button that cancels the change.
 
 ### 11.2 Children (UISPEC S6.2, R-22)
 
@@ -2642,11 +2737,17 @@ scope its files on disk (§6.5).
 
 `ManifestSlotSelection` is
 `{ manifestId, type:'language'|'other', displayName, langCode, language,
-delivery:'preloaded'|'remote', source:'PUBLIC'|'CMS' }`. Primary and
-Secondary are persisted together in one crash-consistent snapshot:
-`{ version:4, primary, secondary|null, childSlot }`. Parsing rejects
-malformed or version-mismatched JSON; v3 snapshots are upgraded through a
-delivery/source resolver. `migrateSlotSelection` refreshes manifest
+delivery:'preloaded'|'remote', source:'PUBLIC'|'CMS' }`. There are three
+slots (`ManifestSlotKind`: `primary`, `secondary`, `tertiary`; issue 52),
+chosen together on screen as "Languages" (up to three, in tick order).
+They are persisted together in one crash-consistent snapshot:
+`{ version:5, primary, secondary|null, tertiary|null, childSlot }`, where
+`childSlot` is any of the three kinds and falls back to `primary` when its
+slot is empty. Parsing rejects malformed JSON and unknown versions; v4
+snapshots are upgraded to v5 with `tertiary: null`, and v3 snapshots
+through a delivery/source resolver. A `childSlot` of `'tertiary'` is
+accepted only in v5. The same manifest never sits in two slots: hydration
+drops a Tertiary that equals the Primary or the Secondary. `migrateSlotSelection` refreshes manifest
 identity, display, type, and language metadata from the current listing
 while preserving valid saved delivery/source; if the document disappeared,
 it tries the remembered language/display name and finally translates a
@@ -2659,7 +2760,7 @@ bucket's listing. Moving a slot to the other bucket takes an explicit
 choice in the picker, which runs the replacement transaction (§14.2).
 
 Hydration precedence is: **fresh-install configured APK preload role →
-persisted v4 snapshot → legacy per-slot manifest keys → legacy language
+persisted v5 (or upgraded v4) snapshot → legacy per-slot manifest keys → legacy language
 strings**. The fresh-install choice is the baked manifest whose `roles`
 include `PRIMARY` (or `SECONDARY`), with the source recorded for it at
 bake time; the lookup (`bundledChoiceForRole` in `AppContext`) is not
@@ -2683,12 +2784,14 @@ alternates. Onboarding additionally requires a ready same-source listing
 before showing a remote alternate and re-checks that readiness at commit
 time.
 
-Settings shows Primary and Secondary manifest-slot rows (Secondary when
-there are at least two languages or two preload choices). The Secondary
-picker excludes the Primary manifest id and prepends **None**. Selecting a
-live replacement asks for confirmation first (`lang.changeTitle` /
-`lang.changeBody`: the old language's games and books will be removed);
-choosing a preloaded manifest starts without a confirmation. A remote
+Settings shows one Languages row and sheet for all three slots (§11.1);
+`planLanguageSave` turns the ticked list into slot changes, so a removed
+language's later slots move up. The active slot is chosen only under
+"Your child plays in" in Settings. Every slot's apps
+count as selected content for refresh, backfill and cleanup (a file shared
+by two slots is kept). Usage reporting fields are unchanged and do not
+name the Tertiary language. Only a Save that removes a language asks
+first ("Remove languages?"); adding or reordering starts at once. A remote
 choice made while the manifest came from cache shows a "no internet"
 alert instead of starting.
 
@@ -4165,3 +4268,6 @@ retranslated from `en.json` before the next study build.
 - 2026-12-15 — Claude Code — Bump to v2.66: §1 gains an iOS row (EAS `production` build, TestFlight through `eas:ios:submit`, `ios.buildNumber`, `ITSAppUsesNonExemptEncryption: false`, what iOS does not have) and the App version row names the iOS `buildNumber`; §15.9 describes `scripts/eas-build-pre-install.mjs`, which writes `GoogleService-Info.plist` from `GOOGLE_SERVICE_INFO_PLIST` on iOS builds and checks its `BUNDLE_ID`, and drops the lockfile rewrite the script no longer does; §10 gives local WebView loads read access to `cr-offline/` on iOS, so downloaded games and books load their files (issue 43).
 - 2026-12-16 — Claude — Bump to v2.67: §14 replaces "no retries" with a listing retry: after a failed listing or a fallback global manifest the app requests them again on a 15 s → 300 s back-off and at once on foreground, never in Server-Free Mode, in the background, during start-up or during a slot replacement (`lib/listingRetry.ts`); §5 notes the onboarding offline pause lifts on its own and §6A.1 that the picker languages fill in when that retry succeeds (issue 4).
 - 2026-12-17 — Claude — Bump to v2.68: §6A.3 and §5.4 add the line "Connect to the internet to see more languages." (`lang.connectForMore`) under "More languages" while the listing for the active bucket cannot be fetched, outside Server-Free Mode, as agreed with Tinsley in place of listing languages offline; §17A string count 140 (issue 4).
+- 2026-12-21 — Ashwin Nair — Bump to v2.69: §5.1 and §5.4 add the `?manifests=` deep link (up to three manifest IDs installed into the first, second and third slots without a picker, unknown IDs skipped, shortlist when none is known) and the offline pause that polls every 5 s and carries on by itself ("Please connect to the internet"); §6A ranks the shortlist by the phone's interface language, then the region or country list, with the country from the time zone and the region from the phone's languages (new `regions`, `regionByLanguage`, `lib/timeZoneCountries.json`); §3 and §14.1 add the third language slot and slot snapshot version 5 (issues 52–57).
+- 2026-12-21 — Ashwin Nair — Bump to v2.70: §5, §5.1 and §5.4 make the language screen a tick list for up to three languages with Continue and no download question online (`lib/languageChoices.ts`); §6A.3 drops the per-slot filtering; §7D.6 ticks the referrer language; §8 and §9 remove the home-screen language switch; §11.1 and §14.1 replace the three slot rows with one Languages sheet saved through `planLanguageSave` and a "Your child plays in" choice; §6.5 copies an engine core already on the phone from another language instead of downloading it again.
+- 2026-12-21 — Ashwin Nair — Bump to v2.71: §6A.1 lets a Region the parent chose (not a factory `US`/`GB` or a language's home country) decide the country before the time zone (`isChosenLocaleRegion`); §5 and §11.1 add `languageInstallStep` so the download screen reads "Language 2 of 3: Zulu" and the count "Games and books: x of n"; §11.1 lists the chosen languages first in the Settings sheet under "Your languages" (`pinnedFirst`).

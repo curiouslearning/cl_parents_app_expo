@@ -1,6 +1,7 @@
 // Settings' language picker: the shared language screen (LanguageSelect) in a
 // full-screen sheet. It closes itself when a row is chosen; the caller then
-// confirms and performs the replacement (UISPEC S6.1).
+// confirms and performs the replacement (UISPEC S6.1). In tick-list mode
+// (`chosen`) a tap only ticks and the caller's footer button closes it.
 import React, { useCallback } from 'react';
 import { Modal } from 'react-native';
 import LanguageSelect, { type LanguageSelectProps } from '@/components/LanguageSelect';
@@ -38,12 +39,13 @@ export default function LanguagePicker({
           {...rest}
           title={title}
           onClose={onClose}
+          // In tick-list mode a tap only ticks; the footer's Save closes.
           onSelect={(lang) => {
             onSelect(lang);
-            onClose();
+            if (!rest.chosen) onClose();
           }}
-          onSelectManifest={closeThen(onSelectManifest)}
-          onSelectPreloaded={closeThen(onSelectPreloaded)}
+          onSelectManifest={rest.chosen ? onSelectManifest : closeThen(onSelectManifest)}
+          onSelectPreloaded={rest.chosen ? onSelectPreloaded : closeThen(onSelectPreloaded)}
         />
       ) : null}
     </Modal>

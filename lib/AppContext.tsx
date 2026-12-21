@@ -122,6 +122,7 @@ import {
 import { habitStatus } from './habit';
 import {
   OfflineProgress,
+  type LanguageInstallStep,
   scanCurrentLocalApps,
   isGameCachedCurrent,
   packSignatureFor,
@@ -455,6 +456,10 @@ interface AppContextValue {
   preloadedManifestChoices: PreloadedManifestChoice[];
   hasCommittedPrimarySelection: boolean;
   isManifestSlotReplacementActive: boolean;
+  /** Which language of a multi-language save is downloading, for the
+   *  "Language 2 of 3: Zulu" line (UISPEC S1.1); null when not in one. */
+  languageInstallStep: LanguageInstallStep | null;
+  setLanguageInstallStep: (step: LanguageInstallStep | null) => void;
   downloadForManifestSlot: (
     kind: ManifestSlotKind,
     phase?: ContentPhase,
@@ -628,6 +633,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Offline / local game state
   const [isSettingUpOffline, setIsSettingUpOffline] = useState(false);
   const [offlineProgress, setOfflineProgress] = useState<OfflineProgress | null>(null);
+  const [languageInstallStep, setLanguageInstallStep] =
+    useState<LanguageInstallStep | null>(null);
   const [locallyAvailableAppIds, setLocallyAvailableAppIds] = useState<Set<number>>(new Set());
 
   const setupInProgressRef = useRef(false);
@@ -4139,6 +4146,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       preloadedManifestChoices,
       hasCommittedPrimarySelection,
       isManifestSlotReplacementActive,
+      languageInstallStep,
+      setLanguageInstallStep,
       downloadForManifestSlot,
       altManifestsEnabled,
       setAltManifestsEnabled,
@@ -4231,6 +4240,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       preloadedManifestChoices,
       hasCommittedPrimarySelection,
       isManifestSlotReplacementActive,
+      languageInstallStep,
+      setLanguageInstallStep,
       downloadForManifestSlot,
       altManifestsEnabled,
       setAltManifestsEnabled,
