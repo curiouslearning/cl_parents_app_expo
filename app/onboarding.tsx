@@ -7,6 +7,7 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  AppState,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,6 +40,10 @@ import {
   type OnboardingManifestReadiness,
 } from '@/lib/onboardingManifestPicker';
 import { isPackDownloadAbortError } from '@/lib/packDownload';
+import {
+  FIRST_OPEN_CONNECT_POLL_MS,
+  shouldPollFirstOpenConnection,
+} from '@/lib/listingRetry';
 import {
   decideDeepLinkManifests,
   parseDeepLinkManifestIds,
@@ -494,6 +499,40 @@ export default function OnboardingScreen() {
     step,
   ]);
 
+  // ── Offline first open (issue #56) ────────────────────────────────────────
+  // The "Connect to the internet" pause below is shown when loading has
+  // settled and there is nothing to choose from that works offline. While it
+  // is up, ask the content server again every few seconds; once the listing
+  // arrives `isOfflineFallback` clears and the language screen appears, with
+  // no tap and no restart.
+  const offlinePauseShown =
+    !isOnboarded &&
+    step !== 'journey' &&
+    !isLoading &&
+    !deepLinkInstalling &&
+    ((languages.length === 0 && preloadedManifestChoices.length === 0) ||
+      (isOfflineFallback && preloadedManifestChoices.length === 0) ||
+      // A `?manifests=` link cannot be installed until the listing loads.
+      (deepLinkPending && manifestListing.status === 'error'));
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) =>
+      setAppActive(next === 'active'),
+    );
+    return () => sub.remove();
+  }, []);
+  const pollForConnection = shouldPollFirstOpenConnection({
+    pauseShown: offlinePauseShown,
+    appActive,
+    serverFreeMode: effectiveServerFreeMode,
+    listingStatus: manifestListing.status,
+  });
+  useEffect(() => {
+    if (!pollForConnection) return;
+    const timer = setInterval(retryManifestListing, FIRST_OPEN_CONNECT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [pollForConnection, retryManifestListing]);
+
   // ── Online? check — loading / no-network gate ─────────────────────────────
   // The journey is excluded from this check: it is entered only after a
   // Primary selection is committed (content already in place).
@@ -530,6 +569,7 @@ export default function OnboardingScreen() {
     (isLoading ||
       waitingForReferrer ||
       deepLinkPending ||
+      offlinePauseShown ||
       (languages.length === 0 && preloadedManifestChoices.length === 0) ||
       (isOfflineFallback && preloadedManifestChoices.length === 0))
   ) {
@@ -542,17 +582,18 @@ export default function OnboardingScreen() {
         ]}
       >
         <StatusBar style="dark" />
-        {error ||
-        (!isLoading &&
-          ((languages.length === 0 && preloadedManifestChoices.length === 0) ||
-            (isOfflineFallback && preloadedManifestChoices.length === 0))) ? (
+        {error || offlinePauseShown ? (
           <>
             <Ionicons name="cloud-offline-outline" size={56} color={Colors.textMuted} />
-            <Text style={styles.title}>{t('offline.title')}</Text>
-            <Text style={styles.body}>{t('offline.body')}</Text>
+            <Text style={[styles.title, styles.centerText]} testID="onboarding-offline-title">
+              {t('offline.title')}
+            </Text>
+            <Text style={[styles.body, styles.centerText]}>{t('offline.body')}</Text>
+            <Text style={[styles.body, styles.centerText]}>{t('offline.waiting')}</Text>
             <Pressable
               onPress={refresh}
-              style={({ pressed }) => [styles.btn, pressed && styles.btnPressed]}
+              testID="onboarding-offline-retry"
+              style={({ pressed }) => [styles.btn, styles.pauseBtn, pressed && styles.btnPressed]}
             >
               <Ionicons name="refresh" size={18} color={Colors.white} />
               <Text style={styles.btnText}>{t('common.tryAgain')}</Text>
@@ -655,6 +696,7 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   center: { justifyContent: 'center', alignItems: 'center', padding: 32, gap: 12 },
+  centerText: { textAlign: 'center' },
   headerWrap: { paddingHorizontal: 24, paddingTop: 32, paddingBottom: 8 },
   backBtn: { position: 'absolute', top: 8, left: 12, padding: 6 },
   headerKicker: {
@@ -765,6 +807,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   btnDisabled: { backgroundColor: Colors.borderLight },
+  // The pause screen centres its button, so it needs its own side padding.
+  pauseBtn: { paddingHorizontal: 28, minWidth: 160 },
   btnPressed: { opacity: 0.85 },
   btnText: { fontFamily: Fonts.bodySemibold, fontSize: 16, color: Colors.white },
   errorText: {

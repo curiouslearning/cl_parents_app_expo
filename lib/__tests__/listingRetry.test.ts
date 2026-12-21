@@ -4,10 +4,12 @@
  * TESTSPEC §3.37).
  */
 import {
+  FIRST_OPEN_CONNECT_POLL_MS,
   LISTING_RETRY_DELAYS_MS,
   createListingRetryController,
   listingRetryDelayMs,
   manifestListingRetryDecision,
+  shouldPollFirstOpenConnection,
   shouldShowConnectForMoreLanguages,
   type ListingRetryDecision,
   type ListingRetryState,
@@ -268,5 +270,34 @@ describe('shouldShowConnectForMoreLanguages', () => {
     expect(
       shouldShowConnectForMoreLanguages({ ...offline, serverFreeMode: true }),
     ).toBe(false);
+  });
+});
+
+// Issue #56: the offline first-open pause checks the connection every few
+// seconds and moves on by itself once the phone is online.
+describe('shouldPollFirstOpenConnection', () => {
+  const on = {
+    pauseShown: true,
+    appActive: true,
+    serverFreeMode: false,
+    listingStatus: 'error' as const,
+  };
+
+  test('polls while the pause is shown and the app is in front', () => {
+    expect(shouldPollFirstOpenConnection(on)).toBe(true);
+  });
+
+  test('does not poll when the pause is not shown', () => {
+    expect(shouldPollFirstOpenConnection({ ...on, pauseShown: false })).toBe(false);
+  });
+
+  test('does not poll in the background, in Server-Free Mode, or while a request is out', () => {
+    expect(shouldPollFirstOpenConnection({ ...on, appActive: false })).toBe(false);
+    expect(shouldPollFirstOpenConnection({ ...on, serverFreeMode: true })).toBe(false);
+    expect(shouldPollFirstOpenConnection({ ...on, listingStatus: 'loading' })).toBe(false);
+  });
+
+  test('polls faster than the app-wide back-off', () => {
+    expect(FIRST_OPEN_CONNECT_POLL_MS).toBeLessThan(LISTING_RETRY_DELAYS_MS[0]);
   });
 });
