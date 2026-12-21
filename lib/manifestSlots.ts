@@ -18,17 +18,34 @@ export type ManifestSlotSelection = {
   source: BucketSource;
 };
 
+/**
+ * The three language slots (DEVSPEC §14.1). Primary is required; the second
+ * and third are optional. A deep link may fill all three on first open
+ * (§5.4, issue #52); Settings sets each one.
+ */
+export type ManifestSlotKind = 'primary' | 'secondary' | 'tertiary';
+export const MANIFEST_SLOT_KINDS: readonly ManifestSlotKind[] = [
+  'primary',
+  'secondary',
+  'tertiary',
+];
+
+export function isManifestSlotKind(value: unknown): value is ManifestSlotKind {
+  return value === 'primary' || value === 'secondary' || value === 'tertiary';
+}
+
 export type ManifestSlotsSnapshot = {
-  version: 4;
+  version: 5;
   primary: ManifestSlotSelection;
   secondary: ManifestSlotSelection | null;
-  childSlot: 'primary' | 'secondary';
+  tertiary: ManifestSlotSelection | null;
+  childSlot: ManifestSlotKind;
 };
 
 export type SlotReplacementJournal = {
   version: 1;
   state: 'acquiring' | 'ready';
-  kind: 'primary' | 'secondary';
+  kind: ManifestSlotKind;
   nextSelection: ManifestSlotSelection | null;
 };
 
@@ -93,7 +110,9 @@ function defaultLegacySelectionMigration(
 
 /**
  * Read one crash-consistent slot snapshot. Version 3 snapshots are upgraded
- * through the supplied resolver so AppContext can recognize APK-backed ids.
+ * through the supplied resolver so AppContext can recognize APK-backed ids;
+ * version 3 and 4 snapshots (two slots) come back as version 5 with no third
+ * language.
  */
 export function parseManifestSlotsSnapshot(
   raw: string | null,
@@ -107,12 +126,15 @@ export function parseManifestSlotsSnapshot(
       version?: number;
       primary?: unknown;
       secondary?: unknown;
+      tertiary?: unknown;
       childSlot?: unknown;
     };
     const childSlot =
       value.childSlot === 'primary' || value.childSlot === 'secondary'
         ? value.childSlot
-        : null;
+        : value.version === 5 && value.childSlot === 'tertiary'
+          ? 'tertiary'
+          : null;
     if (!childSlot) return null;
     if (
       value.version === 3 &&
@@ -121,27 +143,37 @@ export function parseManifestSlotsSnapshot(
         isLegacyManifestSlotSelection(value.secondary))
     ) {
       return {
-        version: 4,
+        version: 5,
         primary: migrateLegacySelection(value.primary),
         secondary: value.secondary
           ? migrateLegacySelection(value.secondary)
           : null,
+        tertiary: null,
         childSlot,
       };
     }
     if (
-      value.version !== 4 ||
+      (value.version !== 4 && value.version !== 5) ||
       !isManifestSlotSelection(value.primary) ||
       (value.secondary != null && !isManifestSlotSelection(value.secondary)) ||
+      (value.version === 5 &&
+        value.tertiary != null &&
+        !isManifestSlotSelection(value.tertiary)) ||
       !childSlot
     ) {
       return null;
     }
+    const tertiary =
+      value.version === 5 && value.tertiary != null
+        ? (value.tertiary as ManifestSlotSelection)
+        : null;
     return {
-      version: 4,
+      version: 5,
       primary: value.primary,
       secondary: value.secondary ?? null,
-      childSlot,
+      tertiary,
+      // A third-language child slot with no third language falls back.
+      childSlot: childSlot === 'tertiary' && !tertiary ? 'primary' : childSlot,
     };
   } catch {
     return null;
@@ -175,11 +207,12 @@ export function manifestSlotKindsForRefresh(
   slots: {
     primary: ManifestSlotSelection | null | undefined;
     secondary: ManifestSlotSelection | null | undefined;
+    tertiary?: ManifestSlotSelection | null | undefined;
   },
   activeSource: BucketSource,
-  onlyKind?: 'primary' | 'secondary',
-): Array<'primary' | 'secondary'> {
-  return (['primary', 'secondary'] as const).filter(
+  onlyKind?: ManifestSlotKind,
+): ManifestSlotKind[] {
+  return MANIFEST_SLOT_KINDS.filter(
     (kind) =>
       (!onlyKind || kind === onlyKind) &&
       shouldRefreshManifestSelection(slots[kind]) &&
@@ -196,8 +229,7 @@ export function shouldRestoreInterruptedReplacement(
   snapshot: ManifestSlotsSnapshot | null,
 ): boolean {
   if (journal.state !== 'ready' || !snapshot) return true;
-  const committed =
-    journal.kind === 'primary' ? snapshot.primary : snapshot.secondary;
+  const committed = snapshot[journal.kind];
   return !sameManifestSlotSelection(committed, journal.nextSelection);
 }
 
@@ -333,14 +365,16 @@ export function matchingManifestSlotKind(
   label: string,
   primary: ManifestSlotSelection | null,
   secondary: ManifestSlotSelection | null,
-  active: 'primary' | 'secondary',
-): 'primary' | 'secondary' | null {
-  const primaryMatches = label === selectionLabel(primary);
-  const secondaryMatches = label === selectionLabel(secondary);
-  if (primaryMatches && secondaryMatches) return active;
-  if (primaryMatches) return 'primary';
-  if (secondaryMatches) return 'secondary';
-  return null;
+  active: ManifestSlotKind,
+  tertiary: ManifestSlotSelection | null = null,
+): ManifestSlotKind | null {
+  const slots = { primary, secondary, tertiary };
+  const matches = MANIFEST_SLOT_KINDS.filter(
+    (kind) => label === selectionLabel(slots[kind]),
+  );
+  if (matches.length === 0) return null;
+  if (matches.length > 1 && matches.includes(active)) return active;
+  return matches[0];
 }
 
 /** Alternate choices stay entirely absent until the developer reveal is on. */
@@ -494,7 +528,7 @@ export function areRequiredManifestAppsAvailable(
 }
 
 export function slotReplacementConfirmation(
-  kind: 'primary' | 'secondary',
+  kind: ManifestSlotKind,
   fromLabel: string,
   toLabel: string | null,
 ): {
@@ -508,9 +542,11 @@ export function slotReplacementConfirmation(
   // have to be inflected in every translation. `fromLabel` is kept in the
   // signature for callers and logs.
   void fromLabel;
-  const clearingSecondary = kind === 'secondary' && !toLabel;
+  const clearingSecondary = kind !== 'primary' && !toLabel;
+  const removeTitle =
+    kind === 'tertiary' ? t('lang.removeThirdTitle') : t('lang.removeSecondTitle');
   return {
-    title: clearingSecondary ? t('lang.removeSecondTitle') : t('lang.changeTitle'),
+    title: clearingSecondary ? removeTitle : t('lang.changeTitle'),
     message: clearingSecondary ? t('lang.removeSecondBody') : t('lang.changeBody'),
     confirmLabel: clearingSecondary ? t('common.remove') : t('common.change'),
     destructive: clearingSecondary,
@@ -525,7 +561,7 @@ export function presentSlotReplacementConfirmation({
   onConfirm,
   onCancel,
 }: {
-  kind: 'primary' | 'secondary';
+  kind: ManifestSlotKind;
   fromLabel: string;
   toLabel: string | null;
   present: (

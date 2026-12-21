@@ -17,7 +17,7 @@ export interface CacheInventoryEntry {
 }
 
 export interface CacheInventoryGroup {
-  kind: 'primary' | 'secondary' | 'preloaded';
+  kind: 'primary' | 'secondary' | 'tertiary' | 'preloaded';
   title: string; // localised group label (lib/i18n)
   selectionLabel: string | null;
   entries: CacheInventoryEntry[];
@@ -98,6 +98,8 @@ export function buildCacheInventoryGroups({
   primaryApps,
   secondarySelection,
   secondaryApps,
+  tertiarySelection = null,
+  tertiaryApps = [],
   bundledManifests,
   bundledApps,
   statusByIdentity,
@@ -106,6 +108,9 @@ export function buildCacheInventoryGroups({
   primaryApps: WebApp[];
   secondarySelection: ManifestSlotSelection | null;
   secondaryApps: WebApp[];
+  /** The third language (DEVSPEC §14.1); its section is shown only when set. */
+  tertiarySelection?: ManifestSlotSelection | null;
+  tertiaryApps?: WebApp[];
   bundledManifests: BundledManifestMeta[];
   bundledApps: BundledApp[];
   statusByIdentity: InventoryStatusMap;
@@ -125,6 +130,17 @@ export function buildCacheInventoryGroups({
       entries: selectedEntries(secondarySelection, secondaryApps, statusByIdentity),
       emptyMessage: t('settings.nothing'),
     },
+    ...(tertiarySelection
+      ? [
+          {
+            kind: 'tertiary' as const,
+            title: t('settings.tertiary'),
+            selectionLabel: tertiarySelection.displayName,
+            entries: selectedEntries(tertiarySelection, tertiaryApps, statusByIdentity),
+            emptyMessage: t('settings.nothing'),
+          },
+        ]
+      : []),
     {
       kind: 'preloaded',
       title: t('settings.preloaded'),
