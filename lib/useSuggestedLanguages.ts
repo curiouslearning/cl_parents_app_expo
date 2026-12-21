@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Platform } from 'react-native';
 import localeMap from './localeLanguages.json';
 import languagesJson from '../assets/standalone-games/languages.json';
-import { getDeviceLocale, getRegionDisplayName } from './deviceLocale';
+import { getDeviceLocale, getDeviceLocation, getRegionDisplayName } from './deviceLocale';
 
 interface LanguageEntry {
   tagId: string;
@@ -56,111 +56,97 @@ export const MAX_SUGGESTED = 10;
 
 export interface SuggestedLanguagesResult {
   /** Language names (in the available list's own spelling) to feature at
-   *  the top of the picker, in priority order.
-   *  Empty when there are no locale/region signals to act on (web,
-   *  simulator with no locale, missing API) — the picker should then
-   *  show only the full alphabetical list. Capped at MAX_SUGGESTED. */
+   *  the top of the picker, in priority order: the phone's UI language when
+   *  the app offers it, then the languages of the phone's region (or, when
+   *  the region is unknown, its country). Empty on web, or when neither the
+   *  UI language nor a country list matches anything offered — the picker
+   *  then shows only the full alphabetical list. Capped at MAX_SUGGESTED. */
   suggested: string[];
-  /** TagIds for the remainder (sorted alphabetically). When `suggested`
+  /** The remaining languages, sorted alphabetically. When `suggested`
    *  is empty this contains every available language. */
   others: string[];
-  /** Device region (e.g. "US"), or null when unknown. */
+  /** The phone's country (e.g. "ZA"), or null when unknown. */
+  country: string | null;
+  /** Human-readable country name (e.g. "South Africa") or null. */
+  countryDisplayName: string | null;
+  /** The region inside the country whose list was used (e.g. "ZA-KZN"),
+   *  or null when the country list was used. */
   region: string | null;
-  /** Human-readable region name (e.g. "South Africa") or null. */
-  regionDisplayName: string | null;
   /** Internal language codes derived from the device's preferred
    *  locales, in priority order. Empty when no signal. */
   deviceLanguageCodes: string[];
   /** True when the picker should hide the "Suggested for you" section
-   *  entirely (no locale signal AND no region signal). */
+   *  entirely (nothing to suggest). */
   hideSuggestions: boolean;
 }
 
 /**
- * Pure function so it can be unit-tested without React/Localization.
+ * Pure function so it can be unit-tested without React/Localization
+ * (DEVSPEC §6A.2, issue #53).
  *
- * Per spec (Step 6 of task #21): when the region code is unavailable
- * (web, simulator, unknown country) the picker must hide the suggested
- * section entirely and show the full alphabetical list — even if we
- * know the device's language. This avoids surprising users with a
- * partial heuristic when we don't have enough signal to be confident.
- *
- * When region IS known: suggested = country list union device-language
- * matches, with the English-regional rule applied, capped at
- * MAX_SUGGESTED entries.
+ * The short list is:
+ * 1. the phone's UI language (the first device locale), when the app offers
+ *    it. Where the UI language is English and the country has a regional
+ *    English pack (`regionalEnglishByCountry`), that pack stands in for it;
+ * 2. the languages of the phone's region inside the country (`regions`)
+ *    when the region is known, otherwise those of the country (`countries`),
+ *    in their listed order, without repeating the UI language;
+ * capped at MAX_SUGGESTED. "See all languages" (drawn by the picker) opens
+ * the rest.
  */
 export function computeSuggestedLanguages(
   availableTagIds: string[],
-  region: string | null,
+  country: string | null,
   deviceLanguageCodes: string[],
-  options?: { isWeb?: boolean },
+  options?: { isWeb?: boolean; region?: string | null },
 ): SuggestedLanguagesResult {
   const internalToTagId = availableNameResolver(availableTagIds);
-  const map = localeMap as any;
-  const regionDisplayName = getRegionDisplayName(region);
+  const map = localeMap as {
+    countries: Record<string, string[]>;
+    regions: Record<string, Record<string, string[]>>;
+    regionalEnglishByCountry: Record<string, string>;
+  };
+  const countryDisplayName = getRegionDisplayName(country);
+  const allSorted = () =>
+    availableTagIds.slice().sort((a, b) => a.localeCompare(b));
 
-  const hasRegionMap = !!(region && map.countries[region]);
-  const onWeb = !!options?.isWeb;
-
-  // No region signal (or on web) → hide the section entirely and show
-  // the full alphabetical list. Matches Step 6 of the task spec.
-  if (onWeb || !hasRegionMap) {
-    const others = availableTagIds.slice().sort((a, b) => a.localeCompare(b));
+  if (options?.isWeb) {
     return {
       suggested: [],
-      others,
-      region,
-      regionDisplayName,
+      others: allSorted(),
+      country,
+      countryDisplayName,
+      region: null,
       deviceLanguageCodes,
       hideSuggestions: true,
     };
   }
 
-  // 1) Country-driven list of internal codes.
-  const countryCodes: string[] = map.countries[region!].slice();
-
   let suggestedTagIds: string[] = [];
-  for (const code of countryCodes) {
-    const tagId = internalToTagId(code);
-    if (tagId && !suggestedTagIds.includes(tagId)) {
-      suggestedTagIds.push(tagId);
-    }
+  const add = (tagId: string | null) => {
+    if (tagId && !suggestedTagIds.includes(tagId)) suggestedTagIds.push(tagId);
+  };
+
+  // 1) The phone's UI language.
+  const uiLanguage = deviceLanguageCodes[0] ?? null;
+  if (uiLanguage) {
+    const regional =
+      uiLanguage === 'english' && country
+        ? map.regionalEnglishByCountry[country]
+        : undefined;
+    add((regional ? internalToTagId(regional) : null) ?? internalToTagId(uiLanguage));
   }
 
-  // 2) English-locale + regional-English rule. If ANY device locale is
-  //    English AND the country has a regional English pack, promote
-  //    that pack to position 0.
-  const deviceSpeaksEnglish = deviceLanguageCodes.includes('english');
-  const regional = region ? (map.regionalEnglishByCountry[region] as string | undefined) : undefined;
-  const regionalApplied = deviceSpeaksEnglish && !!regional;
-  if (regionalApplied) {
-    const regionalTagId = internalToTagId(regional!);
-    if (regionalTagId) {
-      suggestedTagIds = [
-        regionalTagId,
-        ...suggestedTagIds.filter((t) => t !== regionalTagId),
-      ];
-    }
-  }
+  // 2) The region's list when the region is known, else the country's.
+  const regionList =
+    country && options?.region
+      ? map.regions[country]?.[options.region]
+      : undefined;
+  const region = regionList ? options!.region! : null;
+  const placeList = regionList ?? (country ? map.countries[country] : undefined) ?? [];
+  for (const code of placeList) add(internalToTagId(code));
 
-  // 3) For each device-preferred language (in order), prepend its pack
-  //    if it isn't already in the list. Skip plain English when a
-  //    regional English pack was just promoted (otherwise generic
-  //    English would jump above the regional one we just placed).
-  //    Walk in reverse so earlier languages end up higher in the list
-  //    after the unshift chain.
-  for (let i = deviceLanguageCodes.length - 1; i >= 0; i--) {
-    const internal = deviceLanguageCodes[i];
-    if (regionalApplied && internal === 'english') continue;
-    const tagId = internalToTagId(internal);
-    if (tagId && !suggestedTagIds.includes(tagId)) {
-      suggestedTagIds = [tagId, ...suggestedTagIds];
-    }
-  }
-
-  // 4) Cap the shortlist at MAX_SUGGESTED so the picker stays a
-  //    "short list" even for very multilingual regions (e.g. ZA has 11
-  //    languages, but we only surface the top 10).
+  // 3) Keep it a short list.
   if (suggestedTagIds.length > MAX_SUGGESTED) {
     suggestedTagIds = suggestedTagIds.slice(0, MAX_SUGGESTED);
   }
@@ -173,27 +159,28 @@ export function computeSuggestedLanguages(
   return {
     suggested: suggestedTagIds,
     others,
+    country,
+    countryDisplayName,
     region,
-    regionDisplayName,
     deviceLanguageCodes,
     hideSuggestions: suggestedTagIds.length === 0,
   };
 }
 
 /**
- * React hook variant — reads the device locale once per render (cheap,
- * synchronous) and memoises the result by inputs.
+ * React hook variant — reads the device locale and location once per
+ * render (cheap, synchronous) and memoises the result by inputs.
  *
- * On `Platform.OS === 'web'` we force `hideSuggestions=true` per spec:
- * the web build is shipped as a preview / debug surface, not a real
- * onboarding target, and we don't want to guess a region from the
- * browser. Native users always go through the country-driven path.
+ * On `Platform.OS === 'web'` the short list is hidden: the web build is a
+ * preview / debug surface, not a real onboarding target.
  */
 export function useSuggestedLanguages(availableTagIds: string[]): SuggestedLanguagesResult {
   return useMemo(() => {
-    const { languageCodes, regionCode } = getDeviceLocale();
-    return computeSuggestedLanguages(availableTagIds, regionCode, languageCodes, {
+    const info = getDeviceLocale();
+    const { country, region } = getDeviceLocation(info);
+    return computeSuggestedLanguages(availableTagIds, country, info.languageCodes, {
       isWeb: Platform.OS === 'web',
+      region,
     });
   }, [availableTagIds]);
 }
