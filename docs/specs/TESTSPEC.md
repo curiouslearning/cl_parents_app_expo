@@ -1,6 +1,6 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.76 (new §3.33 for the language tick list and save plan, and §10.23 phone results for the tick list, "Your child plays in" and the engine core copied between languages) · **Last updated:** 2026-12-21
+**Status:** v1.77 (§3.32 covers the chosen phone Region beating the time zone; new §10.24 lists the phone checks for the language name on the download screen, "Your languages" and the country rule) · **Last updated:** 2026-12-21
 **Trace targets:** PRD v1.43 · DEVSPEC v2.69 · UISPEC v1.43
 
 This document defines how to verify the requirements in the DEVSPEC and
@@ -2369,6 +2369,23 @@ DEVSPEC §5.1, §6.5, §11.1; UISPEC S1.1, S3, S5, S6.1. All passed.
       the child. "Games and books" read 16 of 17 straight after the save
       and 17 of 17 when Settings was opened again.
 
+### 10.24 Language name while downloading, "Your languages" and the chosen Region
+
+**Scope: app.** To run on the Redmi 23129RN51H with a release build of
+`feat/57-onboarding-polish` and no baked first language. DEVSPEC §5, §6A.1,
+§11.1; UISPEC S0.4, S1.1. Not yet run.
+
+- [ ] A `?manifests=` link with three IDs shows "Language 1 of 3: <name>",
+      then 2 of 3 and 3 of 3, with "Games and books: x of n" under the bar.
+- [ ] "Continue" with three ticked languages shows the same lines.
+- [ ] Settings > Languages lists the chosen languages first under "Your
+      languages", ticked, and not again lower down.
+- [ ] Phone Region English (South Africa) with the time zone in India: the
+      short list starts with South African English, then South African
+      languages.
+- [ ] Phone Region English (United States) with the time zone set to
+      Johannesburg: the short list shows South African languages.
+
 ## 11. Validation criteria
 
 **Scope: app.**
@@ -2504,3 +2521,4 @@ the change log of every doc they touch.
 - 2026-12-17 — Claude — Bump to v1.74: §3.31 adds the `shouldShowConnectForMoreLanguages` cases and the `lang.connectForMore` string (23 tests in `listingRetry.test.ts`); §10.21 checks the "Connect to the internet to see more languages" line offline and that it goes when the network returns; client run 51 suites, 483 tests; trace targets DEVSPEC v2.68, UISPEC v1.42 (issue 4).
 - 2026-12-21 — Ashwin Nair — Bump to v1.75: §3.8 covers the new shortlist order (phone language first, region or country list); §3.14 covers slot snapshot version 5 and the third slot; §3.31 adds `shouldPollFirstOpenConnection`; new §3.32 covers country and region detection and the `?manifests=` link helpers; new §10.22 device checks for issues 52–57, run on an Android 16 phone and passed.
 - 2026-12-21 — Ashwin Nair — Bump to v1.76: new §3.33 for `languageChoices.test.ts` (12 tests: ticking up to three languages and turning the ticked list into slot changes); §5, §6.1, §6.4 and §10 describe the tick list with Continue or Save and no download question; new §10.23 records the phone pass for the tick list, "Your child plays in", the removed home-screen switch and the engine core copied between languages; §11 counts 54 suites and 549 tests.
+- 2026-12-21 — Ashwin Nair — Bump to v1.77: §3.32 adds the chosen phone Region beating the time zone and factory Regions (US, GB, a language's home country) losing to it (39 tests); new §10.24 lists the phone checks for the "Language x of n" line, "Your languages" in Settings and the country rule; §11 counts 54 suites and 552 tests.
