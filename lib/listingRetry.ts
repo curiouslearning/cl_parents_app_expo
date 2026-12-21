@@ -197,3 +197,30 @@ export function shouldShowConnectForMoreLanguages(s: {
     s.listingSource === s.activeSource
   );
 }
+
+/**
+ * Offline first open (issue #56, DEVSPEC §5.1). While onboarding shows the
+ * "Connect to the internet" pause, it asks the content server again every
+ * few seconds, so the parent sees the language screen soon after the phone
+ * connects, with no tap and no restart. The slower back-off above keeps
+ * running elsewhere in the app.
+ */
+export const FIRST_OPEN_CONNECT_POLL_MS = 5_000;
+
+export function shouldPollFirstOpenConnection(s: {
+  /** Onboarding is showing the "Connect to the internet" pause. */
+  pauseShown: boolean;
+  /** AppState is 'active'. */
+  appActive: boolean;
+  /** Server-Free Mode makes zero network requests. */
+  serverFreeMode: boolean;
+  /** A listing request is already on its way. */
+  listingStatus: ListingStatus;
+}): boolean {
+  return (
+    s.pauseShown &&
+    s.appActive &&
+    !s.serverFreeMode &&
+    s.listingStatus !== 'loading'
+  );
+}
