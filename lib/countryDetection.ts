@@ -54,6 +54,27 @@ const HOME_REGION_BY_LANGUAGE: Record<string, string[]> = {
   ar: ['EG', 'SA'],
 };
 
+/**
+ * The Region of the phone's first locale. The Region in the language the
+ * parent picked ("English (South Africa)" gives `ZA`) comes first. On Xiaomi
+ * phones expo-localization's `regionCode` is the MIUI region setting, which
+ * stays at the country the phone was sold in (`IN`) whatever language is
+ * picked, so it is used only when the language names no Region.
+ */
+export function localeRegionOf(locale: {
+  languageTag?: string | null;
+  languageRegionCode?: string | null;
+  regionCode?: string | null;
+} | null | undefined): string | null {
+  if (!locale) return null;
+  const fromTag = (locale.languageTag ?? '')
+    .split(/[-_]/)
+    .slice(1)
+    .find((part) => /^[A-Za-z]{2}$/.test(part));
+  const region = fromTag ?? locale.languageRegionCode ?? locale.regionCode ?? null;
+  return region ? region.toUpperCase() : null;
+}
+
 /** True when the locale region looks set on purpose, not a factory default. */
 export function isChosenLocaleRegion(
   region: string | null,

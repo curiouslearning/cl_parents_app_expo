@@ -9,6 +9,7 @@ import {
   countryForTimeZone,
   guessCountry,
   guessRegion,
+  localeRegionOf,
 } from '../countryDetection';
 
 const OFFERED = new Set(
@@ -83,6 +84,27 @@ describe('country from the time zone (issue #55)', () => {
       country: null,
       source: null,
     });
+  });
+
+  test('the Region comes from the language the parent picked, not the MIUI region', () => {
+    // Redmi sold in India, language set to English (South Africa).
+    expect(localeRegionOf({ languageTag: 'en-ZA', languageRegionCode: 'ZA', regionCode: 'IN' })).toBe('ZA');
+    expect(localeRegionOf({ languageTag: 'zu-ZA', regionCode: 'IN' })).toBe('ZA');
+    // Script subtag is skipped; region still found.
+    expect(localeRegionOf({ languageTag: 'zh-Hans-CN', regionCode: 'SG' })).toBe('CN');
+    // A language with no Region falls back to the phone's region.
+    expect(localeRegionOf({ languageTag: 'en', languageRegionCode: 'IN', regionCode: 'IN' })).toBe('IN');
+    expect(localeRegionOf({ languageTag: 'hi', regionCode: 'in' })).toBe('IN');
+    expect(localeRegionOf({ languageTag: null, regionCode: null })).toBeNull();
+    expect(localeRegionOf(null)).toBeNull();
+    // With guessCountry: en-ZA on an IN-region Redmi in Asia/Kolkata gives ZA.
+    expect(
+      guessCountry({
+        timeZone: 'Asia/Kolkata',
+        localeRegion: localeRegionOf({ languageTag: 'en-ZA', regionCode: 'IN' }),
+        localeLanguage: 'en-ZA',
+      }).country,
+    ).toBe('ZA');
   });
 
   test('every zone in the table maps to a two-letter country', () => {

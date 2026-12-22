@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import * as Localization from 'expo-localization';
 import localeMap from './localeLanguages.json';
-import { guessCountry, guessRegion, type CountrySource } from './countryDetection';
+import { guessCountry, guessRegion, localeRegionOf, type CountrySource } from './countryDetection';
 
 const BCP47_TO_INTERNAL = (localeMap as any).bcp47ToInternal as Record<string, string>;
 
@@ -98,7 +98,7 @@ export function getDeviceLocale(): DeviceLocaleInfo {
         languageCodes.push(internal);
       }
     }
-    const regionCode = (locales[0] as any).regionCode ?? null;
+    const regionCode = localeRegionOf(locales[0] as any);
     return { languageCodes, regionCode, languageTags };
   } catch {
     return webNavigatorFallback();
