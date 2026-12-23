@@ -7,6 +7,7 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  AppState,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,8 +25,14 @@ import {
   alternateManifestChoices,
   alternateSelection,
   fallbackLanguageSelection,
+  MANIFEST_SLOT_KINDS,
   type ManifestSlotSelection,
 } from '@/lib/manifestSlots';
+import {
+  MAX_CHOSEN_LANGUAGES,
+  toggleLanguageChoice,
+  type LanguageChoice,
+} from '@/lib/languageChoices';
 import {
   INSTALL_REFERRER_WAIT_MS,
   hasPreloadedPrimary,
@@ -34,11 +41,19 @@ import {
   shouldWaitForInstallReferrer,
 } from '@/lib/manifestPicker';
 import {
-  createOnboardingSelectionCommit,
   isOnboardingSelectionReady,
   type OnboardingManifestReadiness,
 } from '@/lib/onboardingManifestPicker';
 import { isPackDownloadAbortError } from '@/lib/packDownload';
+import {
+  FIRST_OPEN_CONNECT_POLL_MS,
+  shouldPollFirstOpenConnection,
+} from '@/lib/listingRetry';
+import {
+  decideDeepLinkManifests,
+  parseDeepLinkManifestIds,
+  type DeepLinkSlotPlan,
+} from '@/lib/deepLinkManifests';
 import OnboardingJourney from '@/components/OnboardingJourney';
 import LanguageSelect from '@/components/LanguageSelect';
 import {
@@ -68,6 +83,8 @@ export default function OnboardingScreen() {
     isOnboarded,
     isOfflineFallback,
     offlineProgress,
+    languageInstallStep,
+    setLanguageInstallStep,
     availableManifests,
     primaryManifest,
     replaceManifestSlot,
@@ -98,8 +115,9 @@ export default function OnboardingScreen() {
   }, [step, setOnboardingLevel]);
 
   const [primary, setPrimary] = useState<string | null>(null);
-  const [pendingPrimarySelection, setPendingPrimarySelection] =
-    useState<ManifestSlotSelection | null>(null);
+  // The ticked languages, in the order they were ticked (up to three). The
+  // first becomes the first language, the one the child starts in.
+  const [chosen, setChosen] = useState<LanguageChoice[]>([]);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [didFail, setDidFail] = useState(false);
@@ -164,11 +182,14 @@ export default function OnboardingScreen() {
   const webBottomInset = Platform.OS === 'web' ? 34 : 0;
 
   // ── Default or deep-link language? ───────────────────────────────────────
-  // A deep link can preselect the onboarding language via `?lang=` on the URL
-  // that opened the app, e.g. `curiousreader://onboarding?lang=English`. It is
-  // matched against the loaded manifest and wins over the build-time preload:
-  // the language screen shows with that row selected. `?secondary=` is parsed
-  // and ignored. Only a committed baked Primary, with no deep link, skips the
+  // A deep link can name the onboarding languages in two ways (DEVSPEC §5.4):
+  // - `?manifests=<id1>,<id2>,<id3>` (issue #52): one to three language
+  //   manifest IDs, installed on first open with no language screen and no
+  //   confirmation (primary, secondary, tertiary slot in that order).
+  // - `?lang=<name>`: preselects one row on the language screen; the parent
+  //   still taps to confirm the download.
+  // Either wins over the build-time preload. `?secondary=` is parsed and
+  // ignored. Only a committed baked Primary, with no deep link, skips the
   // language screen (no download).
   const liveIncomingUrl = Linking.useURL();
   const [initialIncomingUrl, setInitialIncomingUrl] = useState<string | null>(
@@ -194,7 +215,12 @@ export default function OnboardingScreen() {
     };
   }, []);
   const deepLinkLangs = useMemo(() => {
-    if (!incomingUrl) return { primary: null as string | null, secondary: null as string | null };
+    const none = {
+      primary: null as string | null,
+      secondary: null as string | null,
+      manifestIds: [] as string[],
+    };
+    if (!incomingUrl) return none;
     try {
       const { queryParams } = Linking.parse(incomingUrl);
       const first = (v: unknown): string | null =>
@@ -202,11 +228,31 @@ export default function OnboardingScreen() {
       return {
         primary: first(queryParams?.lang),
         secondary: first(queryParams?.secondary),
+        manifestIds: parseDeepLinkManifestIds(queryParams),
       };
     } catch {
-      return { primary: null, secondary: null };
+      return none;
     }
   }, [incomingUrl]);
+  const deepLinkManifestDecision = useMemo(
+    () =>
+      decideDeepLinkManifests({
+        ids: deepLinkLangs.manifestIds,
+        listingStatus: manifestListing.status,
+        listingSource: manifestListing.source,
+        activeSource: activeContentSource,
+        listing: availableManifests,
+        preloaded: preloadedManifestChoices,
+      }),
+    [
+      activeContentSource,
+      availableManifests,
+      deepLinkLangs.manifestIds,
+      manifestListing.source,
+      manifestListing.status,
+      preloadedManifestChoices,
+    ],
+  );
 
   // A coach link that led to this install can also name the language
   // (DEVSPEC §7D.6). It arrives through the Play install referrer, as a
@@ -255,14 +301,13 @@ export default function OnboardingScreen() {
         (entry.displayName === deepLinkedPrimary || entry.name === deepLinkedPrimary),
     );
     setPrimary(deepLinkedPrimary);
-    setPendingPrimarySelection(
-      fallbackLanguageSelection(
-        deepLinkedPrimary,
-        availableManifests,
-        manifest?.langCode,
-        activeContentSource,
-      ),
+    const selection = fallbackLanguageSelection(
+      deepLinkedPrimary,
+      availableManifests,
+      manifest?.langCode,
+      activeContentSource,
     );
+    setChosen((list) => (list.length > 0 ? list : [{ label: deepLinkedPrimary, selection }]));
   }, [
     activeContentSource,
     availableManifests,
@@ -276,68 +321,75 @@ export default function OnboardingScreen() {
     setStep('journey');
   }, []);
 
-  const acquirePrimary = useCallback(
-    async (selection: ManifestSlotSelection) => {
+  // ── Deep-link install (issue #52) ─────────────────────────────────────────
+  // Install the languages a `?manifests=` link names, one slot after another,
+  // behind the "Getting ready" overlay, then go on to the journey. A failed
+  // or cancelled primary download returns to the language screen with the
+  // error, as a tapped language does. A failed second or third language does
+  // not stop onboarding: the parent can add it later in Settings.
+  const [deepLinkInstalling, setDeepLinkInstalling] = useState(false);
+  const [deepLinkInstallStarted, setDeepLinkInstallStarted] = useState(false);
+  const installLanguagePlan = useCallback(
+    async (plan: DeepLinkSlotPlan[]) => {
+      setDeepLinkInstallStarted(true);
+      setDeepLinkInstalling(true);
       setIsStarting(true);
       setDownloadError(null);
       setDidFail(false);
       try {
-        await replaceManifestSlot('primary', selection);
+        for (const [index, { kind, selection }] of plan.entries()) {
+          setLanguageInstallStep({
+            index: index + 1,
+            total: plan.length,
+            name: selection.displayName || selection.language,
+          });
+          try {
+            await replaceManifestSlot(kind, selection);
+          } catch (error) {
+            if (kind === 'primary') throw error;
+            console.warn(
+              `[onboarding] ${kind} language "${selection.displayName}" failed`,
+              error,
+            );
+          }
+        }
         enterJourney();
       } catch (error) {
-        if (isPackDownloadAbortError(error)) {
-          setDownloadError(null);
-          setDidFail(false);
-          setStep('primary');
-          return;
+        if (!isPackDownloadAbortError(error)) {
+          setDownloadError(error instanceof Error ? error.message : String(error));
+          setDidFail(true);
         }
-        setDownloadError(error instanceof Error ? error.message : String(error));
-        setDidFail(true);
         setStep('primary');
       } finally {
+        setLanguageInstallStep(null);
         setIsStarting(false);
+        setDeepLinkInstalling(false);
       }
     },
-    [enterJourney, replaceManifestSlot],
+    [enterJourney, replaceManifestSlot, setLanguageInstallStep],
   );
-
-  const confirmAndAcquirePrimary = useCallback(
-    (selection: ManifestSlotSelection) => {
-      const commitSelection = createOnboardingSelectionCommit({
-        selection,
-        getReadiness: () => manifestReadinessRef.current,
-        onReady: (currentSelection) => {
-          void acquirePrimary(currentSelection);
-        },
-        onStale: () => {
-          setPrimary(null);
-          setPendingPrimarySelection(null);
-          Alert.alert(
-            'Alternative manifest changed',
-            'That alternative is no longer available from the active content bucket. Refresh the list and choose again.',
-          );
-        },
-      });
-      if (isPreloadedManifestSelection(selection, preloadedManifestChoices)) {
-        commitSelection();
-        return;
-      }
-      if (isOfflineFallback || effectiveServerFreeMode) {
-        Alert.alert(t('common.noInternet'), t('common.connect'));
-        return;
-      }
-      Alert.alert(t('lang.downloadTitle'), t('lang.downloadBody'), [
-        { text: t('common.cancel'), style: 'cancel' },
-        { text: t('common.download'), onPress: commitSelection },
-      ]);
-    },
-    [
-      acquirePrimary,
-      isOfflineFallback,
-      preloadedManifestChoices,
-      effectiveServerFreeMode,
-    ],
-  );
+  useEffect(() => {
+    if (deepLinkInstallStarted) return;
+    if (isOnboarded || step !== 'primary' || isLoading || !initialUrlChecked) return;
+    if (isStarting || deepLinkManifestDecision.action !== 'install') return;
+    void installLanguagePlan(deepLinkManifestDecision.plan);
+  }, [
+    deepLinkInstallStarted,
+    deepLinkManifestDecision,
+    initialUrlChecked,
+    installLanguagePlan,
+    isLoading,
+    isOnboarded,
+    isStarting,
+    step,
+  ]);
+  // While a `?manifests=` link waits for the listing, or its install is about
+  // to start, keep the language screen back.
+  const deepLinkPending =
+    !isOnboarded &&
+    !deepLinkInstallStarted &&
+    (deepLinkManifestDecision.action === 'wait' ||
+      deepLinkManifestDecision.action === 'install');
 
   const handleJourneyFinish = useCallback(async () => {
     if (!hasCommittedPrimarySelection) {
@@ -362,7 +414,8 @@ export default function OnboardingScreen() {
         hasCommittedPrimary: hasCommittedPrimarySelection,
         currentPrimary: primaryManifest,
         preloaded: preloadedManifestChoices,
-        deepLinkedLanguage: deepLinkedPrimary,
+        deepLinkedLanguage:
+          deepLinkedPrimary ?? deepLinkLangs.manifestIds[0] ?? null,
       })
     ) return;
     autoStartedRef.current = true;
@@ -370,6 +423,7 @@ export default function OnboardingScreen() {
   }, [
     enterJourney,
     deepLinkedPrimary,
+    deepLinkLangs.manifestIds,
     hasCommittedPrimarySelection,
     initialUrlChecked,
     isLoading,
@@ -395,6 +449,40 @@ export default function OnboardingScreen() {
     step,
   ]);
 
+  // ── Offline first open (issue #56) ────────────────────────────────────────
+  // The "Connect to the internet" pause below is shown when loading has
+  // settled and there is nothing to choose from that works offline. While it
+  // is up, ask the content server again every few seconds; once the listing
+  // arrives `isOfflineFallback` clears and the language screen appears, with
+  // no tap and no restart.
+  const offlinePauseShown =
+    !isOnboarded &&
+    step !== 'journey' &&
+    !isLoading &&
+    !deepLinkInstalling &&
+    ((languages.length === 0 && preloadedManifestChoices.length === 0) ||
+      (isOfflineFallback && preloadedManifestChoices.length === 0) ||
+      // A `?manifests=` link cannot be installed until the listing loads.
+      (deepLinkPending && manifestListing.status === 'error'));
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) =>
+      setAppActive(next === 'active'),
+    );
+    return () => sub.remove();
+  }, []);
+  const pollForConnection = shouldPollFirstOpenConnection({
+    pauseShown: offlinePauseShown,
+    appActive,
+    serverFreeMode: effectiveServerFreeMode,
+    listingStatus: manifestListing.status,
+  });
+  useEffect(() => {
+    if (!pollForConnection) return;
+    const timer = setInterval(retryManifestListing, FIRST_OPEN_CONNECT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [pollForConnection, retryManifestListing]);
+
   // ── Online? check — loading / no-network gate ─────────────────────────────
   // The journey is excluded from this check: it is entered only after a
   // Primary selection is committed (content already in place).
@@ -409,10 +497,30 @@ export default function OnboardingScreen() {
   // EXCEPTION: when the default primary language is fully baked into the
   // APK, onboarding proceeds fully offline (the auto-start effect above
   // handles it) — don't pause.
+  // A `?manifests=` deep link is being installed: no language screen, only
+  // the "Getting ready" progress (issue #52).
+  if (step !== 'journey' && deepLinkInstalling) {
+    return (
+      <View style={styles.container} testID="onboarding-deep-link-install">
+        <StatusBar style="dark" />
+        <OfflineSetup
+          visible
+          title={t('lang.gettingReady')}
+          subtitle={t('lang.gettingReadyBody')}
+          progress={offlineProgress}
+          languageStep={languageInstallStep}
+          onAbort={cancelManifestSlotReplacement}
+        />
+      </View>
+    );
+  }
+
   if (
     step !== 'journey' &&
     (isLoading ||
       waitingForReferrer ||
+      deepLinkPending ||
+      offlinePauseShown ||
       (languages.length === 0 && preloadedManifestChoices.length === 0) ||
       (isOfflineFallback && preloadedManifestChoices.length === 0))
   ) {
@@ -425,17 +533,18 @@ export default function OnboardingScreen() {
         ]}
       >
         <StatusBar style="dark" />
-        {error ||
-        (!isLoading &&
-          ((languages.length === 0 && preloadedManifestChoices.length === 0) ||
-            (isOfflineFallback && preloadedManifestChoices.length === 0))) ? (
+        {error || offlinePauseShown ? (
           <>
             <Ionicons name="cloud-offline-outline" size={56} color={Colors.textMuted} />
-            <Text style={styles.title}>{t('offline.title')}</Text>
-            <Text style={styles.body}>{t('offline.body')}</Text>
+            <Text style={[styles.title, styles.centerText]} testID="onboarding-offline-title">
+              {t('offline.title')}
+            </Text>
+            <Text style={[styles.body, styles.centerText]}>{t('offline.body')}</Text>
+            <Text style={[styles.body, styles.centerText]}>{t('offline.waiting')}</Text>
             <Pressable
               onPress={refresh}
-              style={({ pressed }) => [styles.btn, pressed && styles.btnPressed]}
+              testID="onboarding-offline-retry"
+              style={({ pressed }) => [styles.btn, styles.pauseBtn, pressed && styles.btnPressed]}
             >
               <Ionicons name="refresh" size={18} color={Colors.white} />
               <Text style={styles.btnText}>{t('common.tryAgain')}</Text>
@@ -455,19 +564,42 @@ export default function OnboardingScreen() {
   // The same screen Settings uses. Onboarding asks for the primary language
   // only; a second language is set later in Settings.
   if (step === 'primary') {
+    // A tap ticks or unticks a language (up to three). Nothing downloads
+    // until Continue.
     const choose = (label: string, selection: ManifestSlotSelection) => {
       if (isStarting) return;
-      setPrimary(label);
-      setPendingPrimarySelection(selection);
-      if (
-        !isOnboardingSelectionReady({
-          selection,
-          ...manifestReadinessRef.current,
-        })
-      ) {
+      setChosen((list) => toggleLanguageChoice(list, { label, selection }));
+    };
+    // Continue: languages already on the phone need no internet; any other
+    // needs it, and with it they download at once, with no question.
+    const onContinue = () => {
+      if (isStarting || chosen.length === 0) return;
+      const needsDownload = chosen.some(
+        (c) => !isPreloadedManifestSelection(c.selection, preloadedManifestChoices),
+      );
+      if (needsDownload && (isOfflineFallback || effectiveServerFreeMode)) {
+        Alert.alert(t('common.noInternet'), t('common.connect'));
         return;
       }
-      confirmAndAcquirePrimary(selection);
+      const stale = chosen.find(
+        (c) =>
+          !isOnboardingSelectionReady({
+            selection: c.selection,
+            ...manifestReadinessRef.current,
+          }),
+      );
+      if (stale) {
+        setChosen((list) => list.filter((c) => c !== stale));
+        Alert.alert(
+          'Alternative manifest changed',
+          'That alternative is no longer available from the active content bucket. Refresh the list and choose again.',
+        );
+        return;
+      }
+      setPrimary(chosen[0].label);
+      void installLanguagePlan(
+        chosen.map((c, i) => ({ kind: MANIFEST_SLOT_KINDS[i], selection: c.selection })),
+      );
     };
     return (
       <View style={styles.container}>
@@ -479,12 +611,28 @@ export default function OnboardingScreen() {
           subtitle={t('lang.subtitle')}
           notice={didFail ? downloadError : null}
           languages={languages}
-          selectedLanguage={
-            pendingPrimarySelection?.type === 'language' ? primary ?? '' : ''
+          selectedLanguage=""
+          chosen={chosen.map((c) => ({
+            label: c.label,
+            manifestId: c.selection.manifestId,
+            delivery: c.selection.delivery,
+            source: c.selection.source,
+          }))}
+          maxChosen={MAX_CHOSEN_LANGUAGES}
+          footer={
+            <Pressable
+              onPress={onContinue}
+              disabled={chosen.length === 0 || isStarting}
+              testID="onboarding-language-continue"
+              style={({ pressed }) => [
+                styles.btn,
+                (chosen.length === 0 || isStarting) && styles.btnDisabled,
+                pressed && styles.btnPressed,
+              ]}
+            >
+              <Text style={styles.btnText}>{t('lang.continue')}</Text>
+            </Pressable>
           }
-          selectedManifestId={pendingPrimarySelection?.manifestId ?? null}
-          selectedDelivery={pendingPrimarySelection?.delivery ?? null}
-          selectedSource={pendingPrimarySelection?.source ?? null}
           onSelect={(lang) =>
             choose(
               lang,
@@ -515,6 +663,7 @@ export default function OnboardingScreen() {
           title={t('lang.gettingReady')}
           subtitle={t('lang.gettingReadyBody')}
           progress={offlineProgress}
+          languageStep={languageInstallStep}
           onAbort={cancelManifestSlotReplacement}
         />
       </View>
@@ -538,6 +687,7 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   center: { justifyContent: 'center', alignItems: 'center', padding: 32, gap: 12 },
+  centerText: { textAlign: 'center' },
   headerWrap: { paddingHorizontal: 24, paddingTop: 32, paddingBottom: 8 },
   backBtn: { position: 'absolute', top: 8, left: 12, padding: 6 },
   headerKicker: {
@@ -648,6 +798,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   btnDisabled: { backgroundColor: Colors.borderLight },
+  // The pause screen centres its button, so it needs its own side padding.
+  pauseBtn: { paddingHorizontal: 28, minWidth: 160 },
   btnPressed: { opacity: 0.85 },
   btnText: { fontFamily: Fonts.bodySemibold, fontSize: 16, color: Colors.white },
   errorText: {

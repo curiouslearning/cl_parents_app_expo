@@ -245,6 +245,14 @@ export interface OfflineProgress {
   currentLabel: string;
 }
 
+/** One language of a save that downloads several (UISPEC S1.1): shown as
+ *  "Language {index} of {total}: {name}" over the download progress. */
+export interface LanguageInstallStep {
+  index: number;
+  total: number;
+  name: string;
+}
+
 
 // ─── Path helpers ─────────────────────────────────────────────────────────────
 

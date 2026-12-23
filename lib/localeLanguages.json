@@ -1,5 +1,5 @@
 {
-  "note": "Country → ordered list of suggested INTERNAL language codes (matches keys in assets/standalone-games/languages.json). bcp47ToInternal maps device BCP-47 codes (lowercased lang or lang-REGION) to internal codes. regionalEnglishByCountry overrides plain 'english' with the regional pack when the device locale is English in that country. fallback is shown when no country mapping matches AND we have at least one device-language hit; if region is missing entirely (web, simulator) the picker hides the suggested section and shows the full alphabetical list.",
+  "note": "Country -> ordered list of suggested INTERNAL language codes (matches keys in assets/standalone-games/languages.json). bcp47ToInternal maps device BCP-47 codes (lowercased lang or lang-REGION) to internal codes. regionalEnglishByCountry replaces plain 'english' with the regional pack in that country. regions: country -> region id -> ordered list; when the region inside the country is known it is used in place of the country list. regionByLanguage: country -> internal language code -> region id; the phone's UI language names the region only where that language belongs to one region (DEVSPEC 6A.1). fallback is reserved and not read by the app.",
   "fallback": ["english", "spanish", "french", "arabic", "brazilianportuguese"],
   "regionalEnglishByCountry": {
     "AU": "australianenglish",
@@ -73,6 +73,64 @@
     "prs": "dari",
     "kn": "kannada",
     "ur": "urdu"
+  },
+  "regions": {
+    "IN": {
+      "IN-AP": ["telugu", "indianenglish", "urdu", "hindi"],
+      "IN-BR": ["hindi", "urdu", "indianenglish"],
+      "IN-DL": ["hindi", "indianenglish", "punjabi", "urdu"],
+      "IN-GJ": ["gujarati", "hindi", "indianenglish"],
+      "IN-KA": ["kannada", "indianenglish", "hindi", "urdu", "tamil", "telugu"],
+      "IN-MH": ["marathi", "hindi", "indianenglish", "urdu", "gujarati"],
+      "IN-MP": ["hindi", "indianenglish", "marathi"],
+      "IN-PB": ["punjabi", "hindi", "indianenglish"],
+      "IN-RJ": ["hindi", "indianenglish", "punjabi", "gujarati"],
+      "IN-TG": ["telugu", "urdu", "hindi", "indianenglish"],
+      "IN-TN": ["tamil", "indianenglish", "telugu", "hindi"],
+      "IN-UP": ["hindi", "urdu", "indianenglish"],
+      "IN-WB": ["bangla", "hindi", "indianenglish", "urdu", "nepali"]
+    },
+    "NG": {
+      "NG-NORTH": ["hausa", "englishwestafrican"],
+      "NG-SE": ["igbo", "englishwestafrican"],
+      "NG-SS": ["englishwestafrican", "igbo", "yoruba"],
+      "NG-SW": ["yoruba", "englishwestafrican"]
+    },
+    "ZA": {
+      "ZA-EC": ["isixhosa", "southafricanenglish", "afrikaans", "sesotho"],
+      "ZA-FS": ["sesotho", "afrikaans", "isixhosa", "tswana", "southafricanenglish"],
+      "ZA-GP": ["zulu", "southafricanenglish", "afrikaans", "sesotho", "sepedi", "tswana", "isixhosa", "tsonga"],
+      "ZA-KZN": ["zulu", "southafricanenglish", "isixhosa"],
+      "ZA-LP": ["sepedi", "tsonga", "venda", "afrikaans", "southafricanenglish"],
+      "ZA-MP": ["siswati", "zulu", "tsonga", "ndebele", "sepedi", "southafricanenglish"],
+      "ZA-NC": ["afrikaans", "tswana", "isixhosa", "southafricanenglish"],
+      "ZA-NW": ["tswana", "afrikaans", "sesotho", "southafricanenglish"],
+      "ZA-WC": ["afrikaans", "isixhosa", "southafricanenglish"]
+    }
+  },
+  "regionByLanguage": {
+    "IN": {
+      "bangla": "IN-WB",
+      "gujarati": "IN-GJ",
+      "kannada": "IN-KA",
+      "marathi": "IN-MH",
+      "punjabi": "IN-PB",
+      "tamil": "IN-TN"
+    },
+    "NG": {
+      "hausa": "NG-NORTH",
+      "igbo": "NG-SE",
+      "yoruba": "NG-SW"
+    },
+    "ZA": {
+      "isixhosa": "ZA-EC",
+      "ndebele": "ZA-MP",
+      "sepedi": "ZA-LP",
+      "sesotho": "ZA-FS",
+      "siswati": "ZA-MP",
+      "tswana": "ZA-NW",
+      "zulu": "ZA-KZN"
+    }
   },
   "countries": {
     "US": ["english", "spanish", "haitiancreole", "vietnamese", "tagalog", "arabic"],

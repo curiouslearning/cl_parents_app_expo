@@ -54,13 +54,12 @@ export default function ParentHomeScreen() {
   const {
     filteredApps,
     webApps,
-    selectedLanguage,
-    selectedLanguageSlot,
-    setSelectedLanguageSlot,
     primaryLanguage,
     secondaryLanguage,
+    tertiaryLanguage,
     primaryManifestApps,
     secondaryManifestApps,
+    tertiaryManifestApps,
     locallyAvailableAppIds,
     markAppCached,
     weeklyGoalMinutes,
@@ -88,7 +87,6 @@ export default function ParentHomeScreen() {
   } = useMemo(() => weekSecondsFor(selectedStats), [selectedStats]);
   const takenAvatarIds = useMemo(() => childProfiles.map((c) => c.avatarId), [childProfiles]);
 
-  const [showLangSwitch, setShowLangSwitch] = useState(false);
   const [showActivityDetail, setShowActivityDetail] = useState(false);
   const [ftmProgressMap, setFtmProgressMap] = useState<Record<string, FtmProgress | null>>({});
 
@@ -99,7 +97,9 @@ export default function ParentHomeScreen() {
         ? primaryManifestApps
         : displayLang === secondaryLanguage
           ? secondaryManifestApps
-          : webApps.filter((app) => app.language === displayLang);
+          : displayLang === tertiaryLanguage
+            ? tertiaryManifestApps
+            : webApps.filter((app) => app.language === displayLang);
     const ftmApp = slotApps.find((a) => a.appUrl.includes('feedthemonster'));
     if (!ftmApp) return null;
     try { return new URL(ftmApp.appUrl).searchParams.get('cr_lang'); } catch { return null; }
@@ -108,6 +108,8 @@ export default function ParentHomeScreen() {
     primaryManifestApps,
     secondaryLanguage,
     secondaryManifestApps,
+    tertiaryLanguage,
+    tertiaryManifestApps,
     webApps,
   ]);
 
@@ -119,17 +121,27 @@ export default function ParentHomeScreen() {
           ? primaryManifestApps
           : displayLang === secondaryLanguage
             ? secondaryManifestApps
-            : webApps.filter((app) => app.language === displayLang);
+            : displayLang === tertiaryLanguage
+              ? tertiaryManifestApps
+              : webApps.filter((app) => app.language === displayLang);
       return slotApps.filter((a) => !!a.bookSlug).map((a) => a.appId);
     },
-    [primaryLanguage, primaryManifestApps, secondaryLanguage, secondaryManifestApps, webApps],
+    [
+      primaryLanguage,
+      primaryManifestApps,
+      secondaryLanguage,
+      secondaryManifestApps,
+      tertiaryLanguage,
+      tertiaryManifestApps,
+      webApps,
+    ],
   );
 
   // Load FTM progress on mount (and when languages/webApps are ready)
   useEffect(() => {
     if (webApps.length === 0) return;
     (async () => {
-      const langs = [primaryLanguage, secondaryLanguage].filter(Boolean) as string[];
+      const langs = [primaryLanguage, secondaryLanguage, tertiaryLanguage].filter(Boolean) as string[];
       const updates: Record<string, FtmProgress | null> = {};
       for (const lang of langs) {
         const crLang = getCrLang(lang);
@@ -137,7 +149,7 @@ export default function ParentHomeScreen() {
       }
       setFtmProgressMap(updates);
     })();
-  }, [webApps, primaryLanguage, secondaryLanguage, getCrLang, selectedChild?.id]);
+  }, [webApps, primaryLanguage, secondaryLanguage, tertiaryLanguage, getCrLang, selectedChild?.id]);
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
   const webBottomInset = Platform.OS === 'web' ? 34 : 0;
@@ -175,15 +187,6 @@ export default function ParentHomeScreen() {
   const handleSettings = useCallback(() => {
     router.push('/settings');
   }, []);
-
-  const handleSwitchLanguage = useCallback(
-    (slot: 'primary' | 'secondary') => {
-      if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      setSelectedLanguageSlot(slot);
-      setShowLangSwitch(false);
-    },
-    [setSelectedLanguageSlot],
-  );
 
   const totalAppSeconds = useMemo(
     () => Object.values(appUsageMap).reduce((sum, e) => sum + e.totalSeconds, 0),
@@ -297,17 +300,6 @@ export default function ParentHomeScreen() {
           <View style={styles.appsSection}>
             <View style={styles.sectionLabelRow}>
               <Text style={styles.sectionLabel}>{t('parent.resources')}</Text>
-              {secondaryLanguage !== null && (
-                <Pressable
-                  onPress={() => setShowLangSwitch(true)}
-                  style={({ pressed }) => [styles.globeBtn, pressed && { opacity: 0.6 }]}
-                  hitSlop={8}
-                  testID="parent-lang-switch-btn"
-                >
-                  <Ionicons name="globe-outline" size={20} color={Colors.primary} />
-                  <Text style={styles.globeBtnText}>{selectedLanguage}</Text>
-                </Pressable>
-              )}
             </View>
             <View style={styles.appsGrid}>
               {parentApps.map((app) => (
@@ -646,6 +638,8 @@ export default function ParentHomeScreen() {
                 {renderBooksRow(primaryLanguage)}
                 {secondaryLanguage && renderFtmLangRow(secondaryLanguage, true)}
                 {secondaryLanguage && renderBooksRow(secondaryLanguage)}
+                {tertiaryLanguage && renderFtmLangRow(tertiaryLanguage, true)}
+                {tertiaryLanguage && renderBooksRow(tertiaryLanguage)}
               </View>
             );
           })()}
@@ -657,52 +651,6 @@ export default function ParentHomeScreen() {
         </View>
       </ScrollView>
 
-      {/* ── Language switch modal ──────────────────────────────────── */}
-      <Modal
-        visible={showLangSwitch}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowLangSwitch(false)}
-      >
-        <Pressable
-          style={styles.langModalBackdrop}
-          onPress={() => setShowLangSwitch(false)}
-        >
-          <View style={styles.langModalCard}>
-            <Text style={styles.langModalTitle}>{t('home.switchLanguage')}</Text>
-            {([
-              { slot: 'primary' as const, label: primaryLanguage },
-              ...(secondaryLanguage
-                ? [{ slot: 'secondary' as const, label: secondaryLanguage }]
-                : []),
-            ]).map(({ slot, label }) => {
-              const isActive = slot === selectedLanguageSlot;
-              const duplicateLabel =
-                secondaryLanguage !== null && primaryLanguage === secondaryLanguage;
-              return (
-                <Pressable
-                  key={slot}
-                  onPress={() => handleSwitchLanguage(slot)}
-                  testID={`parent-language-slot-${slot}`}
-                  style={({ pressed }) => [
-                    styles.langOption,
-                    isActive && styles.langOptionActive,
-                    pressed && { opacity: 0.7 },
-                  ]}
-                >
-                  <Text style={[styles.langOptionText, isActive && styles.langOptionTextActive]}>
-                    {label}
-                    {duplicateLabel ? ` ${t(slot === 'primary' ? 'lang.firstTag' : 'lang.secondTag')}` : ''}
-                  </Text>
-                  {isActive && (
-                    <Ionicons name="checkmark-circle" size={20} color={Colors.primary} />
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
-        </Pressable>
-      </Modal>
     </View>
   );
 }
@@ -758,63 +706,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 14,
-  },
-  globeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-  },
-  globeBtnText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 12,
-    color: Colors.primary,
-    maxWidth: 110,
-  },
-  langModalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  langModalCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 16,
-    padding: 20,
-    width: 280,
-    gap: 8,
-  },
-  langModalTitle: {
-    fontFamily: Fonts.bodySemibold,
-    fontSize: 15,
-    color: Colors.text,
-    marginBottom: 4,
-    textAlign: 'center',
-  },
-  langOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-    backgroundColor: Colors.background,
-  },
-  langOptionActive: {
-    backgroundColor: `${Colors.primary}18`,
-  },
-  langOptionText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 15,
-    color: Colors.text,
-  },
-  langOptionTextActive: {
-    color: Colors.primary,
-    fontFamily: Fonts.bodySemibold,
   },
   appsGrid: {
     flexDirection: 'row',

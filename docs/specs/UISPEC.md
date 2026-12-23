@@ -1,7 +1,7 @@
 # UISPEC — Curious Reader
 
-**Status:** v1.41 (S8.8 wording rules made binding for every new or changed string; unused string keys removed) · **Last updated:** 2026-12-02
-**Trace targets:** PRD v1.38 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.60 (§3–§15B)
+**Status:** v1.45 (S0.4 names each language being installed; S1.1 lists the chosen languages first in Settings and reads the country from a Region the parent chose) · **Last updated:** 2026-12-21
+**Trace targets:** PRD v1.43 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.69 (§3–§15B)
 
 This document defines every user-facing surface — every screen, every
 state, every status-dependent visibility rule, and every acceptance
@@ -88,7 +88,7 @@ screen with its own title (S1.1). The root instance is suppressed on the
 
 | State | Content |
 |-------|---------|
-| Progress | `cloud-download-outline` icon; title "Downloading games and books"; "This happens once. After that they work with no internet."; a progress bar with the percentage; "<x> of <n>" (which game or book of how many); a one-line label for the current step (a file name, "Getting ready…" or "Almost done…"); "Keep the app open."; and, when the download can be cancelled, a **"Stop"** button. Stop cancels and keeps the previous language. |
+| Progress | `cloud-download-outline` icon; title "Downloading games and books"; "This happens once. After that they work with no internet."; while languages are being installed, the bold line **"Language <x> of <n>: <name>"** (for example "Language 2 of 3: Zulu"; test ID `offline-setup-language-step`); a progress bar with the percentage; "Games and books: <x> of <n>" (which game or book of the current language); a one-line label for the current step (a file name, "Getting ready…" or "Almost done…"); "Keep the app open."; and, when the download can be cancelled, a **"Stop"** button. Stop cancels and keeps the previous language. |
 | Error | `warning-outline` icon in the error colour; title "The download did not finish"; "Connect to the internet."; the error message as selectable text in a scrollable box; **"Try again"** when a retry is possible; and a dismiss button reading "OK" (Settings) or "Skip for now" (default). |
 
 ### S0.5 Error fallback (`components/ErrorFallback.tsx`)
@@ -139,13 +139,13 @@ Scenario: A crash shows the error fallback
 First-run onboarding is **at most two screens**:
 
 1. **Language** (S1.1) — only when the build presets no primary language.
-   It asks for the primary language only.
+   The parent ticks up to three languages and taps "Continue".
 2. **Choose a picture** — the one-screen `journey` (S1.2).
 
 The app asks for **no permission** during onboarding. There is no confirm
-step, no "Continue" button on the language screen, no step counter and no
-progress dots. Content for a language that is not already on the phone
-downloads when the language is chosen, behind the download screen (S0.4),
+step, no download question, no step counter and no progress dots.
+Content for the ticked languages that are not already on the phone
+downloads when "Continue" is tapped, behind the download screen (S0.4),
 **before** the journey starts; the journey itself never waits on content,
 and "Play" on the picture screen goes straight to the profile screen. On
 Android, an interrupted onboarding (reclaimed app process) resumes on
@@ -160,9 +160,9 @@ screen is skipped and the wizard goes straight to the `journey`; nothing
 needs downloading. This is the same online and offline, and the app does
 not wait for the Play Store. Otherwise the language screen (S1.1) is shown.
 
-**A language requested from outside** preselects the row on the language
-screen; the parent still taps a language to confirm, and nothing downloads
-before that. It is used only when it matches an available language. There
+**A language requested from outside** ticks that row first on the language
+screen; the parent can tick more and still taps "Continue", and nothing
+downloads before that. It is used only when it matches an available language. There
 are two sources:
 
 - `?lang=` on the URL that opened the app. It takes precedence over the
@@ -177,8 +177,20 @@ are two sources:
   the Play Store has answered or 2 seconds have passed since the wizard
   mounted.
 
-A secondary language is **never prompted for** during onboarding; it is
-set later in Settings (S6.1).
+The second and third language are the second and third rows ticked; they
+can also be changed later in Settings (S6.1).
+
+**A link with manifest IDs** (`?manifests=<id1>,<id2>,<id3>` on the URL
+that opened the app, DEVSPEC §5.4) skips the language screen. The IDs fill
+the first, second and third language in order; IDs the server does not
+list are skipped. While the languages download, only the download screen
+(S0.4, test ID `onboarding-deep-link-install`) is shown, with no question,
+and then the Choose a picture screen. If the first language fails to
+download, the language screen is shown with the error line; a failed
+second or third language is left out and onboarding goes on. When no ID
+is known, the language screen opens as usual with its shortlist. Until the
+server's language list has loaded, the screen waits behind "Loading…", or
+behind the offline pause below when there is no internet.
 
 **Loading and offline pause (DEVSPEC §5.1).** While the wizard would show
 the language screen (never on the `journey`), a full-screen centred view
@@ -188,7 +200,12 @@ replaces it in these cases:
 |------|---------|
 | App state still loading | Spinner and "Loading…". |
 | No baked `PRIMARY` choice, the Play install referrer has not answered yet and less than 2 seconds have passed since the wizard mounted (and the next row does not apply) | Spinner and "Loading…". |
-| Loading has finished and there are no languages and no pre-loaded choices; or the manifest came from the offline fallback and there are no pre-loaded choices; or a manifest error is reported while loading | `cloud-offline-outline` icon, title **"Connect to the internet"**, body "Curious Reader needs the internet the first time, to download games and books.", and a filled **"Try again"** button with a refresh icon that re-fetches the manifest. |
+| Loading has finished and there are no languages and no pre-loaded choices; or the manifest came from the offline fallback and there are no pre-loaded choices; or a manifest error is reported while loading; or a `?manifests=` link is waiting and the language list could not be fetched | `cloud-offline-outline` icon, title **"Please connect to the internet"** (test ID `onboarding-offline-title`), body "Curious Reader needs the internet the first time, to download games and books.", the line "Turn on Wi-Fi or mobile data. We will carry on when you are connected.", all centred, and a centred filled **"Try again"** button (at least 160 dp wide, 28 dp side padding, test ID `onboarding-offline-retry`) with a refresh icon that re-fetches the manifest. |
+
+**Carrying on by itself.** While the pause is shown and the app is in the
+foreground, the app checks the connection every 5 seconds. When the
+internet comes back the pause goes with no tap and onboarding continues:
+the language screen opens, or a `?manifests=` link starts its download.
 
 Nothing is persisted on this view — relaunching the app restarts onboarding
 from the beginning. When loading has finished and at least one pre-loaded
@@ -200,7 +217,9 @@ offline.
 **The one language selection screen in the app.** Onboarding shows it
 full-screen when no primary language is preset; Settings opens the same
 screen as a full-screen sheet (`components/LanguagePicker.tsx`, slides up)
-to change the first or the second language (S6.1). Pre-loaded choices
+to change the chosen languages (S6.1). In both places the parent ticks
+**up to three languages** (`MAX_CHOSEN_LANGUAGES`, `lib/languageChoices.ts`)
+and then taps one button at the bottom. Pre-loaded choices
 remain selectable offline. Alternative manifests are exposed only after a
 successful listing for the same currently active PUBLIC/CMS source, and
 readiness is re-checked when a pending confirmation is committed.
@@ -209,21 +228,20 @@ readiness is re-checked when a pending confirmation is committed.
 |-----------|------------|----------|
 | Back arrow | none | top left (`arrow-back`, accessibility label "Back"); closes the sheet without changing anything |
 | Kicker | "Welcome to Curious Reader" (small, uppercase, CL Pink) | none |
-| Title | "Choose a language" | "First language" / "Second language" |
-| Body | "Choose the language your child will learn in. You can add another later." | none |
+| Title | "Choose languages" | "Languages" |
+| Body | "Choose up to 3 languages your child will learn in." | "Choose up to 3." |
 | Error line | the download error message, in the error colour, selectable, after a failed download | none |
-| Top rows | none | "None" on the second-language screen; the first language is left out of the second-language list |
-| List | Vertically scrollable sections, as specified below. Each row is a white bordered card; the current choice has a CL Pink border on the pale pink wash, CL Pink semibold text and a `checkmark-circle`. | same |
+| List | Vertically scrollable sections, as specified below. Each row is a white bordered card with an empty round tick at the right (test ID `language-tick-<n>`). A ticked row has a CL Pink border on the pale pink wash, CL Pink semibold text and a filled CL Pink circle holding its place, 1 to 3, in the order it was ticked. Tapping a ticked row unticks it and the others move up. Once three are ticked the other rows are greyed (45% opacity) and a tap on them does nothing. | same; the sheet opens with the languages already chosen ticked, in slot order, and listed first under **"Your languages"** |
 | Empty list | "No languages on this phone yet. Connect to the internet and try again." when no section has any row | same |
-| Choosing | Tapping a row is the choice; there is no Continue button. See "Choosing in onboarding" below. | Tapping a row closes the sheet; Settings then confirms and performs the change (S6.1). |
+| Button | **"Continue"**, a filled CL Pink button pinned under the list (test ID `onboarding-language-continue`), greyed until a language is ticked. See "Choosing in onboarding" below. | **"Save"**, the same button (test ID `language-save`); see S6.1. The back arrow closes the sheet and drops the ticks. |
 
 **Sections, top to bottom:**
 
 | Section | Header | Visibility and selection |
 |---------|--------|--------------------------|
-| Top rows | none | Settings' second-language screen only: "None". |
+| Your languages | **"Your languages"** | Settings only (test ID `language-picker-yours`): the languages chosen when the sheet opened, in slot order, at the top. They are not repeated in the sections below. Rows ticked while the sheet is open stay where they are. |
 | Pre-loaded | **"On this phone"** | One card per baked `PreloadedManifestChoice`, showing the manifest display name only. A card is selected only by the exact identity: manifest ID, source and `delivery: 'preloaded'`. Hidden when there are none. |
-| Languages | **"More languages"** | Live language rows, each with a `language-outline` icon. A language row is selected only when its language matches and the current delivery is **not** `preloaded`. Suggestions are described below. Shown by default; hidden in Server-Free Mode (a Developer switch, off by default, S6.5). |
+| Languages | **"More languages"** | Live language rows, each with a `language-outline` icon. A language row is selected only when its language matches and the current delivery is **not** `preloaded`. Suggestions are described below. Shown by default; hidden in Server-Free Mode (a Developer switch, off by default, S6.5). While the language list cannot be fetched (no internet), the small grey line **"Connect to the internet to see more languages."** sits directly under the header, and the header shows even with no rows under it; the line goes when the list arrives (DEVSPEC §6A.3, §14). |
 | Alternative manifests | **"Alternative manifests"** | Visible only while the PIN-gated **Alternate Manifests** switch (S6.5) is on, Server-Free Mode is off, and a successful listing belongs to the active source. Rows are live manifest choices, distinct from same-ID APK snapshots. |
 
 **Suggested languages** (inside "More languages", the same in onboarding
@@ -232,12 +250,12 @@ and Settings):
 | Element | Details |
 |---------|---------|
 | Suggestion line | The small line "Suggested for you" under the "More languages" header, shown when the phone's region gives a shortlist. |
-| Shortlist | Up to `MAX_SUGGESTED = 10` language rows in the order returned by `useSuggestedLanguages`. |
+| Shortlist | Up to `MAX_SUGGESTED = 10` language rows in the order returned by `useSuggestedLanguages` (DEVSPEC §6A.2): the phone's own language first (the regional English for an English phone in a country that has one), then the languages of the phone's region when it is known (for example the Eastern Cape for a phone set to isiXhosa in South Africa), otherwise of its country. The country comes from the phone's Region setting when the parent chose it (for example English (South Africa)), otherwise from its time zone; a Region of United States or United Kingdom, or a language's own country such as French (France), counts as a factory setting and the time zone is used. |
 | Toggle | Row "See all languages" with a `chevron-down`, shown while the shortlist is displayed and other languages exist. Tapping it appends the remaining languages, alphabetical, directly under the shortlist (no sub-header); suggested languages are not repeated. The toggle resets each time the Settings sheet opens. |
-| No suggestions | On web, with no known region, or when the shortlist is empty: no suggestion line and no toggle; every language is listed **once**. |
+| No suggestions | On web, or when the shortlist is empty (no known country and the phone's language is not offered): no suggestion line and no toggle; every language is listed **once**. |
 
 In Server-Free Mode all remote sections are suppressed, leaving only
-**"On this phone"** choices (plus Settings' "None" row).
+**"On this phone"** choices.
 
 **Alternative-manifest status** (Developer-only, English, shown under the
 list while the switch is on and Server-Free Mode is off):
@@ -248,46 +266,56 @@ list while the switch is on and Server-Free Mode is off):
 | Failed | "Couldn’t load <source> alternative manifests. Your current content is unchanged.", the error (up to two lines) when available, and a **"Try again"** button |
 | Ready and empty | "No alternative manifests are available from <source>." |
 
-**Choosing in onboarding:**
+**Choosing in onboarding:** the first ticked language is the one the
+child starts in; the second and third become the second and third
+language (DEVSPEC §14.1).
 
-| Row tapped | Result |
-|------------|--------|
-| A pre-loaded row | The picture screen at once; no question, no download. |
-| Any other row, online | The alert **"Download this language?"**, "This needs the internet.", with Cancel and Download. Download shows the download screen (S0.4) titled **"Getting ready"** with the line "Downloading games and books. Keep the app open." and a "Stop" button, then the picture screen. |
-| Any other row, offline or in Server-Free Mode | The alert **"No internet"**, "Connect to the internet and try again." Nothing else happens. |
+| Continue with | Result |
+|---------------|--------|
+| Only pre-loaded rows | The picture screen at once; no question, no download. |
+| Any row that needs a download, online | No question: the download screen (S0.4) titled **"Getting ready"** with the line "Downloading games and books. Keep the app open.", "Language <x> of <n>: <name>" for the language in progress and a "Stop" button downloads every ticked language, first to third, then the picture screen. A `?manifests=` link shows the same screen. |
+| Any row that needs a download, offline or in Server-Free Mode | The alert **"No internet"**, "Connect to the internet and try again." Nothing else happens and the ticks stay. |
 | "Stop" during the download | Back to the language screen with no error line. |
-| The download fails | Back to the language screen with the error line. |
-| An alternative manifest that is no longer listed | The alert "Alternative manifest changed" (Developer-only, English) and the choice is cleared. |
+| The first language fails | Back to the language screen with the error line. A second or third language that fails is left out and onboarding goes on. |
+| An alternative manifest that is no longer listed | The alert "Alternative manifest changed" (Developer-only, English) and that tick is cleared. |
 
 ```gherkin
-Scenario: Choosing a language downloads it and starts the journey
+Scenario: Choosing languages downloads them with no question
   Given the language screen is shown in onboarding
   And the phone is online
-  When the user taps a language that is not on the phone
-  Then "Download this language?" is asked
-  When the user taps "Download"
-  Then a download screen titled "Getting ready" is shown
+  When the user ticks Indian English, Hindi and Kannada
+  And taps "Continue"
+  Then no "Download this language?" question is shown
+  And a download screen titled "Getting ready" is shown
+  And it reads "Language 1 of 3: Indian English", then "Language 2 of 3: Hindi", then "Language 3 of 3: Kannada"
   And when it finishes the Choose a picture screen is shown
+  And Settings lists "Indian English, Hindi, Kannada"
+
+Scenario: At most three languages can be ticked
+  Given three languages are ticked
+  Then the other rows are greyed
+  And tapping one of them ticks nothing
+
+Scenario: Unticking moves the others up
+  Given Indian English is 1, Hindi is 2 and Kannada is 3
+  When the user taps Indian English
+  Then Hindi is 1 and Kannada is 2
 
 Scenario: A pre-loaded language starts the journey at once
   Given the language screen is shown in onboarding
-  When the user taps a row under "On this phone"
+  When the user ticks only rows under "On this phone" and taps "Continue"
   Then the Choose a picture screen is shown with no download
 
 Scenario: A language that needs a download, with no internet
   Given the manifest came from the offline fallback
-  When the user taps a row under "More languages"
+  When the user ticks a row under "More languages" and taps "Continue"
   Then the alert "No internet" says "Connect to the internet and try again."
-  And the language screen stays
+  And the language screen stays with the ticks
 
 Scenario: Stopping the download
   Given the "Getting ready" download screen is shown
   When the user taps "Stop"
   Then the language screen is shown with no error line
-
-Scenario: Onboarding asks for one language only
-  Given the language screen is shown in onboarding
-  Then there is no second language choice and no "None" row
 
 Scenario: Auto path skips the language screen
   Given a baked PRIMARY manifest choice is committed for the active source
@@ -310,18 +338,37 @@ Scenario: With no baked first language the app waits for the Play Store
   Then "Loading…" is shown until the Play install referrer has answered, for at most 2 seconds
   And then the language screen is shown
 
-Scenario: A coach link's language is marked, not started
+Scenario: A coach link's language is ticked, not started
   Given the build has no baked PRIMARY manifest choice
   And the install came through a coach link whose language is in the list
   When the language screen is shown
-  Then that language's row is shown selected
-  And nothing is downloaded until the parent taps a language and confirms
+  Then that language's row is ticked as 1
+  And nothing is downloaded until the parent taps "Continue"
 
 Scenario: The same screen is used from Settings
   Given the user is in Settings
-  When the user taps the First language or the Second language row
-  Then the language screen opens with a back arrow and the matching title
-  And tapping a language closes it
+  When the user taps the Languages row
+  Then the language screen opens with a back arrow, the title "Languages" and the chosen languages ticked
+  And the button at the bottom reads "Save"
+
+Scenario: The phone's own language comes first
+  Given the phone's language is isiXhosa and its time zone is in South Africa
+  When the language screen is shown
+  Then "Suggested for you" starts with isiXhosa
+  And the other Eastern Cape languages follow
+
+Scenario: A link with manifest IDs installs without the language screen
+  Given the app is opened for the first time by a link with three known manifest IDs
+  When the language list has loaded
+  Then the download screen is shown with no question
+  And the first, second and third language are set in that order
+  And the Choose a picture screen follows
+
+Scenario: Onboarding carries on when the internet comes back
+  Given onboarding shows "Please connect to the internet"
+  When the phone connects to the internet
+  Then within about 5 seconds the pause goes without a tap
+  And the language screen is shown
 
 Scenario: Each language appears once
   Given the phone gives no suggested languages
@@ -428,7 +475,7 @@ Scenario: Names appear only when set
 
 | Element | Details |
 |---------|---------|
-| Header | Back arrow (`arrow-back`; goes back one screen). Then the **avatar of the child who is playing** (static picture, 52 dp), so it is clear which profile is in use; when the active child has no avatar, a white book icon on a CL Pink square. Then the title "Curious Reader" with the active language's name beneath it. At the right, only when a second language is set, a round 40 dp globe button (S3.1). |
+| Header | Back arrow (`arrow-back`; goes back one screen). Then the **avatar of the child who is playing** (static picture, 52 dp), so it is clear which profile is in use; when the active child has no avatar, a white book icon on a CL Pink square. Then the title "Curious Reader" with the active language's name beneath it. There is no language button: only the parent changes the child's language, in Settings (S6.1). |
 | Offline banner | Under the header while the manifest comes from the offline fallback and Server-Free Mode is off: a CL Yellow strip with a `cloud-offline-outline` icon, "No internet. Games and books still work." and a refresh icon that re-fetches. |
 | Body | `FlatList` of `AppCard`, 3 columns, each card a third of the width with 8 dp padding, 12 dp side padding. Lists the active language's games and books that are not parent-only (`user_type !== 'parent'`); FTM games and CRWP books appear together. Pull down to refresh. |
 | AppCard (`components/AppCard.tsx`) | An 88 × 88 dp icon and **no title**. The icon is the installed icon file; when none is installed, the app icon. A round dark badge with a `wifi-outline` icon at bottom right when the app is not in `locallyAvailableAppIds`. A small "DEV" tag at bottom left on development content. The accessibility label is the title. |
@@ -439,20 +486,17 @@ Scenario: Names appear only when set
 Opening this screen starts a child session, and time on it counts toward
 the play milestones (DEVSPEC §15A).
 
-### S3.1 Change language popup
+### S3.1 Which language the child plays in
 
-Opened by the globe button here and by the language pill on Parent home
-(S5). A centred card titled "Change language" with one row for the first
-language and one for the second. The active one has a CL Pink border, the
-pale pink wash and a `checkmark-circle`. Tapping a row switches the active
-language and closes the popup; tapping outside closes it. When both
-languages have the same name the rows read "<name> (First)" and "<name>
-(Second)".
+The child cannot change the language. Child home always shows the
+language the parent picked under "Your child plays in" in Settings
+(S6.1). (The globe button and "Change language" popup are gone.)
 
 ```gherkin
-Scenario: Language button is hidden without a second language
-  Given the user has only a first language
-  Then the globe button is NOT visible
+Scenario: The child has no language button
+  Given the parent chose three languages
+  Then child home shows no globe button
+  And its header names the language chosen under "Your child plays in"
 
 Scenario: Cached vs uncached badge
   Given an app is listed but not in locallyAvailableAppIds
@@ -542,7 +586,7 @@ Top-to-bottom scrollable.
 | Section | Contents |
 |---------|----------|
 | Header | Back chevron (`chevron-back`; opens profile selection `/`), a small teal `person` icon with "Parent", gear icon → `/settings`. |
-| For parents | Section title "For parents" and a wrapping row of the active language's games and books with `user_type` `parent` or `both`: an 80 dp icon with the title beneath (two lines at most), a round dark `cloud-download-outline` badge at bottom right when not on the phone, and the "DEV" tag on development content. Hidden if there are none. When a second language is set, a CL Pink outlined pill at the right of the title shows a globe and the active language's name and opens the Change language popup (S3.1). |
+| For parents | Section title "For parents" and a wrapping row of the active language's games and books with `user_type` `parent` or `both`: an 80 dp icon with the title beneath (two lines at most), a round dark `cloud-download-outline` badge at bottom right when not on the phone, and the "DEV" tag on development content. Hidden if there are none. There is no language pill; the language is changed in Settings (S6.1). |
 | Child row | Avatars, and the plus button (S5.1). |
 | Child name | The selected child's name with its pencil (S5.1). |
 | Child card | **One card** for the selected child (S5.2): This week, then Reading progress. |
@@ -633,7 +677,8 @@ section and no language summary on this screen.
   - **"<Language> · Books"** with **"<n> of 240 minutes"** on the right and
     a teal bar that fills in proportion to the minutes the child has spent
     in all of that language's books together, full at 240.
-- The second language, when set, adds its own two rows under a hairline.
+- The second language and the third language, when set, each add their
+  own two rows under a hairline.
 
 ```gherkin
 Scenario: Books bar
@@ -747,59 +792,69 @@ Language (S6.1), Children (S6.2), Games and books (S6.3), My Reading Coach
 
 ### S6.1 Language (manifest slots)
 
-Section heading **"Language"**. The two slots are called Primary and
-Secondary in code and "First language" and "Second language" on screen.
-The whole section is hidden in Server-Free Mode when there is no pre-loaded
-choice and the current first language is not a pre-loaded one.
+Section heading **"Language"**. Up to three languages can be chosen; in
+code they are the Primary, Secondary and Tertiary slots. The whole
+section is hidden in Server-Free Mode when there is no pre-loaded choice
+and the current first language is not a pre-loaded one.
 
-- Caption **"First language"** (small, uppercase) above a row showing a
-  CL Pink language icon, the first language's name and a chevron. Tap opens
-  the shared language screen (S1.1) as a full-screen sheet titled "First
-  language", with a back arrow.
-- Caption **"Second language"** above a row with a teal language icon. It
-  is shown only when at least two live languages or at least two pre-loaded
-  choices are available, and shows the second language's name or "None".
-  It opens the same screen titled "Second language".
-- The second-language screen leaves out the first language (and the first
-  slot's pre-loaded manifest) and prepends a **"None"** row for removing
-  the second language.
-- Both screens use the shared sections from S1.1, including exact
-  pre-loaded identity, source/listing status, Server-Free suppression,
-  suggestions, and Alternate Manifests gating.
-- Both rows are disabled while a change is running.
-- A slot switch runs atomically: acquire replacement content → verify it →
-  durably commit the new slot → clean up content owned only by the previous
-  selection. Files shared with the other selected slot are retained.
-  Acquisition/verification failure keeps the previous slot and files.
+- Caption **"Languages"** (small, uppercase) above one row (test ID
+  `language-select`): a CL Pink language icon, the chosen languages'
+  names joined with commas in slot order, and a chevron. Tap opens the
+  shared language screen (S1.1) as a full-screen sheet titled
+  "Languages", with "Choose up to 3." under it, a back arrow, the chosen
+  languages ticked in slot order, and **"Save"** at the bottom.
+- Caption **"Your child plays in"**, shown when two or three languages are
+  chosen, above one radio row per chosen language (test IDs
+  `child-language-primary`, `-secondary`, `-tertiary`). The active one has
+  a filled radio, a CL Pink border and the pale pink wash. A tap makes it
+  the language of child home and Parent home at once, with no download
+  and no question. This is the only place the language is switched.
+- Both are disabled while a change is running.
 
-**What a tap on a row leads to:**
+**What "Save" leads to** (`planLanguageSave`, `lib/languageChoices.ts`):
+languages that stay keep their order and move up to fill gaps; newly
+ticked languages follow in the order they were ticked.
 
-| Choice | Result |
-|--------|--------|
-| The current selection | Nothing. |
-| A pre-loaded choice ("On this phone") | The change starts at once, with no question. |
-| Any other language or manifest, while the manifest comes from the offline fallback | The alert **"No internet"**, "Connect to the internet and try again." Nothing changes. |
-| Any other language or manifest, online | The alert **"Change language?"**, "Games and books in the old language will be removed from this phone.", with Cancel and Change. It names no language. |
-| "None" on the second-language screen | The alert **"Remove second language?"**, "Its games and books will be removed from this phone.", with Cancel and Remove (destructive style). |
+| Save with | Result |
+|-----------|--------|
+| The same languages in the same order | The sheet closes; nothing changes. |
+| No language ticked | "Save" is greyed and does nothing. |
+| A new language that needs a download, while the manifest comes from the offline fallback or in Server-Free Mode | The alert **"No internet"**, "Connect to the internet and try again." The sheet stays open. |
+| Only added or reordered languages, online or pre-loaded | No question: the sheet closes and the change starts. |
+| Any chosen language unticked | The alert **"Remove languages?"**, "Their games and books will be removed from this phone.", with Cancel and Remove (destructive style). Remove closes the sheet and starts the change. |
 
-The old content is removed only after the replacement is fully downloaded
-and ready. While the change runs, the download screen (S0.4) is shown with
-"Stop"; Stop keeps the previous language. If the change fails, the download
-screen's error state is shown with the message, **"Try again"** (repeats
-the same change) and **"OK"** (gives up and keeps the previous language).
+The change runs one slot at a time, first slot first. Each slot change is
+atomic: acquire replacement content → verify it → durably commit the new
+slot → clean up content owned only by the previous selection. Files shared
+with another chosen slot are kept. A failure keeps that slot's previous
+language and files. While it runs, the download screen (S0.4) is shown
+with "Stop"; Stop keeps the languages not yet changed. If it fails, the
+download screen's error state shows the message, **"Try again"** (works
+out the remaining changes again from the current slots) and **"OK"**.
 
 ```gherkin
-Scenario: Changing the first language asks first
-  Given English is the first language with content downloaded
-  When the user picks Swahili as the new first language
-  Then an alert appears titled "Change language?"
-  And it says "Games and books in the old language will be removed from this phone."
-  And confirming acquires and verifies Swahili before committing the Primary slot
-  And only then removes content owned solely by the old selection
+Scenario: Settings lists all chosen languages in one row
+  Given Indian English, Hindi and Kannada were chosen in onboarding
+  Then the Languages row reads "Indian English, Hindi, Kannada"
+  And "Your child plays in" lists the three with Indian English selected
 
-Scenario: A language already on the phone changes without a question
-  When the user picks a row under "On this phone"
-  Then no alert is shown and the change starts
+Scenario: The parent switches the child's language
+  When the parent taps Hindi under "Your child plays in"
+  Then Hindi is selected
+  And child home shows Hindi games and books
+
+Scenario: Replacing a language asks only because one is removed
+  Given Indian English, Hindi and Kannada are chosen
+  When the parent unticks Kannada, ticks Tamil and taps "Save"
+  Then the alert "Remove languages?" is shown
+  When the parent taps "Remove"
+  Then Tamil is downloaded and Kannada's games and books are removed
+  And the Languages row reads "Indian English, Hindi, Tamil"
+
+Scenario: Adding a language asks nothing
+  Given only Indian English is chosen and the phone is online
+  When the parent ticks Hindi and taps "Save"
+  Then no alert is shown and Hindi is downloaded
 
 Scenario: A failed change keeps the old language
   Given a language change fails
@@ -1078,9 +1133,6 @@ two buttons: "Cancel" and a destructive-style button labelled with the verb
 
 **Known deviations**
 
-- `lib/manifestSlots.ts` — "Change language?" removes the old language's
-  games and books but its "Change" button uses the default style, not the
-  destructive one.
 
 ### S8.5 Errors
 
@@ -1099,15 +1151,14 @@ two buttons: "Cancel" and a destructive-style button labelled with the verb
 **Known deviations**
 
 - No `accessibilityLabel` on these icon-only buttons: the back arrow and
-  the globe button in `app/home.tsx`; the back chevron, the gear and the
-  language pill in `app/parent-home.tsx`; the back arrow in
+  `app/home.tsx`; the back chevron and the gear in `app/parent-home.tsx`; the back arrow in
   `app/settings.tsx`; the toolbar back arrow on the error and web views in
   `app/webview.tsx`.
 - testIDs that do not follow the convention: `parent-profile-button`,
   `child-profile-button`, `child-tile-<n>` (`app/index.tsx`);
-  `home-back-button`, `lang-switch-button` (`app/home.tsx`);
+  `home-back-button` (`app/home.tsx`);
   `parent-settings-btn` (`app/parent-home.tsx`);
-  `language-select`, `secondary-language-select`, `dev-section-toggle`
+  `language-select`, `dev-section-toggle`
   (`app/settings.tsx`); `lit-coach-add`, `lit-coach-show-code`
   (`components/LitCoachSection.tsx`); `onboarding-language`
   (`app/onboarding.tsx`); `avatar-ready-btn`
@@ -1115,8 +1166,7 @@ two buttons: "Cancel" and a destructive-style button labelled with the verb
   all (for example the Details toggles and the parent-home back chevron).
 - Tap targets drawn under 48 dp: back buttons 36 × 36 (`app/home.tsx`,
   `app/parent-home.tsx`, with hit slop of 8 and 10); the name pencil 36 × 36
-  (`app/parent-home.tsx`, hit slop 12); the globe button 40 × 40
-  (`app/home.tsx`); the floating Back button 40 × 40 (`app/webview.tsx`,
+  (`app/parent-home.tsx`, hit slop 12); the floating Back button 40 × 40 (`app/webview.tsx`,
   hit slop 12); the scanner close button and the language-screen back arrow
   40 × 40 (`components/LitCoachSection.tsx`,
   `components/LanguageSelect.tsx`); toolbar buttons 44 × 44
@@ -1227,8 +1277,6 @@ round badges).
 - Corners of 20: the avatar tiles and the Play / Add child button
   (`components/ChooseAvatarPanel.tsx`); game and book icons
   (`components/AppCard.tsx`, `app/parent-home.tsx`).
-- Corners of 18: the Change language popup card on child home
-  (`app/home.tsx`).
 - Hard-coded colours and system fonts, not `Colors` and `Fonts`:
   `app/+not-found.tsx` (`#AA0050`, system bold) and
   `components/ErrorFallback.tsx` (its own light and dark palette,
@@ -1239,8 +1287,7 @@ round badges).
 - White on CL Yellow: the refresh icon on the offline banner
   (`app/home.tsx`).
 - Outlined buttons with a CL Pink border instead of `#8C8584`: "Add my
-  Reading Coach" and "Visit code" (`components/LitCoachSection.tsx`); the
-  language pill (`app/parent-home.tsx`). Only the name editor's Cancel
+  Reading Coach" and "Visit code" (`components/LitCoachSection.tsx`). Only the name editor's Cancel
   follows the secondary-action rule.
 
 ### S8.8 Interface wording (features doc P4)
@@ -1288,12 +1335,14 @@ Rules the English follows:
 - **No abbreviations.** "Reading Coach", not "Lit Coach"; "minutes", not
   "min".
 - **"Reading Coach" in headings and buttons, "your coach" in sentences.**
-- **"First language", "Second language"** for the two language slots.
+- **"Languages"** for the chosen languages and **"Your child plays in"** for
+  the one in use; "First language" and "Second language" remain only as
+  group titles in Games and books (S6.3).
 - **One sentence for every internet problem**: "Connect to the internet and
   try again.", or "Connect to the internet." where a Try again button sits
   directly below.
 - **Popups do not name a language**, so the sentence works whatever
-  language the screen is in: "Download this language?", "Change language?".
+  language the screen is in: "Remove languages?", "No internet".
 - **Popup titles name the thing; the body does not repeat "Are you sure?"**
   (the Remove this child popup is the one kept as it was).
 
@@ -1324,12 +1373,14 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 |---------|--------------------------|
 | `/onboarding` route | `isOnboarded === false` (an onboarded user on it is sent to `/`) |
 | Onboarding spinner "Loading…" | Wizard step is the language screen AND no manifest error AND (`isLoading`; OR waiting for the install referrer, which means no pre-loaded choice with the role `PRIMARY` AND the referrer has not answered AND less than 2 seconds since the wizard mounted, while the pause conditions below do not hold) |
-| Onboarding pause ("Connect to the internet") | Wizard step is the language screen (never `journey`) AND (not loading AND no languages AND no pre-loaded choices; OR not loading AND `isOfflineFallback` AND no pre-loaded choices; OR a manifest error while loading or while waiting for the install referrer) |
+| Onboarding pause ("Please connect to the internet") | Wizard step is the language screen (never `journey`) AND (not loading AND no languages AND no pre-loaded choices; OR not loading AND `isOfflineFallback` AND no pre-loaded choices; OR a manifest error while loading or while waiting for the install referrer; OR a `?manifests=` link is waiting AND the listing failed) |
+| Deep-link install screen (`onboarding-deep-link-install`) | A `?manifests=` link with at least one known ID is being installed |
 | Language screen in onboarding | Neither row above applies AND (no exact committed baked `PRIMARY` pre-loaded choice is eligible for auto-entry, or a `?lang=` link language overrides it) |
 | Onboarding journey (S1.2) | After a primary language is committed (chosen and downloaded, or preset) or an Android resume into a persisted journey level, until "Play" |
 | "Play" / "Add child" button on the picture screen | An avatar is selected; otherwise the "Tap a picture" pill |
 | "On this phone" section (language screen) | At least one pre-loaded choice |
-| "More languages" section | Server-Free Mode is off AND at least one language |
+| "More languages" section | Server-Free Mode is off AND (at least one language OR the "Connect to the internet" line below is shown) |
+| "Connect to the internet to see more languages." line | Server-Free Mode is off AND the last language-list request for the active source failed AND the screen has something to list (otherwise the "No languages on this phone yet" message is shown) |
 | "Suggested for you" line | `hideSuggestions === false` AND the shortlist is not empty |
 | "See all languages" row | The shortlist is shown AND other languages exist AND it has not been tapped since the screen opened |
 | "Alternative manifests" section | **Alternate Manifests** switch on AND Server-Free Mode off AND the ready listing's source equals the active source AND it has at least one entry |
@@ -1343,8 +1394,6 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 | Child avatar on the Child button or a grid spot | That child has an avatar; otherwise the CL Pink `happy` circle |
 | Names under avatars (S2.1) | One child: the name is set. Grid: at least one child has a name (unnamed children show a blank line) |
 | "Tap to play" hint | Exactly one child |
-| Globe button (child home) | `secondaryLanguage !== null` |
-| "(First)" / "(Second)" in the Change language popup | Both languages have the same name |
 | Offline banner (child home) | `isOfflineFallback` AND Server-Free Mode off |
 | Loading skeleton (child home) | `isLoading` |
 | Child-home error view | A manifest error AND not loading |
@@ -1354,15 +1403,17 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 | Floating Back button (WebView) | The orientation has been applied |
 | WebView missing-assets alert | **Block Outside Traffic** on AND a game file failed AND not yet shown this session |
 | "For parents" section | The active language has a game or book with `user_type` `parent` or `both` |
-| Language pill beside "For parents" | The section is visible AND `secondaryLanguage !== null` |
+| Settings › "Your child plays in" | Two or three languages are chosen |
 | Plus button in the Parent home child row (S5.1) | Fewer than four live children |
 | This week "Details" / "Hide" | The selected child has any recorded time |
 | Second language's Letters and Books rows | `secondaryLanguage !== null` |
+| Third language's Letters and Books rows | `tertiaryLanguage !== null` |
 | "Add my Reading Coach" button | The phone has no coach |
 | Coach card, Send update, Visit code | The phone has a coach |
 | "Allow camera" / "Open phone settings" in the scanner | Camera permission not granted; the second once the phone will no longer ask |
 | Settings › Language section | Server-Free Mode off, OR at least one pre-loaded choice, OR the first language is a pre-loaded one |
-| Settings › "Second language" row | At least two live languages OR at least two pre-loaded choices |
+| Language rows greyed on the language screen (S1.1) | Three languages are ticked and the row is not one of them |
+| "Continue" / "Save" enabled on the language screen | At least one language is ticked |
 | Remove button enabled in Settings › Children (S6.2) | Two or more live children |
 | "Add a child from the Parent screen." | Exactly one live child |
 | "Removed" list in Settings › Children | At least one removed child |
@@ -1423,3 +1474,7 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 - 2026-11-30 — Claude Code — Bump to v1.40: removed S7 (with S7.0a and S7.0), which described the CMS admin site of the source repository `tinsleygalyean/Curious-Learning-Deploy`, leaving the headings with a removal note, and brought the trace targets up to PRD v1.38 and DEVSPEC v2.58.
 - 2026-11-30 — Claude Code — Bump to v1.41: S8.8 now says its wording rules apply to every new or changed string and adds rules for short, concise text in words that translate well (at most two sentences of 15 words, labels of six words or fewer, no idioms, no strings joined into sentences, room for longer translations), and no longer lists `enrol.*`, `common.continue` and `common.skip` as unused keys, because they were removed from all seven string tables; no screen changed.
 - 2026-12-02 — Claude Code — v1.41: shortened the Status line to the current version and its latest note, as `CLAUDE.md` now requires; the earlier notes are in this change log; nothing else changed.
+- 2026-12-17 — Claude — Bump to v1.42: S1.1 "More languages" shows the line "Connect to the internet to see more languages." while the language list cannot be fetched, and S9 gains its visibility row and widens the "More languages" row; agreed with Tinsley (issue 4).
+- 2026-12-21 — Ashwin Nair — Bump to v1.43: S1 adds the `?manifests=` link that installs up to three languages without the language screen, and the offline pause now reads "Please connect to the internet", adds "We will carry on when you are connected." and goes by itself when the internet returns; S1.1 states the shortlist order (phone language, then region or country); S3.1, S5, S6.1, S8.8 and S9 add the third language (issues 52–57).
+- 2026-12-21 — Ashwin Nair — Bump to v1.44: S1.1 becomes one tick list for up to three languages with Continue (onboarding) or Save (Settings) and no download question when online; S6.1 replaces the First, Second and Third language rows with one Languages row and a "Your child plays in" choice; S3, S3.1 and S5 drop the globe button, the Change language popup and the language pill, so only the parent switches language.
+- 2026-12-21 — Ashwin Nair — Bump to v1.45: S0.4 adds the line "Language <x> of <n>: <name>" while languages install (onboarding, `?manifests=` link and Settings Save) and labels the count "Games and books: <x> of <n>"; S1.1 lists the chosen languages first in the Settings sheet under "Your languages" and reads the country from a Region the parent chose before the time zone.

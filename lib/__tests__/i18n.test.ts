@@ -14,7 +14,7 @@ describe('i18n', () => {
   });
 
   it('interpolates params and pluralises', () => {
-    expect(t('download.appOf', { x: 2, n: 7 })).toBe('2 of 7');
+    expect(t('download.appOf', { x: 2, n: 7 })).toBe('Games and books: 2 of 7');
     expect(t('coach.added', { name: 'Amina' })).toBe('Amina is now your coach.');
     // No string needs a plural today; tn() falls back to the plain key.
     expect(tn('children.childN', 1)).toBe('Child 1');

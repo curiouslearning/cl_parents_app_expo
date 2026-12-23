@@ -8,6 +8,10 @@
 //
 // It reports a tap and nothing else. The caller decides what choosing means
 // (confirm a download, replace a slot) and when to close.
+//
+// Tick-list mode (`chosen` set): up to `maxChosen` rows are ticked, each
+// with its place (1, 2, 3); once the limit is reached the other rows are
+// greyed. A `footer` (Continue / Save) is pinned under the list.
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   StyleSheet,
@@ -31,6 +35,7 @@ import {
 } from '@/lib/manifestPicker';
 import { Fonts } from '@/constants/theme';
 import { t } from '@/lib/i18n';
+import { shouldShowConnectForMoreLanguages } from '@/lib/listingRetry';
 
 export interface LanguageSelectProps {
   title: string;
@@ -63,7 +68,27 @@ export interface LanguageSelectProps {
   manifestListingStatus?: 'loading' | 'ready' | 'error';
   manifestListingError?: string | null;
   onRetryManifestListing?: () => void;
+  /** Tick-list mode: the ticked rows, in the order they were ticked. */
+  chosen?: ChosenRow[];
+  /** Tick-list mode: how many rows may be ticked. */
+  maxChosen?: number;
+  /** Pinned under the list (the Continue or Save button). */
+  footer?: React.ReactNode;
+  /**
+   * Languages shown first, under "Your languages", and left out of the
+   * suggested and full lists (Settings: the languages already chosen when
+   * the sheet opened, UISPEC S1.1).
+   */
+  pinnedFirst?: string[];
   testID?: string;
+}
+
+/** What identifies a ticked row (a slot selection has all of these). */
+export interface ChosenRow {
+  label: string;
+  manifestId: string;
+  delivery: 'preloaded' | 'remote';
+  source: 'PUBLIC' | 'CMS';
 }
 
 export default function LanguageSelect({
@@ -90,15 +115,59 @@ export default function LanguageSelect({
   manifestListingStatus = 'ready',
   manifestListingError = null,
   onRetryManifestListing,
+  chosen,
+  maxChosen = 3,
+  footer,
+  pinnedFirst,
   testID,
 }: LanguageSelectProps) {
+  const multi = !!chosen;
+  const full = multi && chosen.length >= maxChosen;
+  // The place (0-based) of a row in the ticked list, or -1.
+  const placeOfLanguage = (lang: string) =>
+    chosen?.findIndex((c) => c.delivery !== 'preloaded' && c.label === lang) ?? -1;
+  const placeOfPreloaded = (choice: PreloadedManifestChoice) =>
+    chosen?.findIndex(
+      (c) =>
+        c.delivery === 'preloaded' &&
+        c.manifestId === choice.selection.manifestId &&
+        c.source === choice.selection.source,
+    ) ?? -1;
+  const placeOfManifest = (manifestId: string) =>
+    chosen?.findIndex((c) => c.delivery !== 'preloaded' && c.manifestId === manifestId) ?? -1;
+  const renderMark = (isSelected: boolean, place: number) =>
+    multi ? (
+      <View
+        style={[styles.tickBox, isSelected && styles.tickBoxOn]}
+        testID={isSelected ? `language-tick-${place + 1}` : undefined}
+      >
+        {isSelected ? <Text style={styles.tickText}>{place + 1}</Text> : null}
+      </View>
+    ) : isSelected ? (
+      <Ionicons name="checkmark-circle" size={22} color={Colors.primary} />
+    ) : null;
   const insets = useSafeAreaInsets();
   const [showAll, setShowAll] = useState(false);
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
   const webBottomInset = Platform.OS === 'web' ? 34 : 0;
 
-  const { suggested, others, hideSuggestions } =
-    useSuggestedLanguages(languages);
+  const {
+    suggested: suggestedAll,
+    others: othersAll,
+    hideSuggestions,
+  } = useSuggestedLanguages(languages);
+  const pinned = useMemo(
+    () => (pinnedFirst ?? []).filter((lang) => languages.includes(lang)),
+    [languages, pinnedFirst],
+  );
+  const suggested = useMemo(
+    () => suggestedAll.filter((lang) => !pinned.includes(lang)),
+    [pinned, suggestedAll],
+  );
+  const others = useMemo(
+    () => othersAll.filter((lang) => !pinned.includes(lang)),
+    [othersAll, pinned],
+  );
 
   const handleSelect = useCallback((lang: string) => {
     if (Platform.OS !== 'web') {
@@ -128,8 +197,11 @@ export default function LanguageSelect({
   );
 
   const renderRow = (lang: string, keyPrefix: string) => {
-    const isSelected =
-      lang === selectedLanguage && selectedDelivery !== 'preloaded';
+    const place = multi ? placeOfLanguage(lang) : -1;
+    const isSelected = multi
+      ? place >= 0
+      : lang === selectedLanguage && selectedDelivery !== 'preloaded';
+    const greyed = full && !isSelected;
     const langSlug = lang.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     return (
       <Pressable
@@ -140,6 +212,7 @@ export default function LanguageSelect({
         style={({ pressed }) => [
           styles.item,
           isSelected && styles.itemSelected,
+          greyed && styles.itemGreyed,
           pressed && styles.itemPressed,
         ]}
       >
@@ -151,9 +224,7 @@ export default function LanguageSelect({
         <Text style={[styles.itemText, isSelected && styles.itemTextSelected]}>
           {lang}
         </Text>
-        {isSelected && (
-          <Ionicons name="checkmark-circle" size={22} color={Colors.primary} />
-        )}
+        {renderMark(isSelected, place)}
       </Pressable>
     );
   };
@@ -191,6 +262,24 @@ export default function LanguageSelect({
   );
 
   const suggestedRationale = hideSuggestions ? null : t('lang.suggested');
+
+  const nothingToList =
+    pinned.length === 0 &&
+    model.preloaded.length === 0 &&
+    model.suggestedLanguages.length === 0 &&
+    model.remainingLanguages.length === 0 &&
+    model.alternatives.length === 0 &&
+    (!extraTopEntries || extraTopEntries.length === 0);
+  // Issue 4: the listing could not be fetched (no internet). Say why the
+  // list is short; the full empty message below already says it otherwise.
+  const showConnectForMore =
+    !nothingToList &&
+    shouldShowConnectForMoreLanguages({
+      listingStatus: manifestListingStatus,
+      listingSource: manifestListingSource,
+      activeSource: contentSource,
+      serverFreeMode,
+    });
 
   const alternativesReady =
     manifestListingStatus === 'ready' &&
@@ -245,10 +334,12 @@ export default function LanguageSelect({
           <>
             <Text style={styles.sectionHeader}>{t('lang.onPhone')}</Text>
             {model.preloaded.map((choice) => {
-              const isSelected =
-                choice.selection.manifestId === selectedManifestId &&
-                selectedDelivery === 'preloaded' &&
-                choice.selection.source === selectedSource;
+              const place = multi ? placeOfPreloaded(choice) : -1;
+              const isSelected = multi
+                ? place >= 0
+                : choice.selection.manifestId === selectedManifestId &&
+                  selectedDelivery === 'preloaded' &&
+                  choice.selection.source === selectedSource;
               return (
                 <Pressable
                   key={`preloaded-${choice.source}-${choice.selection.manifestId}`}
@@ -263,20 +354,23 @@ export default function LanguageSelect({
                   <Text style={[styles.itemText, isSelected && styles.itemTextSelected]}>
                     {choice.selection.displayName}
                   </Text>
-                  {isSelected && (
-                    <Ionicons name="checkmark-circle" size={22} color={Colors.primary} />
-                  )}
+                  {renderMark(isSelected, place)}
                 </Pressable>
               );
             })}
           </>
         )}
 
-        {model.preloaded.length === 0 &&
-          model.suggestedLanguages.length === 0 &&
-          model.remainingLanguages.length === 0 &&
-          model.alternatives.length === 0 &&
-          (!extraTopEntries || extraTopEntries.length === 0) && (
+        {pinned.length > 0 && (
+          <>
+            <Text style={styles.sectionHeader} testID="language-picker-yours">
+              {t('lang.yours')}
+            </Text>
+            {pinned.map((lang) => renderRow(lang, 'pinned'))}
+          </>
+        )}
+
+        {nothingToList && (
             <Text style={styles.emptyText}>
               {t('lang.empty')}
             </Text>
@@ -284,9 +378,18 @@ export default function LanguageSelect({
 
         {(model.suggestedLanguages.length > 0 ||
           model.remainingLanguages.length > 0 ||
-          (!serverFreeMode && languages.length > 0)) && (
+          (!serverFreeMode && languages.length > 0) ||
+          showConnectForMore) && (
           <>
             <Text style={styles.sectionHeader}>{t('lang.more')}</Text>
+            {showConnectForMore && (
+              <Text
+                style={styles.sectionRationale}
+                testID="language-picker-connect-for-more"
+              >
+                {t('lang.connectForMore')}
+              </Text>
+            )}
             {model.suggestedLanguages.length > 0 && suggestedRationale && (
               <Text style={styles.sectionRationale}>{suggestedRationale}</Text>
             )}
@@ -312,9 +415,11 @@ export default function LanguageSelect({
           <>
             <Text style={styles.sectionHeader}>Alternative manifests</Text>
             {model.alternatives.map((manifest) => {
-              const isSelected =
-                manifest.id === selectedManifestId &&
-                selectedDelivery !== 'preloaded';
+              const place = multi ? placeOfManifest(manifest.id) : -1;
+              const isSelected = multi
+                ? place >= 0
+                : manifest.id === selectedManifestId &&
+                  selectedDelivery !== 'preloaded';
               return (
                 <Pressable
                   key={`manifest-${manifest.id}`}
@@ -329,9 +434,7 @@ export default function LanguageSelect({
                   <Text style={[styles.itemText, isSelected && styles.itemTextSelected]}>
                     {manifest.name || manifest.displayName}
                   </Text>
-                  {isSelected && (
-                    <Ionicons name="checkmark-circle" size={22} color={Colors.primary} />
-                  )}
+                  {renderMark(isSelected, place)}
                 </Pressable>
               );
             })}
@@ -392,6 +495,7 @@ export default function LanguageSelect({
             </Text>
           )}
       </ScrollView>
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
     </View>
   );
 }
@@ -463,6 +567,26 @@ const styles = StyleSheet.create({
   itemSelected: {
     borderColor: Colors.primary,
     backgroundColor: Colors.primaryWash,
+  },
+  itemGreyed: { opacity: 0.45 },
+  tickBox: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+    borderColor: Colors.borderLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tickBoxOn: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  tickText: { fontFamily: Fonts.bodySemibold, fontSize: 13, color: Colors.white },
+  footer: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.borderLight,
+    backgroundColor: Colors.background,
   },
   itemPressed: {
     backgroundColor: Colors.borderLight,

@@ -2,7 +2,7 @@
 /**
  * Unit tests for lib/useSuggestedLanguages.ts (Task #21).
  *
- * No jest in this repo, so this is a plain Node script that transpiles
+ * A plain Node script (the Jest suite in lib/__tests__ covers the same rules) that transpiles
  * the pure function with the project's typescript dep and asserts the
  * expected output for the six scenarios called out in the task spec:
  * ZA, US, IN (both en and hi), AU, NG, FR (non-English), unknown
@@ -34,8 +34,9 @@ const munged = rawSrc
     '',
   )
   .replace(
-    "import { getDeviceLocale, getRegionDisplayName } from './deviceLocale';",
+    "import { getDeviceLocale, getDeviceLocation, getRegionDisplayName } from './deviceLocale';",
     "const getDeviceLocale = () => ({ languageCodes: [], regionCode: null, languageTags: [] });" +
+      "const getDeviceLocation = () => ({ country: null, countrySource: null, region: null, timeZone: null });" +
       "const getRegionDisplayName = (r) => { try { return r ? new Intl.DisplayNames(['en'], { type: 'region' }).of(r) : null; } catch { return r; } };",
   );
 
@@ -70,9 +71,9 @@ function run(name, region, deviceLanguageCodes, opts, assertFn) {
 }
 
 // ── ZA: regional English + Zulu first when both signals present ────
-run('ZA en+zu — regional english + zulu lead', 'ZA', ['english', 'zulu'], undefined, (r) => {
+run('ZA en+zu — UI language (regional english) leads, zulu from the country list', 'ZA', ['english', 'zulu'], undefined, (r) => {
   check('hideSuggestions=false', r.hideSuggestions === false);
-  check('regionDisplayName=South Africa', r.regionDisplayName === 'South Africa');
+  check('countryDisplayName=South Africa', r.countryDisplayName === 'South Africa');
   check('first is South African English (country baseline)', r.suggested[0] === 'English - South African');
   check('isiZulu in top 3 (device match + country)', r.suggested.slice(0, 3).includes('isiZulu'));
   check('plain "English" pack NOT in suggested', !r.suggested.includes('English'));
@@ -116,10 +117,18 @@ run('NG en', 'NG', ['english'], undefined, (r) => {
   check('plain English NOT in suggested', !r.suggested.includes('English'));
 });
 
-// ── FR: French + immigrant Arabic ──────────────────────────────────
+// ── FR: Arabic UI language first, then the country list ────────────
 run('FR ar', 'FR', ['arabic'], undefined, (r) => {
-  check('Français first (country baseline)', r.suggested[0] === 'Français');
-  check('Arabic present (device match dedupes against country list)', r.suggested.includes('العربية'));
+  check('Arabic first (phone UI language)', r.suggested[0] === 'العربية');
+  check('Français present (country list)', r.suggested.includes('Français'));
+  check('Arabic once', r.suggested.filter((l) => l === 'العربية').length === 1);
+});
+
+// ── Region-level list (issue #54) ──────────────────────────────────
+run('IN ta + region IN-TN — region list follows the UI language', 'IN', ['tamil'], { region: 'IN-TN' }, (r) => {
+  check('region=IN-TN', r.region === 'IN-TN');
+  check('Tamil first', r.suggested[0] === 'தமிழ்' || /tamil/i.test(r.suggested[0]));
+  check('no Bangla (not in the Tamil Nadu list)', !r.suggested.some((l) => /bangla|বাংলা/i.test(l)));
 });
 
 // ── Unknown country / missing region: must hide section ────────────
@@ -129,9 +138,9 @@ run('Unknown — no region, no language', null, [], undefined, (r) => {
   check('others = full alphabetical list', r.others.length === allLangs.length);
 });
 
-run('Unknown country, lang=es — STILL hidden per spec', null, ['spanish'], undefined, (r) => {
-  check('hideSuggestions=true (region required per spec)', r.hideSuggestions === true);
-  check('suggested empty', r.suggested.length === 0);
+run('Unknown country, lang=es — only the UI language is suggested', null, ['spanish'], undefined, (r) => {
+  check('hideSuggestions=false', r.hideSuggestions === false);
+  check('suggested = [Español]', r.suggested.length === 1 && r.suggested[0] === 'Español');
 });
 
 // ── Web platform: always hidden, even with region ──────────────────
@@ -147,9 +156,9 @@ run('ZA shortlist length cap', 'ZA', [], undefined, (r) => {
 });
 
 // ── Region with no mapping (made-up XX) → hidden ───────────────────
-run('XX unmapped country — hidden', 'XX', ['english'], undefined, (r) => {
+run('XX unmapped country, unsupported UI language — hidden', 'XX', ['klingon'], undefined, (r) => {
   check(
-    'hideSuggestions=true (no mapping for XX)',
+    'hideSuggestions=true (no mapping for XX, no UI language match)',
     r.hideSuggestions === true,
   );
   check('suggested is empty', r.suggested.length === 0);

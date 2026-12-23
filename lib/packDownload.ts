@@ -29,6 +29,8 @@ import {
   getEngineDir,
   getAppDir,
   coreMarkerPath,
+  STANDALONE_ENGINES_DIR,
+  CORE_MARKER,
   writeCompleteMarker,
   packSignatureFor,
   type ContentPhase,
@@ -415,6 +417,90 @@ async function hasExactSize(
     if (signal?.aborted || isPackDownloadAbortError(error)) throw error;
     return false;
   }
+}
+
+/**
+ * The engine folder of another language on this phone whose core was
+ * finished from the same core pack, or null. Each language keeps its own
+ * copy of the engine core (DEVSPEC §6.5), so adding a second or third
+ * language used to download the whole core again; with a donor its files are
+ * copied on the phone instead (issue: slow second-language download).
+ */
+export async function findCoreDonorDir(
+  engine: string,
+  source: 'PUBLIC' | 'CMS' | undefined,
+  currentInstallDir: string,
+  expectedMarker: string,
+  signal?: PackDownloadAbortSignal,
+): Promise<string | null> {
+  if (!source) return null;
+  const sourceDir = STANDALONE_ENGINES_DIR + '_scoped/' + source + '/';
+  let scopes: string[];
+  try {
+    scopes = await waitFor(() => FileSystem.readDirectoryAsync(sourceDir), signal);
+  } catch (error) {
+    if (signal?.aborted || isPackDownloadAbortError(error)) throw error;
+    return null;
+  }
+  for (const scope of scopes) {
+    const dir = sourceDir + scope + '/' + engine + '/';
+    if (dir === currentInstallDir) continue;
+    try {
+      const marker = await waitFor(
+        () =>
+          FileSystem.readAsStringAsync(dir + CORE_MARKER, {
+            encoding: FileSystem.EncodingType.UTF8,
+          }),
+        signal,
+      );
+      if (marker.trim() === expectedMarker) return dir;
+    } catch (error) {
+      if (signal?.aborted || isPackDownloadAbortError(error)) throw error;
+    }
+  }
+  return null;
+}
+
+/**
+ * Copies the core files a donor folder already has at the right size into
+ * `installDir`, so the download loop skips them. The entry HTML is left out:
+ * the donor's copy has been patched. Every file is still checked (size and
+ * md5) by the finalize step, exactly as for downloaded files. Returns the
+ * number of files copied.
+ */
+async function copyCoreFromDonor(
+  files: PackFile[],
+  donorDir: string,
+  installDir: string,
+  signal?: PackDownloadAbortSignal,
+): Promise<number> {
+  let copied = 0;
+  await runPool(files, DOWNLOAD_CONCURRENCY, async (f) => {
+    if (f.path === 'index.html') return;
+    const dest = installDir + f.path;
+    if (await hasExactSize(dest, f.size, signal)) return;
+    if (!(await hasExactSize(donorDir + f.path, f.size, signal))) return;
+    try {
+      const dir = dest.substring(0, dest.lastIndexOf('/'));
+      await waitFor(
+        () => FileSystem.makeDirectoryAsync(dir, { intermediates: true }),
+        signal,
+      );
+      await waitFor(
+        () => FileSystem.deleteAsync(dest, { idempotent: true }).catch(() => {}),
+        signal,
+      );
+      await waitFor(
+        () => FileSystem.copyAsync({ from: donorDir + f.path, to: dest }),
+        signal,
+      );
+      copied++;
+    } catch (error) {
+      if (signal?.aborted || isPackDownloadAbortError(error)) throw error;
+      // Leave it to the download loop.
+    }
+  }, signal);
+  return copied;
 }
 
 /**
@@ -835,6 +921,24 @@ export async function downloadGamePackFiles(
       signal,
     );
     filesGrandTotal += manifest.files.length;
+
+    // ── Engine core already on the phone for another language: copy it ─────
+    if (isCore && layout) {
+      const donor = await findCoreDonorDir(
+        layout.engine,
+        app.contentSource,
+        installDir,
+        `${coreScopePrefix}pack:${zip.packId}`,
+        signal,
+      );
+      if (donor) {
+        emit(`Preparing ${label} (${i + 1}/${zips.length})…`, true);
+        const copied = await copyCoreFromDonor(manifest.files, donor, installDir, signal);
+        console.log(
+          `[PackDownload] core copied from another language: ${copied}/${manifest.files.length} files`,
+        );
+      }
+    }
 
     // ── Download queue (resumable: exact-size files on disk are skipped) ────
     await runPool(manifest.files, DOWNLOAD_CONCURRENCY, async (f) => {

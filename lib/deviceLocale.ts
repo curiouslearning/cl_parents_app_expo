@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as Localization from 'expo-localization';
 import localeMap from './localeLanguages.json';
+import { guessCountry, guessRegion, localeRegionOf, type CountrySource } from './countryDetection';
 
 const BCP47_TO_INTERNAL = (localeMap as any).bcp47ToInternal as Record<string, string>;
 
@@ -21,8 +22,56 @@ function bcp47ToInternal(languageCode: string | null, languageTag: string | null
 
 export interface DeviceLocaleInfo {
   languageCodes: string[]; // internal codes (mapped, deduped, ordered)
+  /** Region setting of the first locale (often a factory default). */
   regionCode: string | null;
   languageTags: string[]; // raw BCP-47 tags from device
+}
+
+export interface DeviceLocation {
+  /** The phone's country (DEVSPEC §6A.1): a chosen locale region, then the time zone. */
+  country: string | null;
+  countrySource: CountrySource;
+  /** Region inside the country (`regions` key, e.g. "ZA-KZN"), or null. */
+  region: string | null;
+  /** IANA time zone the country was read from, or null. */
+  timeZone: string | null;
+}
+
+/** The phone's IANA time zone, or null when no API gives one. */
+export function getDeviceTimeZone(): string | null {
+  try {
+    const cal = Localization.getCalendars?.()?.[0];
+    if (cal?.timeZone) return cal.timeZone;
+  } catch {
+    // fall through to Intl
+  }
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return tz || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where the phone is, as far as can be told offline and with no permission
+ * (issue #55, docs/country-region-detection.md).
+ */
+export function getDeviceLocation(
+  info: DeviceLocaleInfo = getDeviceLocale(),
+): DeviceLocation {
+  const timeZone = getDeviceTimeZone();
+  const { country, source } = guessCountry({
+    timeZone,
+    localeRegion: info.regionCode,
+    localeLanguage: info.languageTags[0] ?? null,
+  });
+  return {
+    country,
+    countrySource: source,
+    region: guessRegion(country, info.languageCodes),
+    timeZone,
+  };
 }
 
 /**
@@ -49,7 +98,7 @@ export function getDeviceLocale(): DeviceLocaleInfo {
         languageCodes.push(internal);
       }
     }
-    const regionCode = (locales[0] as any).regionCode ?? null;
+    const regionCode = localeRegionOf(locales[0] as any);
     return { languageCodes, regionCode, languageTags };
   } catch {
     return webNavigatorFallback();
@@ -87,7 +136,11 @@ export function getDeviceLanguageCodes(): string[] {
   return getDeviceLocale().languageCodes;
 }
 
-/** Convenience: ISO 3166-1 alpha-2 region code, or null if unknown. */
+/**
+ * Convenience: the first locale's ISO 3166-1 alpha-2 region code, or null.
+ * Usage reporting (§15) sends this value; the language shortlist uses
+ * `getDeviceLocation().country` instead.
+ */
 export function getDeviceCountryCode(): string | null {
   return getDeviceLocale().regionCode;
 }
