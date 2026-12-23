@@ -5,13 +5,15 @@
 // Impatient / Sleepy states, exposed via Rive data binding on a ViewModel).
 //
 // rive-react-native is a native module, so it is unavailable in Expo Go and
-// on web. We detect that at runtime (view manager lookup, never a render-time
+// on web, and its library does not load below Android 10 (lib/riveSupport.ts). We detect that at runtime (view manager lookup, never a render-time
 // crash) and fall back to the existing static PNG. Only the selected
 // avatar's .riv file is instantiated; the selection grid stays static.
 
 import React, { useEffect, useState } from 'react';
 import { Platform, StyleProp, UIManager, ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
+
+import { osSupportsRive } from '@/lib/riveSupport';
 
 export type AvatarMood = 'Neutral' | 'Excited' | 'Impatient' | 'Sleepy';
 
@@ -59,7 +61,7 @@ interface AnimatedAvatarProps {
 let riveAvailable: boolean | null = null;
 function isRiveAvailable(): boolean {
   if (riveAvailable !== null) return riveAvailable;
-  if (Platform.OS === 'web') {
+  if (!osSupportsRive(Platform.OS, Platform.Version)) {
     riveAvailable = false;
     return false;
   }
@@ -200,7 +202,7 @@ export default function AnimatedAvatar({
       onDebugInfo(
         rivSource == null
           ? 'no .riv mapped for this avatar'
-          : 'rive native module unavailable (Expo Go / web) — static fallback',
+          : 'rive native module unavailable (Expo Go / web / below Android 10) — static fallback',
       );
     }
   }, [canAnimate, onDebugInfo, rivSource]);

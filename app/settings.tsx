@@ -111,8 +111,8 @@ export default function SettingsScreen() {
     primaryLanguage,
     secondaryLanguage,
     tertiaryLanguage,
-    selectedLanguageSlot,
-    setSelectedLanguageSlot,
+    childLanguageSlots,
+    setChildLanguageSlot,
     dataSyncDebug,
     setDataSyncDebug,
     blockOutsideTraffic,
@@ -645,11 +645,11 @@ export default function SettingsScreen() {
   ]);
 
   const chooseChildLanguage = useCallback(
-    (kind: ManifestSlotKind) => {
+    (childId: string, kind: ManifestSlotKind) => {
       if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      setSelectedLanguageSlot(kind);
+      setChildLanguageSlot(childId, kind);
     },
-    [setSelectedLanguageSlot],
+    [setChildLanguageSlot],
   );
 
   return (
@@ -694,36 +694,67 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
           </Pressable>
 
-          {/* The language the child plays in: only the parent changes it */}
+          {/* The language each child plays in. The child can change it too,
+              with the globe on child home (UISPEC S3.1). */}
           {chosenKinds.length >= 2 && (
             <>
               <Text style={[styles.languageLabel, { marginTop: 14 }]}>
                 {t('settings.childLanguage')}
               </Text>
-              {chosenKinds.map((kind) => {
-                const active = kind === selectedLanguageSlot;
+              {childProfiles.map((child, i) => {
+                const source = getAvatarSource(child.avatarId);
+                const name = childName(child) ?? t('children.childN', { n: i + 1 });
                 return (
-                  <Pressable
-                    key={kind}
-                    onPress={() => chooseChildLanguage(kind)}
-                    disabled={isReplacingLanguage}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: active }}
-                    style={({ pressed }) => [
-                      styles.settingsRow,
-                      { marginBottom: 8 },
-                      active && styles.childLanguageActive,
-                      pressed && { opacity: 0.7 },
-                    ]}
-                    testID={`child-language-${kind}`}
+                  <View
+                    key={child.id}
+                    style={styles.childLanguageRow}
+                    testID={`child-language-row-${i}`}
                   >
-                    <Ionicons
-                      name={active ? 'radio-button-on' : 'radio-button-off'}
-                      size={22}
-                      color={active ? Colors.primary : Colors.textMuted}
-                    />
-                    <Text style={styles.settingsRowText}>{slotLabels[kind]}</Text>
-                  </Pressable>
+                    {childProfiles.length > 1 && (
+                      <View style={styles.childLanguageHeader}>
+                        {source ? (
+                          <Image
+                            source={source}
+                            style={styles.childRowAvatar}
+                            resizeMode="contain"
+                          />
+                        ) : (
+                          <Ionicons name="happy" size={36} color={Colors.primary} />
+                        )}
+                        <Text style={styles.childRowLabel} numberOfLines={1}>
+                          {name}
+                        </Text>
+                      </View>
+                    )}
+                    <View style={styles.childLanguageOptions} accessibilityRole="radiogroup">
+                      {chosenKinds.map((kind) => {
+                        const active = kind === childLanguageSlots[child.id];
+                        return (
+                          <Pressable
+                            key={kind}
+                            onPress={() => chooseChildLanguage(child.id, kind)}
+                            disabled={isReplacingLanguage}
+                            accessibilityRole="radio"
+                            accessibilityState={{ selected: active }}
+                            accessibilityLabel={`${name}, ${slotLabels[kind]}`}
+                            style={({ pressed }) => [
+                              styles.childLanguageOption,
+                              active && styles.childLanguageActive,
+                              pressed && { opacity: 0.7 },
+                            ]}
+                            testID={`child-language-${i}-${kind}`}
+                          >
+                            <Ionicons
+                              name={active ? 'radio-button-on' : 'radio-button-off'}
+                              size={20}
+                              color={active ? Colors.primary : Colors.textMuted}
+                            />
+                            <Text style={styles.childLanguageText}>{slotLabels[kind]}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
                 );
               })}
             </>
@@ -1668,6 +1699,21 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
+  childLanguageRow: { marginBottom: 14, gap: 8 },
+  childLanguageHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  childLanguageOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  childLanguageOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.white,
+  },
+  childLanguageText: { fontFamily: Fonts.body, fontSize: 15, color: Colors.text, flexShrink: 1 },
   childLanguageActive: {
     borderColor: Colors.primary,
     backgroundColor: Colors.primaryWash,

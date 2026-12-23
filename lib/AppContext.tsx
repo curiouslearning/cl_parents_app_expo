@@ -119,6 +119,14 @@ import {
   type ChildStats,
   type ChildMood,
 } from './childProfiles';
+import {
+  childLanguageChoice,
+  loadChildLanguages,
+  saveChildLanguages,
+  seedChildLanguages,
+  slotForChildLanguage,
+  type ChildLanguages,
+} from './childLanguages';
 import { habitStatus } from './habit';
 import {
   OfflineProgress,
@@ -405,11 +413,13 @@ interface AppContextValue {
   setPrimaryLanguage: (lang: string) => void;
   secondaryLanguage: string | null;
   setSecondaryLanguage: (lang: string | null) => void;
-  setSelectedLanguage: (lang: string) => void;
   /** The third language (DEVSPEC §14.1), or null. */
   tertiaryLanguage: string | null;
   selectedLanguageSlot: ManifestSlotKind;
-  setSelectedLanguageSlot: (slot: ManifestSlotKind) => void;
+  /** The slot each live child plays in, by child id (DEVSPEC §7A.5). */
+  childLanguageSlots: Record<string, ManifestSlotKind>;
+  /** Set the language one child plays in; nothing downloads. */
+  setChildLanguageSlot: (childId: string, slot: ManifestSlotKind) => void;
   refresh: () => Promise<void>;
   manifestVersion: string;
   cachedAppIds: Set<number>;
@@ -595,6 +605,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [childAvatarId, setChildAvatarId] = useState<string | null>(null);
   const [childState, setChildState] = useState<ChildState | null>(null);
   const childStateRef = useRef<ChildState | null>(null);
+  // The language each child plays in (DEVSPEC §7A.5). Null until read.
+  const [childLanguages, setChildLanguages] = useState<ChildLanguages>({});
+  const childLanguagesRef = useRef<ChildLanguages | null>(null);
   const activeForParentRef = useRef(false);
   const deviceLongestHabitRef = useRef(0);
   useEffect(() => {
@@ -1380,6 +1393,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         : kind === 'secondary'
           ? secondaryManifestRef.current
           : tertiaryManifestRef.current,
+    [],
+  );
+  /** The slot the active child plays in, given what the slots hold. */
+  const activeChildSlot = useCallback(
+    (slots: Record<ManifestSlotKind, ManifestSlotSelection | null>) => {
+      const id = childStateRef.current?.activeChildId;
+      return slotForChildLanguage(
+        id ? childLanguagesRef.current?.[id] : undefined,
+        slots,
+      );
+    },
     [],
   );
   const getSlotApps = useCallback(
@@ -3006,12 +3030,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Use saved slot so the child returns to the same position (primary,
       // secondary or tertiary) even if the parent has since changed which
       // language occupies that slot.
-      const resolvedSlot: ManifestSlotKind =
+      const savedActiveSlot: ManifestSlotKind =
         effectiveSavedSlot === 'secondary' && !!effectiveSecondary
           ? 'secondary'
           : effectiveSavedSlot === 'tertiary' && !!effectiveTertiary
             ? 'tertiary'
             : 'primary';
+      // Each child has their own language (DEVSPEC §7A.5). On the first start
+      // with this version every child keeps the phone's one saved language.
+      const resolvedSlots = {
+        primary: resolvedPrimary,
+        secondary: resolvedSecondary,
+        tertiary: resolvedTertiary,
+      };
+      if (!childLanguagesRef.current) {
+        const seed = () =>
+          seedChildLanguages(
+            childStateRef.current ? liveChildren(childStateRef.current).map((c) => c.id) : [],
+            savedActiveSlot,
+            resolvedSlots,
+          );
+        let languagesByChild: ChildLanguages;
+        try {
+          const stored = await loadChildLanguages();
+          languagesByChild = stored ?? seed();
+          if (!stored) await saveChildLanguages(languagesByChild);
+        } catch {
+          // Unreadable storage: use the phone's language for this session and
+          // leave whatever is stored alone.
+          languagesByChild = seed();
+        }
+        childLanguagesRef.current = languagesByChild;
+        setChildLanguages(languagesByChild);
+      }
+      const resolvedSlot = activeChildSlot(resolvedSlots);
       childLangSlotRef.current = resolvedSlot;
       setSelectedLanguageSlotState(resolvedSlot);
       registerManifestApps(
@@ -3211,10 +3263,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  // Switches only the ACTIVE language (used by home screen toggle).
-  // Also persists the slot ('primary' or 'secondary') so the child returns to
-  // the same position even if the parent later changes which language is in each slot.
-  const setSelectedLanguageSlot = useCallback((slot: ManifestSlotKind) => {
+  // Makes a slot the ACTIVE one: what child home and Parent home show. Which
+  // slot that is follows the active child's language (DEVSPEC §7A.5).
+  const applySelectedLanguageSlot = useCallback((slot: ManifestSlotKind) => {
     const lang = selectionLabel(getSlotSelection(slot));
     if (!lang) return;
     setSelectedLanguageState(lang);
@@ -3243,13 +3294,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
     registerManifestApps,
   ]);
 
-  const setSelectedLanguage = useCallback((lang: string) => {
-    const slot =
-      MANIFEST_SLOT_KINDS.find(
-        (k) => lang === selectionLabel(getSlotSelection(k)),
-      ) ?? 'primary';
-    setSelectedLanguageSlot(slot);
-  }, [getSlotSelection, setSelectedLanguageSlot]);
+  const setChildLanguageSlot = useCallback(
+    (childId: string, slot: ManifestSlotKind) => {
+      const selection = getSlotSelection(slot);
+      if (!selection) return;
+      const next = {
+        ...childLanguagesRef.current,
+        [childId]: childLanguageChoice(selection),
+      };
+      childLanguagesRef.current = next;
+      setChildLanguages(next);
+      void saveChildLanguages(next);
+      if (childId === childStateRef.current?.activeChildId) {
+        applySelectedLanguageSlot(slot);
+      }
+    },
+    [applySelectedLanguageSlot, getSlotSelection],
+  );
+
+  // Follow the active child: a different child, or languages moved between
+  // slots, can mean a different active slot.
+  const activeChildIdForLanguage = childState?.activeChildId;
+  useEffect(() => {
+    if (isLoading || isManifestSlotReplacementActive || !childLanguagesRef.current) return;
+    const slot = activeChildSlot({
+      primary: primaryManifestRef.current,
+      secondary: secondaryManifestRef.current,
+      tertiary: tertiaryManifestRef.current,
+    });
+    if (slot !== selectedLanguageSlot) applySelectedLanguageSlot(slot);
+  }, [
+    activeChildIdForLanguage,
+    activeChildSlot,
+    applySelectedLanguageSlot,
+    isLoading,
+    isManifestSlotReplacementActive,
+    primaryManifest,
+    secondaryManifest,
+    selectedLanguageSlot,
+    tertiaryManifest,
+  ]);
 
   const releaseReplacedManifestApps = useCallback(async (
     previous: WebApp[],
@@ -3495,12 +3579,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 prepared.kind === 'tertiary'
                   ? prepared.selection
                   : tertiaryManifestRef.current;
-              const nextChildSlot: ManifestSlotKind =
-                prepared.kind === 'primary' ||
-                (!prepared.selection &&
-                  childLangSlotRef.current === prepared.kind)
-                  ? 'primary'
-                  : childLangSlotRef.current;
+              // The child stays in their language when it moves to another
+              // slot, and goes to the first one when it is removed.
+              const nextChildSlot = activeChildSlot({
+                primary: nextPrimary,
+                secondary: nextSecondary,
+                tertiary: nextTertiary,
+              });
 
               if (prepared.backup) {
                 const readyJournal: PersistedSlotReplacementJournal = {
@@ -4077,6 +4162,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [childState],
   );
   const activeChildId = childState?.activeChildId ?? null;
+  const childLanguageSlots = useMemo(() => {
+    const slots = {
+      primary: primaryManifest,
+      secondary: secondaryManifest,
+      tertiary: tertiaryManifest,
+    };
+    return Object.fromEntries(
+      childProfiles.map((c) => [c.id, slotForChildLanguage(childLanguages[c.id], slots)]),
+    );
+  }, [childLanguages, childProfiles, primaryManifest, secondaryManifest, tertiaryManifest]);
   const legacyOwnerChildId = childState ? firstChildId(childState) : null;
   const childStatsById = useMemo(() => childState?.stats ?? {}, [childState]);
   const childMoodById = useMemo(() => {
@@ -4106,9 +4201,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       secondaryLanguage,
       setSecondaryLanguage,
       tertiaryLanguage,
-      setSelectedLanguage,
       selectedLanguageSlot,
-      setSelectedLanguageSlot,
+      childLanguageSlots,
+      setChildLanguageSlot,
       refresh: loadData,
       manifestVersion,
       cachedAppIds,
@@ -4201,9 +4296,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       secondaryLanguage,
       setSecondaryLanguage,
       tertiaryLanguage,
-      setSelectedLanguage,
       selectedLanguageSlot,
-      setSelectedLanguageSlot,
+      childLanguageSlots,
+      setChildLanguageSlot,
       loadData,
       manifestVersion,
       cachedAppIds,

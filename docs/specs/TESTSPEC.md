@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.79 (§10.8 checks the full lock of the 1.2.0 collections) · **Last updated:** 2026-12-23
-**Trace targets:** PRD v1.43 · DEVSPEC v2.73 · UISPEC v1.43
+**Status:** v1.81 (§10.8 checks the full lock of the 1.2.0 collections) · **Last updated:** 2026-12-23
+**Trace targets:** PRD v1.43 · DEVSPEC v2.75 · UISPEC v1.43
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -1085,6 +1085,26 @@ One entry per file in `lib/__tests__/`; the number is its test count on
   order; removing the second moves the third up (set before cleared);
   removing the first moves the others up; replacing the second moves the
   third up and puts the new one last; an empty list changes nothing.
+
+### 3.34 Supported Android versions (`lib/__tests__/androidVersionRange.test.ts`; DEVSPEC §1) [auto]
+
+**Scope: app.** 3 tests on `app.json`: `minSdkVersion` is 24;
+`compileSdkVersion` is 37 and `targetSdkVersion` is 36; no `maxSdkVersion`
+is set.
+
+### 3.35 Rive support by Android version (`lib/__tests__/riveSupport.test.ts`; DEVSPEC §7) [auto]
+
+**Scope: app.** 7 tests on `osSupportsRive`: false on Android API 24, 26 and
+28; true on API 29, 36 and 37; true on iOS and false on web.
+
+### 3.36 Language per child (`lib/__tests__/childLanguages.test.ts`; DEVSPEC §7A.5) [auto]
+
+**Scope: app.** 11 tests: four children play in three different languages; a
+child with no choice, or whose language was removed, plays in the first
+language; a choice follows its language to another slot; the same bucket wins,
+and a republished language is found by name; on the first start every child
+keeps the phone's one language; choices survive a restart, quick changes keep
+the last one, and unreadable text is ignored.
 
 ## 4. Native module tests [not automated]
 
@@ -2371,6 +2391,7 @@ DEVSPEC §5.1, §6.5, §11.1; UISPEC S1.1, S3, S5, S6.1. All passed.
       `[PackDownload] core copied from another language: 168/169 files`;
       Kannada took 23 s from start to commit.
 - [x] Child home has no globe button and names the active language.
+      (The globe is back since §10.26.)
 - [x] Settings shows "LANGUAGES: Indian English, Hindi, Kannada" and
       "YOUR CHILD PLAYS IN" with the three, Indian English selected;
       tapping Hindi selects it at once.
@@ -2405,14 +2426,73 @@ Redmi 23129RN51H (Android 16, MIUI region `IN`): passed, apart from the
 - [x] English (United States) with the time zone in India: the short list
       shows Indian English, then Indian languages.
 
+### 10.25 Oldest and newest Android (issue 17)
+
+**Scope: app.** Part run: only the Android 7 game and book item is open. Run a
+release build on an Android 7 (API 24), an Android 10 (API 29) and an
+Android 17 (API 37) phone or emulator.
+
+Android 7.0, x86_64 emulator with WebView 52, local release build with
+reporting off, 2026-12-22:
+
+- [x] The app installs and starts with no crash.
+- [x] Onboarding, parent home and Settings work. The first run crashed on
+      leaving the avatar screen, because Rive cannot load there; fixed by
+      DEVSPEC §7 and passed on the rerun.
+- [x] The child's avatar shows as a still picture.
+- [x] The coach code scanner opens the camera (reading a code: not run).
+- [ ] One game and one book. **Failed on WebView 52:** both stay on their
+      loading animation, because the engines use newer JavaScript than it can
+      read (`SyntaxError` in `crwebplayer.js`; `feedTheMonster.js` is a
+      module script with ES2022 syntax). Back leaves the player. The minutes
+      still count as play. Repeat on an Android 7 phone with an updated
+      WebView.
+
+Android 17 on a Pixel 11, and Android 10 (the oldest version that loads Rive)
+on a Galaxy S20: BrowserStack real phones, local release build with reporting
+off, 2026-12-22. Both passed:
+
+- [x] The app installs and starts with no crash.
+- [x] Onboarding (from the avatar screen, the first one shown), parent home
+      and Settings work.
+- [x] Feed The Monster opens and starts level 1; The Lost Doll opens in
+      landscape and turns a page; Back leaves both.
+- [x] The child's avatar is animated.
+- [x] The coach code scanner asks for the camera and opens it (reading a
+      code: not run).
+
+### 10.26 Language per child and the child's globe
+
+**Scope: app.** DEVSPEC §7A.5, §8, §11.1; UISPEC S3.1, S6.1.
+Run on 2026-12-23 on an Android 16 emulator (new install, Tamil, Telugu and
+English through a `?manifests=` link) and on the Redmi 23129RN51H, updated
+over the earlier 2.0.0 build. The new JavaScript was put into the §10.25
+release builds; the native code did not change.
+
+- [x] Child home shows the globe; its popup lists the three languages with
+      the one in use marked, and a tap changes the games, books and header.
+- [x] A second child starts in the first language. Settings lists both
+      children under "Your child plays in"; Child 1 shows Telugu, as chosen
+      with the globe.
+- [x] Setting Child 2 to English in Settings leaves Child 1 in Telugu; each
+      opens in their own language, also after the app is closed and reopened.
+- [x] Removing Tamil, the first language, keeps Child 1 in Telugu and Child 2
+      in English. With only English left, "Your child plays in" is gone.
+- [x] Phone, one child: the update keeps the child and Zulu, isiXhosa and
+      Afrikaans; the globe switches to isiXhosa and back.
+- [ ] Updating a phone whose child plays in the second or third language
+      keeps that language (covered by §3.36 only).
+- [ ] Three and four children on one phone.
+
+
 ## 11. Validation criteria
 
 **Scope: app.**
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (54 suites, 553 tests on
-   2026-12-21), with `npm run verify:lockfile`, `npm run verify:install` and
+1. The client suite is green: `npm test` (57 suites, 574 tests on
+   2026-12-23), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
 2. (Removed 2026-11-30: the CMS server suite of the source repository.)
@@ -2542,4 +2622,6 @@ the change log of every doc they touch.
 - 2026-12-21 — Ashwin Nair — Bump to v1.76: new §3.33 for `languageChoices.test.ts` (12 tests: ticking up to three languages and turning the ticked list into slot changes); §5, §6.1, §6.4 and §10 describe the tick list with Continue or Save and no download question; new §10.23 records the phone pass for the tick list, "Your child plays in", the removed home-screen switch and the engine core copied between languages; §11 counts 54 suites and 549 tests.
 - 2026-12-21 — Ashwin Nair — Bump to v1.77: §3.32 adds the chosen phone Region beating the time zone and factory Regions (US, GB, a language's home country) losing to it (39 tests); new §10.24 lists the phone checks for the "Language x of n" line, "Your languages" in Settings and the country rule; §11 counts 54 suites and 552 tests.
 - 2026-12-22 — Ashwin Nair — Bump to v1.78: §3.32 adds `localeRegionOf` (the Region from the language tag before the Xiaomi region setting, 40 tests); §10.24 records the phone run on the Redmi, passed apart from the unrun "Continue" item, with one added check (English (United States) in India's time zone gives Indian languages); §11 counts 54 suites and 553 tests.
-- 2026-12-23 — Ashwin Nair — Bump to v1.79: §10.8 replaces the "Published app unaffected" check with the emulator check of the full lock on the 1.2.0 collections (run and passed) and an open check for after the rules are published; trace target DEVSPEC v2.73 (issue 72).
+- 2026-12-22 — Ashwin Nair — Bump to v1.79: new §3.34 for `androidVersionRange.test.ts` (3 tests) and §3.35 for `riveSupport.test.ts` (7 tests); new §10.25 records the Android 7 emulator run (games and books fail on WebView 52) and the passed Android 10 and Android 17 runs on BrowserStack phones; §11 counts 56 suites and 563 tests (issue 17).
+- 2026-12-23 — Ashwin Nair — Bump to v1.80: new §3.36 for `childLanguages.test.ts` (11 tests) and §10.26 with the checks for the child's globe and the language of each child; §11 counts 57 suites and 574 tests.
+- 2026-12-23 — Ashwin Nair — Bump to v1.81: §10.8 replaces the "Published app unaffected" check with the emulator check of the full lock on the 1.2.0 collections (run and passed) and an open check for after the rules are published; trace target DEVSPEC v2.75 (issue 72).
