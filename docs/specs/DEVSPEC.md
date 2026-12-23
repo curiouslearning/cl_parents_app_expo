@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.72 (the Region comes from the phone language before the Xiaomi region setting) · **Last updated:** 2026-12-22
-**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.42 · TESTSPEC v1.74
+**Status:** v2.73 (the 1.2.0 collections in `curious-reader-parent` are fully locked, §15.7) · **Last updated:** 2026-12-23
+**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.42 · TESTSPEC v1.79
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -3074,10 +3074,10 @@ A build reports to exactly one Firebase project, decided by
   main analytics tables) read `curious-reader-parent` and never need access to
   `crparent-cms`.
 - **Why `_v2` names in the main project.** The published app (1.2.0 and
-  earlier) writes its older record format to `summary_data`,
-  `user_sessions_data` and `user_profiles` in the same database, and reads
-  the last two inside transactions. Current builds must not mix formats with
-  it, so they write to new collections. The record formats in §15.3 are the
+  earlier) used an older record format in `summary_data`,
+  `user_sessions_data` and `user_profiles` in the same database. Current
+  builds must not mix formats with it, so they write to new collections; the
+  old three are locked (§15.7). The record formats in §15.3 are the
   same in both projects; only the physical collection names differ. The
   `collection` field inside an envelope keeps its logical name
   (`summary_data` / `user_sessions_data`) everywhere.
@@ -3489,13 +3489,14 @@ entirely — one anonymous device can never read another device's data.
 outbox re-issues `set()`s to existing doc IDs, so `update` is required.)
 Everything else is denied.
 
-**Exception in `curious-reader-parent`.** That database also serves the
-published 1.2.0 app, whose rules on `user_sessions_data`, `summary_data` and
-`user_profiles` grant signed-in devices `read, write` (its merges are
-transactions). Those three rules are kept exactly as published on 2026-07-07
-for as long as 1.2.0 or older is in use; tightening or removing them silently
-stops that app's reporting. The write-only model above applies to
-`summary_v2` and `sessions_v2` there.
+**The 1.2.0 collections in `curious-reader-parent` are locked.** The old app
+(1.2.0 and earlier) wrote `user_sessions_data`, `summary_data` and
+`user_profiles` in that database and read them inside transactions. For 2.0
+all three are `allow read, write: if false` (issue 72): any device can sign in
+anonymously, so an open read showed every 1.2.0 record to anyone. From the
+moment these rules are published 1.2.0 stops reporting, which was decided
+together with taking it off the Play Store; its data already in Firestore and
+BigQuery stays. Devices write only `summary_v2` and `sessions_v2` there.
 
 > **Contract:** adding a new reporting collection (or renaming one) REQUIRES a
 > matching rules entry, or its writes fail with `firestore/permission-denied`.
@@ -4277,3 +4278,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-21 — Ashwin Nair — Bump to v2.70: §5, §5.1 and §5.4 make the language screen a tick list for up to three languages with Continue and no download question online (`lib/languageChoices.ts`); §6A.3 drops the per-slot filtering; §7D.6 ticks the referrer language; §8 and §9 remove the home-screen language switch; §11.1 and §14.1 replace the three slot rows with one Languages sheet saved through `planLanguageSave` and a "Your child plays in" choice; §6.5 copies an engine core already on the phone from another language instead of downloading it again.
 - 2026-12-21 — Ashwin Nair — Bump to v2.71: §6A.1 lets a Region the parent chose (not a factory `US`/`GB` or a language's home country) decide the country before the time zone (`isChosenLocaleRegion`); §5 and §11.1 add `languageInstallStep` so the download screen reads "Language 2 of 3: Zulu" and the count "Games and books: x of n"; §11.1 lists the chosen languages first in the Settings sheet under "Your languages" (`pinnedFirst`).
 - 2026-12-22 — Ashwin Nair — Bump to v2.72: §6A.1 reads the first locale's Region from its language tag (`en-ZA` → ZA), then `languageRegionCode`, then `regionCode` (`localeRegionOf`), because on Xiaomi phones `regionCode` is the MIUI region setting and kept English (South Africa) on an India-region phone suggesting Indian languages.
+- 2026-12-23 — Ashwin Nair — Bump to v2.73: §15.7 replaces the 1.2.0 exception in `curious-reader-parent` with a full lock: `user_sessions_data`, `summary_data` and `user_profiles` deny every read, write and delete, so no anonymous device can see 1.2.0 data and 1.2.0 stops reporting once the rules are published; §15.0 says the old three are locked (issue 72).
