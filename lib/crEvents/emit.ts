@@ -211,6 +211,10 @@ export function registerChildFlushHooks(hooks: {
 }
 
 let lastFlushAt = 0;
+// markSummaryDue() counts up; a finished flush records the count it started
+// with, so a mark made while a flush is running still asks for the next one.
+let dueMarks = 0;
+let flushedMarks = 0;
 // Serialises the daily_usage / child_daily_usage emission across concurrent
 // flushes, and remembers each child's emitted day for flushes whose context
 // was built before the child store caught up.
@@ -267,6 +271,7 @@ function seg(v: string): string {
 }
 
 async function doFlush(ctx: ProfileFlushContext): Promise<void> {
+  const marks = dueMarks;
   try {
     let crUserId = '';
     try {
@@ -499,6 +504,7 @@ async function doFlush(ctx: ProfileFlushContext): Promise<void> {
     await run;
 
     lastFlushAt = Date.now();
+    flushedMarks = Math.max(flushedMarks, marks);
     // Give queued session events (including any daily_usage just emitted) a
     // delivery opportunity alongside the summary writes.
     scheduleDrain();
@@ -595,15 +601,24 @@ export function flushContainerProfile(ctx: ProfileFlushContext): void {
 }
 
 /**
+ * Something worth reporting changed (a Feed The Monster level was completed):
+ * the next flushContainerProfileIfStale runs however recent the last flush was.
+ */
+export function markSummaryDue(): void {
+  dueMarks += 1;
+}
+
+/**
  * Coalesced flush for rapid foreground/background toggles: skip if a flush
- * already happened within minIntervalMs (default 60s).
+ * already happened within minIntervalMs (default 60s), unless markSummaryDue
+ * was called since.
  */
 export function flushContainerProfileIfStale(
   ctx: ProfileFlushContext,
   minIntervalMs = 60000,
 ): void {
   _lastCtx = ctx;
-  if (Date.now() - lastFlushAt < minIntervalMs) return;
+  if (dueMarks === flushedMarks && Date.now() - lastFlushAt < minIntervalMs) return;
   void doFlush(ctx);
 }
 

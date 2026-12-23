@@ -1,7 +1,7 @@
 // Public surface for the crEvents pipeline.
 export * from './types';
 export { ingestCrEvent, setDataSyncDebugMode, isDataSyncDebugMode, getRecentIngests } from './ingest';
-export { flushContainerProfile, flushContainerProfileIfStale } from './emit';
+export { flushContainerProfile, flushContainerProfileIfStale, markSummaryDue } from './emit';
 export type {
   ProfileFlushContext,
   AppUsageTotal,

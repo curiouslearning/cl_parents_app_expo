@@ -194,10 +194,10 @@ describe('FTM progress per child', () => {
     const owner = buildFtmProgressScript('english', { childId: 'A', legacyOwner: true });
     const other = buildFtmProgressScript('english', { childId: 'B', legacyOwner: false });
     expect(owner).toContain('"cr:A:englishgamePlayedInfo"');
-    expect(owner).toContain('raw === null && true');
+    expect(owner).toContain(`legacyKey = "english" + 'gamePlayedInfo'`);
     expect(other).toContain('"cr:B:englishgamePlayedInfo"');
-    expect(other).toContain('raw === null && false');
-    expect(buildFtmProgressScript('english')).toContain('raw === null && true');
+    expect(other).toContain('legacyKey = null');
+    expect(buildFtmProgressScript('english')).toContain(`legacyKey = "english" + 'gamePlayedInfo'`);
   });
 });
 
