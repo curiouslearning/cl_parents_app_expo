@@ -27,6 +27,7 @@ import {
   type ChildFlushEntry,
   type ProfileFlushContext,
 } from '../emit';
+import { saveFtmProgress } from '../../ftmProgress';
 import { activityFor, COACH_QR_ACTIVITY_DAYS } from '../../coachQr';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const AsyncStorage = require('@react-native-async-storage/async-storage').default;
@@ -60,6 +61,7 @@ function ctx(children: ChildFlushEntry[] | undefined): ProfileFlushContext {
   return {
     primaryLang: 'english',
     secondaryLang: null,
+    tertiaryLang: null,
     countryCurrent: 'NG',
     dateOfInstall: '2026-11-01T00:00:00.000Z',
     countryInstalled: 'NG',
@@ -255,6 +257,36 @@ describe('flush with several children', () => {
     expect(docs.get('DEVICE__kid-b1__crwp-the-lost-doll__english')).toMatchObject({ is_book: true });
     expect(docs.get('DEVICE__kid-b1__ftm__english')).toMatchObject({ is_book: false });
     expect(docs.get('DEVICE__kid-b1__4711__none')).toMatchObject({ is_book: false });
+  });
+
+  it('reports the third language and the Feed The Monster level played in it (issue 15)', async () => {
+    await saveFtmProgress('zulu', 4, 5, 'kid-third');
+    flushContainerProfile({
+      ...ctx([
+        child('kid-third', {
+          appUsageTotals: [{ app_name: 'ftm', language: 'zulu', seconds: 90, sessions: 1 }],
+        }),
+      ]),
+      secondaryLang: 'hausa',
+      tertiaryLang: 'zulu',
+    });
+    await settle();
+
+    expect(docs.get('DEVICE__kid-third')).toMatchObject({
+      primary_lang: 'english',
+      secondary_lang: 'hausa',
+      tertiary_lang: 'zulu',
+    });
+    expect(docs.get('DEVICE__kid-third__ftm__zulu')).toMatchObject({
+      usage_seconds: 90,
+      max_level_completed: 5,
+    });
+  });
+
+  it('reports tertiary_lang as null when the phone has no third language', async () => {
+    flushContainerProfile(ctx([child('kid-no-third')]));
+    await settle();
+    expect(docs.get('DEVICE__kid-no-third')).toHaveProperty('tertiary_lang', null);
   });
 
   it('writes the parent\'s own app usage as parent app_summary records, never on a child', async () => {

@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.75 (the 1.2.0 collections in `curious-reader-parent` are fully locked, §15.7) · **Last updated:** 2026-12-23
-**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.42 · TESTSPEC v1.81
+**Status:** v2.76 (§15.3: reports cover the third language) · **Last updated:** 2026-12-23
+**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.42 · TESTSPEC v1.82
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -3275,8 +3275,8 @@ two added at write time, `expires_at` (§15.7) and `synced_at`.
   | record_type | Doc ID | Contents |
   |---|---|---|
   | `install` | `{cr_user_id}` | `app_id:'cr-parent-container'`, `date_of_install`, `country_installed`/`country_current`, onboarding funnel (`onboarding_level`, `onboarding_video_pct`, `onboarding_commit_choice`, `reminders_opt_in`), `parent_usage_seconds`/`parent_usage_sessions`, the per-phone habit fields `in_habit`, `days_in_habit`, `longest_habit_days`, `habit_as_of` (§7B), `read_aloud {onboarding_plays, notification_plays}`, `dropped_events {total, by_sub_app, first_dropped_at, last_dropped_at}`, `install_source`, the Lit Coach fields `lit_coach_id`, `lit_coach_set_at`, `lit_coach_previous_id`, `lit_coach_changed_at` (§7D; `null` when there is none), and `install_referrer` (an object, or `null` until the capture resolves) with sub-fields `status`, `raw`, `network`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `meta_source`, `meta_campaign`, `meta_campaign_unavailable`, `captured_at`. The record's two Play timestamps (§15A.4) are not reported |
-  | `child` | `{cr_user_id}__{child_id}` | `child_id`, `avatar`, `primary_lang`/`secondary_lang` (langCodes), `child_usage_seconds`/`child_usage_sessions`, `last_active_date`, `created_at`, `removed_at` (ISO-8601 or `null`), and for a live child the habit fields `in_habit`, `days_in_habit`, `longest_habit_days`, `habit_as_of` (§7B) and the recent play fields `recent_play_dates`, `recent_play_as_of` (below) |
-  | `app_summary` | `{cr_user_id}__{child_id}__{app_id}__{lang}` | one per (child, app, **language**) — primary AND secondary each get their own record: `usage_seconds`/`usage_sessions` (container-measured), `is_book` (a child's record only; below), `max_level_completed` (FTM scrape, when > 0), and the sub-app-reported aggregates under `data` (`{}` when there are none). Top-level identity fields: `child_id`, `app_id`, `language` (langCode, `''` when unknown). A parent's record (`child_id: 'parent'`) also carries `audience: 'parent'` and never `max_level_completed`; a child's record has no `audience` field |
+  | `child` | `{cr_user_id}__{child_id}` | `child_id`, `avatar`, `primary_lang`/`secondary_lang`/`tertiary_lang` (langCodes of the up to three languages on the phone, `null` when a slot is empty; the same for every child), `child_usage_seconds`/`child_usage_sessions`, `last_active_date`, `created_at`, `removed_at` (ISO-8601 or `null`), and for a live child the habit fields `in_habit`, `days_in_habit`, `longest_habit_days`, `habit_as_of` (§7B) and the recent play fields `recent_play_dates`, `recent_play_as_of` (below) |
+  | `app_summary` | `{cr_user_id}__{child_id}__{app_id}__{lang}` | one per (child, app, **language**) — each of the up to three languages gets its own record: `usage_seconds`/`usage_sessions` (container-measured), `is_book` (a child's record only; below), `max_level_completed` (FTM scrape, when > 0), and the sub-app-reported aggregates under `data` (`{}` when there are none). Top-level identity fields: `child_id`, `app_id`, `language` (langCode, `''` when unknown). A parent's record (`child_id: 'parent'`) also carries `audience: 'parent'` and never `max_level_completed`; a child's record has no `audience` field |
 
   Empty doc-ID segments are written as `none`; `/` is sanitised to `_`.
 
@@ -3331,7 +3331,7 @@ Parent home (§9) while the language is still on the phone. One limit: an
 app that is no longer in the loaded manifests is reported under its numeric
 id with `language: ''` and `is_book: false`, and the record written while
 it was loaded stays on the server as last written, so read book time only
-for the child's current `primary_lang` and `secondary_lang`.
+for the child's current `primary_lang`, `secondary_lang` and `tertiary_lang`.
 
 **Child profiles (§7A, R-22):** `child_id` is random per profile (UUID
 v4). A device has one to four live profiles; `@cr_child_id_v1` holds the
@@ -3679,7 +3679,8 @@ upgrades keeps its `cr_user_id`, gains a `device_summary` row, and its
     `install` records: onboarding funnel, campaign/UTM columns, read-aloud
     counters, `dropped_events`, install source.
   - `analytics.child_summary` — one row per (install, child), from `child`
-    records.
+    records. Its last column is `tertiary_lang` (issue 15), NULL when the
+    phone has no third language or the build predates it.
   - `analytics.app_summary` — one row per (install, child, app, language),
     from `app_summary` records.
   - `analytics.events` — from `user_sessions_data`: date-partitioned,
@@ -4314,3 +4315,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-22 — Ashwin Nair — Bump to v2.73: §1 replaces "Minimum Android API" with "Supported Android versions": minimum 24, compile 37 and target 36 are now set in `app.json`, with no maximum; §7 shows the still avatar picture and does not load Rive below Android 10, where it crashed the app (issue 17).
 - 2026-12-23 — Ashwin Nair — Bump to v2.74: new §7A.5 and storage key `@cr_child_languages_v1` give each child their own playing language (`lib/childLanguages.ts`); §8 brings back the globe on child home, §11.1 sets the language of each child, and §14.1 makes the active slot follow the active child.
 - 2026-12-23 — Ashwin Nair — Bump to v2.75: §15.7 replaces the 1.2.0 exception in `curious-reader-parent` with a full lock: `user_sessions_data`, `summary_data` and `user_profiles` deny every read, write and delete, so no anonymous device can see 1.2.0 data and 1.2.0 stops reporting once the rules are published; §15.0 says the old three are locked (issue 72).
+- 2026-12-23 — Ashwin Nair — Bump to v2.76: §15.3 adds `tertiary_lang` to the `child` record and reports the Feed The Monster level for the third language as for the first two; §15.8 appends `tertiary_lang` to `analytics.child_summary` (issue 15).

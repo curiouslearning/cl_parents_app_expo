@@ -998,6 +998,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         primaryManifestRef.current?.langCode || langCodeFor(primaryLanguageRef.current),
       secondaryLang:
         secondaryManifestRef.current?.langCode || langCodeFor(secondaryLanguageRef.current),
+      tertiaryLang:
+        tertiaryManifestRef.current?.langCode ||
+        langCodeFor(tertiaryManifestRef.current?.displayName ?? null),
       countryCurrent: getDeviceCountryCode(),
       dateOfInstall: dateOfInstallRef.current,
       countryInstalled: countryInstalledRef.current,

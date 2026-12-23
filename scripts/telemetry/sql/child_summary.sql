@@ -30,7 +30,9 @@ SELECT
   SAFE_CAST(JSON_VALUE(data, '$.in_habit') AS BOOL)                AS in_habit,
   SAFE_CAST(JSON_VALUE(data, '$.days_in_habit') AS INT64)          AS days_in_habit,
   SAFE_CAST(JSON_VALUE(data, '$.longest_habit_days') AS INT64)     AS longest_habit_days,
-  SAFE_CAST(JSON_VALUE(data, '$.habit_as_of') AS DATE)             AS habit_as_of
+  SAFE_CAST(JSON_VALUE(data, '$.habit_as_of') AS DATE)             AS habit_as_of,
+  -- Third language on the phone (issue 15), NULL when there is none
+  JSON_VALUE(data, '$.tertiary_lang')                              AS tertiary_lang
 FROM `crparent-cms.firestore_export.summary_data_raw_latest`
 WHERE data IS NOT NULL
   AND JSON_VALUE(data, '$.record_type') = 'child';
