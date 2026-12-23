@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.76 (§15.3: reports cover the third language) · **Last updated:** 2026-12-23
-**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.42 · TESTSPEC v1.82
+**Status:** v2.78 (§4, §7.2, §10.3: a game stops, and its time stops, when the player leaves it) · **Last updated:** 2026-12-23
+**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.47 · TESTSPEC v1.84
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -423,8 +423,11 @@ No `SafeAreaProvider` is mounted in app code; screens call
   open a specific screen.)
 - **`CoachLinkListener`** — coach links (§7D.3).
 - **`ScreenLockGuard`** — when the app returns to `active` after having been
-  `background` or `inactive`, it calls `router.navigate('/')`, so whoever
-  picks the phone up next lands on the profile screen. It does nothing
+  `background` or `inactive`, it calls `router.dismissTo('/')`, so whoever
+  picks the phone up next lands on the profile screen. This closes every
+  screen above it, an open game included; `router.navigate('/')` would put a
+  second profile screen on top and leave the game running underneath. It
+  does nothing
   while the route is `/onboarding`, within 3 seconds of a deep link
   handled by `DeepLinkRouter`, or while `isScreenLockResetHeld()` is true
   (the coach scanner's camera prompt, `lib/screenLockHold.ts`, §7D.3).
@@ -1687,8 +1690,7 @@ mood is in §7A.3. Below Android 10 (API 29) the still picture is shown and
 Rive is not loaded (`osSupportsRive` in `lib/riveSupport.ts`): the 64-bit Rive
 library uses thread-local storage that the older Android linker cannot load,
 and the failed load closes a release build. The screen locks the orientation to portrait each time it
-gains focus, because `ScreenLockGuard` (§4) can bring the user here while a
-landscape game is still mounted underneath.
+gains focus, in case a game left a landscape lock behind.
 
 ### 7.1 Legacy face-data cleanup
 
@@ -1713,8 +1715,8 @@ Nothing is counted before boot hydration has finished.
 |---|---|---|
 | App time | Every second the app is in the foreground, on any screen, onboarding and Settings included | `@curious_reader_total_usage` |
 | App sessions | +1 at launch and at each return to the foreground (ignored within 1.5 s of the previous one) | `@cr_total_sessions_v1`, and `sessions` of today's bucket in `@cr_usage_by_day_v2` |
-| Per-app time | Seconds while a WebView for that app is mounted (`startActivityTimer` on mount, `stopActivityTimer` on unmount). A child's game and a parent app both count here | `@curious_reader_app_usage`; `seconds` of today's bucket in `@cr_usage_by_day_v2`; and the active child's `appUsage`, or the `parent` entry for a parent app, in `@cr_child_stats_v1` |
-| Per-app sessions | +1 each time a WebView for that app mounts | same per-app maps |
+| Per-app time | Seconds while the player screen for that app is in focus and the app is in the foreground (`lib/appPlayClock.ts`). A child's game and a parent app both count here | `@curious_reader_app_usage`; `seconds` of today's bucket in `@cr_usage_by_day_v2`; and, in `@cr_child_stats_v1`, the `appUsage` of the child who opened the game, or the `parent` entry for a parent app |
+| Per-app sessions | +1 each time the player screen for that app is opened | same per-app maps |
 | Child play time | Seconds while the **child area** is in focus: the child home screen (§8) or a WebView that was not opened for the parent | `@cr_child_play_seconds_v1`, `@cr_child_usage_by_day_v1`, and the active child's `playSeconds` and `usageByDay` in `@cr_child_stats_v1` |
 | Child sessions | +1 each time the child area is entered, and at a return to the foreground while it is in focus (ignored within 1.5 s of the previous one) | `@cr_child_sessions_v1`, `@cr_child_usage_by_day_v1`, the active child's `sessions` |
 
@@ -1723,19 +1725,27 @@ which `app/home.tsx` and `app/webview.tsx` call on focus and blur. Leaving
 takes effect after 1 second, and a new focus inside that second cancels it,
 so moving from the child home to a game is one continuous session.
 
+**Who gets per-app time.** `app/webview.tsx` starts the clock on focus
+(`startAppPlay`) and stops it on blur, naming the child it captured when it
+opened (§10.4). Every second goes to that child, even if another child is
+active by the time it is written, so an app never has time without a session
+for the same child.
+
 **When the counters are written**
 
 - **A 10-second interval** runs for as long as the app is open in the
   foreground, whatever screen is showing. Each tick adds the elapsed
-  seconds to app time, to the open WebView's per-app time (when one is
-  mounted) and to child play time (when the child area is in focus),
+  seconds to app time, to the open game's per-app time (when its screen is
+  in focus) and to child play time (when the child area is in focus),
   refreshes the current day key, and checks the ad-conversion milestones
   (§15A).
 - **On going to the background** the same three are flushed, the child
-  clock stops, and a summary flush is requested if none ran in the last 60
+  clock and the per-app clock stop (a tick that still fires adds nothing to
+  them), and a summary flush is requested if none ran in the last 60
   seconds (§15.5). On return, the clocks restart from that moment, so time
   in the background is never counted.
-- **On WebView unmount** the per-app time is flushed.
+- **When the player screen loses focus or closes** the per-app time is
+  flushed and its clock stops.
 
 A chunk of seconds is attributed whole to the local day on which it is
 flushed; with a 10-second tick the error at midnight is at most a few
@@ -1820,7 +1830,7 @@ The child-area timer and entry counter add to the active child's entry
 **and** to the existing device-wide keys in the same write path, so the
 milestones of §15A behave exactly as before. (There are no notifications
 any more; §15B is removed.) Per-app usage is recorded against the
-active child for every child-launched WebView session.
+child who opened the app (§7.2).
 
 **Parent sessions.** An app opened from Parent home's Resources grid is
 launched with route param `audience=parent`. That session belongs to the
@@ -2364,6 +2374,10 @@ happens on web.
   in the screen, so the navigator pops the route. The progress scrape on
   close does not run on that path; the scrape injected after page load
   still does.
+- **Any other way out:** the page exists only while the player screen is in
+  focus. Returning from the background closes the player (§4). If another
+  screen covers it (a deep link to Settings), the WebView is removed, so the
+  game and its sound stop; it loads again when the player is back in focus.
 - There is no `save_pending` message and no "unsaved progress" alert;
   games save their own state.
 
@@ -4316,3 +4330,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-23 — Ashwin Nair — Bump to v2.74: new §7A.5 and storage key `@cr_child_languages_v1` give each child their own playing language (`lib/childLanguages.ts`); §8 brings back the globe on child home, §11.1 sets the language of each child, and §14.1 makes the active slot follow the active child.
 - 2026-12-23 — Ashwin Nair — Bump to v2.75: §15.7 replaces the 1.2.0 exception in `curious-reader-parent` with a full lock: `user_sessions_data`, `summary_data` and `user_profiles` deny every read, write and delete, so no anonymous device can see 1.2.0 data and 1.2.0 stops reporting once the rules are published; §15.0 says the old three are locked (issue 72).
 - 2026-12-23 — Ashwin Nair — Bump to v2.76: §15.3 adds `tertiary_lang` to the `child` record and reports the Feed The Monster level for the third language as for the first two; §15.8 appends `tertiary_lang` to `analytics.child_summary` (issue 15).
+- 2026-12-23 — Ashwin Nair — Bump to v2.78: §4 closes an open game on the return from the background instead of leaving it running under the profile screen, §10.3 removes the page whenever the player is not in focus, and §7.2 and §7A.3 count per-app time only while the game is in focus and the app is in the foreground, always for the child who opened it (`lib/appPlayClock.ts`).

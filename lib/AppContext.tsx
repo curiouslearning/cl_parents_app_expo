@@ -194,6 +194,7 @@ import {
   type InstallReferrerRecord,
 } from './installReferrer';
 import { checkMilestones } from './milestones';
+import { createAppPlayClock, type AppPlay } from './appPlayClock';
 import { initAdTracking } from './adAttribution';
 
 // ─── AsyncStorage keys ────────────────────────────────────────────────────────
@@ -427,10 +428,10 @@ interface AppContextValue {
   totalUsageSeconds: number;
   totalUsageSessions: number;
   appUsageMap: Record<number, AppUsageEntry>;
-  // `forParent`: a parent-targeted app opened from Parent home — its time is
-  // the parent's, never a child's.
-  startActivityTimer: (appId: number, title: string, forParent?: boolean) => void;
-  stopActivityTimer: () => void;
+  /** A game's screen opened: one session for that app. */
+  noteAppOpened: (play: AppPlay) => void;
+  /** A game's screen is in focus; returns the call that stops its clock. */
+  startAppPlay: (play: AppPlay) => () => void;
   // Child-only play tracking (ad-conversion milestones). Called by the child
   // home screen and the game WebView on focus/blur.
   enterChildArea: () => void;
@@ -608,7 +609,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // The language each child plays in (DEVSPEC §7A.5). Null until read.
   const [childLanguages, setChildLanguages] = useState<ChildLanguages>({});
   const childLanguagesRef = useRef<ChildLanguages | null>(null);
-  const activeForParentRef = useRef(false);
   const deviceLongestHabitRef = useRef(0);
   useEffect(() => {
     registerChildFlushHooks({
@@ -653,9 +653,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setupInProgressRef = useRef(false);
   const childLangSlotRef = useRef<ManifestSlotKind>('primary');
   const sessionStartRef = useRef<number>(Date.now());
-  const activeAppIdRef = useRef<number | null>(null);
-  const activeAppTitleRef = useRef<string>('');
-  const activityStartRef = useRef<number | null>(null);
   const hydratedRef = useRef(false);
   const hasCommittedPrimarySelectionRef = useRef(false);
 
@@ -753,51 +750,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [persistTotalUsage]);
 
-  const flushActivityTime = useCallback(() => {
+  // Every write of per-app time comes through here (DEVSPEC §7.2).
+  const recordAppPlay = useCallback((play: AppPlay, elapsed: number, now: number) => {
     if (!hydratedRef.current) return;
-    if (activeAppIdRef.current !== null && activityStartRef.current !== null) {
-      const now = Date.now();
-      const elapsed = Math.floor((now - activityStartRef.current) / 1000);
-      if (elapsed > 0) {
-        const appId = activeAppIdRef.current;
-        const title = activeAppTitleRef.current;
-        setAppUsageMap((prev) => {
-          const existing =
-            prev[appId] || { appId, title, totalSeconds: 0, sessions: 0, lastUsed: 0 };
-          const next = {
-            ...prev,
-            [appId]: {
-              ...existing,
-              title,
-              totalSeconds: existing.totalSeconds + elapsed,
-              lastUsed: now,
-            },
-          };
-          appUsageMapRef.current = next;
-          persistAppUsage(next);
-          return next;
-        });
-        if (activeForParentRef.current) recordParentAppUsage(appId, title, elapsed, 0);
-        else recordChildAppUsage(appId, title, elapsed, 0);
-        // Also bucket the elapsed seconds into today's day total. We attribute
-        // the entire chunk to the current local day; chunks that span midnight
-        // are rare in practice (flushes happen on every backgrounding) and the
-        // small mis-attribution is acceptable.
-        const todayKey = formatLocalDateKey(new Date(now));
-        setUsageByDayMap((prev) => {
-          const bucket = prev[todayKey] ?? { seconds: 0, sessions: 0 };
-          const next = {
-            ...prev,
-            [todayKey]: { ...bucket, seconds: bucket.seconds + elapsed },
-          };
-          usageByDayMapRef.current = next;
-          persistUsageByDay(next);
-          return next;
-        });
-        activityStartRef.current = now;
-      }
-    }
+    const { appId, title } = play;
+    setAppUsageMap((prev) => {
+      const existing =
+        prev[appId] || { appId, title, totalSeconds: 0, sessions: 0, lastUsed: 0 };
+      const next = {
+        ...prev,
+        [appId]: {
+          ...existing,
+          title,
+          totalSeconds: existing.totalSeconds + elapsed,
+          lastUsed: now,
+        },
+      };
+      appUsageMapRef.current = next;
+      persistAppUsage(next);
+      return next;
+    });
+    if (play.forParent) recordParentAppUsage(appId, title, elapsed, 0);
+    else recordChildAppUsage(play.childId, appId, title, elapsed, 0);
+    // Also bucket the elapsed seconds into today's day total. We attribute
+    // the entire chunk to the current local day; chunks that span midnight
+    // are rare in practice (flushes happen on every backgrounding) and the
+    // small mis-attribution is acceptable.
+    const todayKey = formatLocalDateKey(new Date(now));
+    setUsageByDayMap((prev) => {
+      const bucket = prev[todayKey] ?? { seconds: 0, sessions: 0 };
+      const next = {
+        ...prev,
+        [todayKey]: { ...bucket, seconds: bucket.seconds + elapsed },
+      };
+      usageByDayMapRef.current = next;
+      persistUsageByDay(next);
+      return next;
+    });
   }, [persistAppUsage, persistUsageByDay]);
+  const [appPlayClock] = useState(() => createAppPlayClock(recordAppPlay));
 
   // Count one app-level "session": +1 total_usage_sessions and +1 to today's
   // usage_by_date sessions. Called once per launch (after hydration) and on
@@ -1177,9 +1168,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const handleAppState = (nextState: AppStateStatus) => {
       if (nextState === 'active') {
         sessionStartRef.current = Date.now();
-        if (activeAppIdRef.current !== null) {
-          activityStartRef.current = Date.now();
-        }
+        appPlayClock.resume();
         // Foreground = a new app session (debounced inside noteAppSessionStart).
         noteAppSessionStart();
         // If the app foregrounds while a child screen is focused, resume the
@@ -1197,7 +1186,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         void drainOutbox();
       } else if (nextState === 'background' || nextState === 'inactive') {
         flushTotalTime();
-        flushActivityTime();
+        appPlayClock.pause();
         // Stop the child play clock while backgrounded (the screen stays
         // focused, so childActiveRef stays true and resumes on 'active').
         flushChildPlayTime();
@@ -1210,10 +1199,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const sub = AppState.addEventListener('change', handleAppState);
     return () => {
       flushTotalTime();
-      flushActivityTime();
+      appPlayClock.flush();
       sub.remove();
     };
-  }, [flushTotalTime, flushActivityTime, flushChildPlayTime, noteAppSessionStart, noteChildSessionStart, buildProfileContext]);
+  }, [flushTotalTime, appPlayClock, flushChildPlayTime, noteAppSessionStart, noteChildSessionStart, buildProfileContext]);
 
   // Periodic container-usage flush (~15 min) while foregrounded. These are
   // cumulative running totals flushed with `replace`, so an occasional cadence
@@ -1302,7 +1291,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const interval = setInterval(() => {
       flushTotalTime();
-      flushActivityTime();
+      appPlayClock.flush();
       // Cheap day-rollover detection: this is the only thing that keeps the
       // weekly chart fresh when the app is open across local midnight.
       const todayKey = formatLocalDateKey(new Date());
@@ -1322,19 +1311,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     }, 10000);
     return () => clearInterval(interval);
-  }, [flushTotalTime, flushActivityTime, flushChildPlayTime]);
+  }, [flushTotalTime, appPlayClock, flushChildPlayTime]);
 
-  const startActivityTimer = useCallback(
-    (appId: number, title: string, forParent = false) => {
+  const noteAppOpened = useCallback(
+    ({ appId, title, forParent, childId }: AppPlay) => {
       // First-ever game open crosses the begin_play ad-conversion milestone
       // (fires once per install; subsequent calls are no-ops). A parent
       // opening a parent app is not child play.
       if (!forParent) void checkMilestones({ gameOpened: true });
-      flushActivityTime();
-      activeForParentRef.current = forParent;
-      activeAppIdRef.current = appId;
-      activeAppTitleRef.current = title;
-      activityStartRef.current = Date.now();
       // Opening a game counts as one game-level session for that app.
       setAppUsageMap((prev) => {
         const existing =
@@ -1353,17 +1337,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return next;
       });
       if (forParent) recordParentAppUsage(appId, title, 0, 1);
-      else recordChildAppUsage(appId, title, 0, 1);
+      else recordChildAppUsage(childId, appId, title, 0, 1);
     },
-    [flushActivityTime, persistAppUsage],
+    [persistAppUsage],
   );
-
-  const stopActivityTimer = useCallback(() => {
-    flushActivityTime();
-    activeAppIdRef.current = null;
-    activeAppTitleRef.current = '';
-    activityStartRef.current = null;
-  }, [flushActivityTime]);
 
   const setDataSyncDebug = useCallback((enabled: boolean) => {
     setDataSyncDebugState(enabled);
@@ -4214,8 +4191,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       totalUsageSeconds,
       totalUsageSessions,
       appUsageMap,
-      startActivityTimer,
-      stopActivityTimer,
+      noteAppOpened,
+      startAppPlay: appPlayClock.start,
       enterChildArea,
       exitChildArea,
       weekTotalSeconds,
@@ -4309,8 +4286,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       totalUsageSeconds,
       totalUsageSessions,
       appUsageMap,
-      startActivityTimer,
-      stopActivityTimer,
+      noteAppOpened,
+      appPlayClock,
       enterChildArea,
       exitChildArea,
       weekTotalSeconds,
