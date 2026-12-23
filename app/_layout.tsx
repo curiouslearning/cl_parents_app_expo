@@ -91,7 +91,7 @@ function ScreenLockGuard() {
   const wasInBackgroundRef = useRef(false);
   // Mirror the onboarding-route flag for the AppState listener. While
   // onboarding is in progress we must NOT reset to the profile picker on
-  // foreground (DEVSPEC §4): navigate('/') would remount the onboarding
+  // foreground (DEVSPEC §4): the reset would close the onboarding
   // screen and lose the user's place.
   const onOnboardingRef = useRef(segments[0] === 'onboarding');
   useEffect(() => {
@@ -113,7 +113,9 @@ function ScreenLockGuard() {
         // A permission dialog the app itself opened (the coach scanner's
         // camera prompt) is not the phone being locked.
         if (isScreenLockResetHeld()) return;
-        router.navigate('/');
+        // dismissTo, not navigate: navigate would put the profile screen on
+        // top and leave the game running underneath (DEVSPEC §4).
+        router.dismissTo('/');
       }
     };
 

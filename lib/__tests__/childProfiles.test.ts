@@ -289,6 +289,28 @@ describe('store: migration of the pre-R-22 implicit child', () => {
     const stats = JSON.parse(await AsyncStorage.getItem(CHILD_STATS_KEY));
     expect(stats[added.child.id].playSeconds).toBe(60); // kept after removal
   });
+
+  it('a game keeps counting for the child who opened it after another child is chosen', async () => {
+    const mod = require('../childProfiles') as typeof import('../childProfiles');
+    const first = (await mod.loadChildState()).children[0].id;
+    await mod.setChildAvatar(first, 'a01');
+    const added = await mod.addChild('a02');
+    if (!added.ok) throw new Error('add');
+
+    mod.recordChildAppUsage(first, 7, 'FTM', 0, 1);
+    await mod.setActiveChild(added.child.id);
+    mod.recordChildAppUsage(first, 7, 'FTM', 640, 0);
+    let stats = mod.getChildState()!.stats;
+    expect(stats[first].appUsage[7]).toMatchObject({ totalSeconds: 640, sessions: 1 });
+    expect(stats[added.child.id]?.appUsage[7]).toBeUndefined();
+
+    mod.recordParentAppUsage(9, 'Parent app', 30, 1);
+    mod.recordChildAppUsage(null, 8, 'Book', 5, 1); // no opener known: the active child
+    stats = mod.getChildState()!.stats;
+    expect(stats[mod.PARENT_STATS_ID].appUsage[9].totalSeconds).toBe(30);
+    expect(stats[added.child.id].appUsage[8].totalSeconds).toBe(5);
+    expect(stats[added.child.id].appUsage[9]).toBeUndefined();
+  });
 });
 
 // Found by installing a new build over the v1.2.0 code on a phone: the
