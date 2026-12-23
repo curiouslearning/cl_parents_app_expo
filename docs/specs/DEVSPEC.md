@@ -1,6 +1,6 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.72 (the Region comes from the phone language before the Xiaomi region setting) · **Last updated:** 2026-12-22
+**Status:** v2.74 (§7A.5: each child has their own playing language) · **Last updated:** 2026-12-23
 **Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.42 · TESTSPEC v1.74
 
 This document is the source of truth for **what the system does and how it
@@ -24,7 +24,7 @@ the TESTSPEC.
 | Bundle ID | `org.curiouslearningparent.app` (iOS + Android) |
 | App version | `2.0.0`, Android `versionCode` 6, iOS `buildNumber` `"1"`, set in `app.json` (`appVersionSource: local` in `eas.json`). The released Play version is 1.2.0 (versionCode 5); each Play upload needs a higher `versionCode`, and each App Store Connect upload a higher `buildNumber`. The version is sent on every record as `metadata.container_app_version` (§15.3) and reaches `analytics.device_summary.app_version` |
 | Deep-link scheme | `curiouslearningparent` |
-| Minimum Android API | 24 (Nougat). Nothing in the app needs a higher level |
+| Supported Android versions | Android 7 (API 24) and newer, with no upper limit: no `maxSdkVersion` is set, so the app installs on the latest Android. Set in `app.json` through `expo-build-properties`: `minSdkVersion` 24 (the lowest Expo SDK 58 supports), `compileSdkVersion` 37 (Android 17) with `buildToolsVersion` `"37.0.0"`, and `targetSdkVersion` 36, the level Expo SDK 58 supports and Google Play requires for updates since 2026-08-31. The target is not a maximum: Android 17 runs the app with Android 16 behaviour. Raising the target to 37 turns on Android 17 behaviour changes (the portrait lock is ignored on screens 600 dp and wider; local network access needs a permission), so it needs its own device pass. `androidVersionRange.test.ts` guards these values. The games and books run in the phone's WebView, which is updated separately from Android: on the WebView 52 of an un-updated Android 7 image neither engine starts (§10.25 of the TESTSPEC) |
 | App name / orientation | `app.json`: name "Curious Learning Parent", slug `curious-reader`, portrait, new architecture on, typed routes on. The WebView player changes orientation per title (§10.2) |
 | iOS | Same codebase and bundle ID; built with EAS (`production` profile) and sent to TestFlight with `npm run eas:ios:submit` (`docs/ios-build.md`). `app.json` sets `ios.buildNumber`, `ios.googleServicesFile` (`./GoogleService-Info.plist`, §15.9), `infoPlist.ITSAppUsesNonExemptEncryption: false` (HTTPS and iOS-provided encryption only) and `infoPlist.SKAdNetworkItems` (§15A.3); `expo-build-properties` sets static frameworks; the camera text comes from the `expo-camera` plugin. No preloaded content (§12) and no `InstalledApp` module (§16) on iOS. No universal links: the `/coach` https link opens the app on Android only (§7D.6) |
 | Android permissions | Camera (through the `expo-camera` plugin, `recordAudioAndroid: false`). `app.json` blocks `AD_ID`, `RECORD_AUDIO` and the three `ACCESS_ADSERVICES_*` permissions. One intent filter: `https://crparentcontent.curiouslearning.net/coach…` (§7D.6) |
@@ -249,6 +249,7 @@ The code never reads or writes the first three names without the
 |-----|-------|------------|---------|---------|
 | `@cr_children_v1` | JSON `{version: 1, children: ChildProfile[]}`, `ChildProfile = {id, avatarId, createdAt, name?, removedAt?, removedFlushed?}` | `lib/childProfiles.ts` | boot; profile screen, parent home, Settings, summary flush, visit code (all through `AppContext`) | The child profiles in creation order, removed ones included |
 | `@cr_child_stats_v1` | JSON `Record<childId or 'parent', {playSeconds, sessions, usageByDay, appUsage, dailyEmitted?, longestHabitDays?}>`; `usageByDay` is `Record<YYYY-MM-DD, {seconds, sessions}>`, `appUsage` is `Record<appId, {appId, title, totalSeconds, sessions, lastUsed}>` | `lib/childProfiles.ts` (child-area timer and entry, WebView sessions, habit, daily-usage emit) | parent home, profile-screen mood (two to four children), Settings (removed children), summary flush, visit code | Per-child totals. The `parent` entry holds per-app time of parent-app sessions (§7A.3) |
+| `@cr_child_languages_v1` | JSON `Record<childId, {manifestId, source, displayName}>` | `lib/childLanguages.ts`: the child's globe, Settings, and once at the first start with per-child languages | boot; child home, Settings | The language each child plays in (§7A.5). A child with no entry plays in the first language |
 | `@cr_child_id_v1` | string (UUID v4) | `lib/crEvents/deviceState.ts` `getOrCreateChildId`: created once, then **rewritten every time the active child changes** (`setActiveChildId`) | ingest stamps, summary flush, `lib/childProfiles.ts` at load | The **active** child's id. Before child profiles existed it was the one child's id, which is why profile #1 keeps it. See "Once-only ids" below |
 | `@cr_child_avatar_v1` | string (avatar id, e.g. `a03`) | `AppContext.setChildAvatar` (onboarding's avatar screen) | boot, child-profile migration | Avatar chosen in onboarding. Since child profiles, each profile's `avatarId` is the value the screens use |
 | `@ftm_progress_<childId>_<lang>` | JSON `{maxLevel, levelCount}` | `lib/ftmProgress.ts` `saveFtmProgress`, from the WebView scrape (§10.4) | parent home, summary flush, visit code | One child's Feed the Monster progress in one language (`<lang>` is the game's `cr_lang`) |
@@ -1682,7 +1683,10 @@ loading has finished and the install is onboarded. It shows the title
 
 The avatars are animated (`components/AnimatedAvatar.tsx`, Rive) and are
 remounted each time the screen regains focus so the mood animation plays;
-mood is in §7A.3. The screen locks the orientation to portrait each time it
+mood is in §7A.3. Below Android 10 (API 29) the still picture is shown and
+Rive is not loaded (`osSupportsRive` in `lib/riveSupport.ts`): the 64-bit Rive
+library uses thread-local storage that the older Android linker cannot load,
+and the failed load closes a release build. The screen locks the orientation to portrait each time it
 gains focus, because `ScreenLockGuard` (§4) can bring the user here while a
 landscape game is still mounted underneath.
 
@@ -1810,7 +1814,7 @@ under the saved child id.
 
 | Per child (`@cr_child_stats_v1`, keyed by child id) | Per device (unchanged keys) |
 |---|---|
-| child play seconds and sessions, child daily map, per-app usage, FTM progress, avatar, avatar mood | container totals, install record inputs, the device-wide child totals (sum over children) that feed milestones (§15A) and the per-phone habit (§7B), manifest slots, downloaded content, onboarding state, the Reading Coach |
+| child play seconds and sessions, child daily map, per-app usage, FTM progress, avatar, avatar mood, and the language played in (`@cr_child_languages_v1`, §7A.5) | container totals, install record inputs, the device-wide child totals (sum over children) that feed milestones (§15A) and the per-phone habit (§7B), manifest slots, downloaded content, onboarding state, the Reading Coach |
 
 The child-area timer and entry counter add to the active child's entry
 **and** to the existing device-wide keys in the same write path, so the
@@ -1867,6 +1871,32 @@ Surfaces (UISPEC S2.1, S5.1, S6.2): Parent home shows the selected child's name
 or default above This week with a pencil that opens a small editor; the
 profile screen shows a name only when one is set; Settings lists children by
 name.
+
+### 7A.5 The language a child plays in (R-22)
+
+The parent chooses up to three languages for the phone (§14.1); each child
+plays in one of them. `lib/childLanguages.ts` holds the rules and the store
+(`@cr_child_languages_v1`).
+
+- A choice names the language, `{manifestId, source, displayName}`, not its
+  slot, because a language can move to another slot when the parent saves
+  the Languages sheet.
+- `slotForChildLanguage(choice, slots)` finds the slot: same manifest and
+  bucket, then same manifest, then same display name, otherwise `primary`.
+  So a new child, and a child whose language was removed, plays in the first
+  language. A removed language's choice is kept: if the parent adds that
+  language again, the child returns to it.
+- `AppContext.setChildLanguageSlot(childId, slot)` saves the choice. It is
+  called by the globe on child home (§8) and by Settings (§11.1). For the
+  active child it also changes the active slot at once.
+- The active slot always follows the active child: at boot, when another
+  child is opened, when a child is removed, and when a slot replacement
+  commits (§14.2). The slot snapshot's `childSlot` still records it, in its
+  old form.
+- **First start with per-child languages** (no `@cr_child_languages_v1`):
+  every live child keeps the one language the phone was set to
+  (`seedChildLanguages`).
+- The choice stays on the phone; reporting fields are unchanged.
 
 ## 7B. Habit tracking (R-23)
 
@@ -2123,16 +2153,18 @@ emitted when an update is drafted; the app cannot tell whether it was sent.
 
 `app/home.tsx` (UISPEC S3). From context it uses `filteredApps` (the apps of
 the active language slot), `selectedLanguage`, `selectedLanguageSlot`,
-`primaryLanguage`, `secondaryLanguage`, `locallyAvailableAppIds`,
+`primaryLanguage`, `secondaryLanguage`, `tertiaryLanguage`,
+`setChildLanguageSlot`, `locallyAvailableAppIds`, `activeChildId`,
 `childAvatarId`, `isLoading`, `error`, `isOfflineFallback`, `refresh`,
 `markAppCached`, and `enterChildArea` / `exitChildArea`. Focus on this
 screen enters the child area and blur leaves it (§7.2).
 
 - **Header:** a back arrow (`router.back()`), the active child's avatar
   (§7A; a book icon on a gradient when the child has none), the title
-  "Curious Reader" with the active language name under it. There is no
-  language switch here (or on Parent home): only the parent changes the
-  active slot, under "Your child plays in" in Settings (§11.1).
+  "Curious Reader" with the active language name under it. With
+  two or three languages chosen, a globe button opens the "Change language"
+  popup (UISPEC S3.1); a choice calls `setChildLanguageSlot(activeChildId,
+  slot)` (§7A.5). Parent home has no language switch.
 - **Offline banner:** when `isOfflineFallback` is true **and** Server-Free
   Mode is not in effect, a banner reads "No internet. Games and books still
   work." with a refresh icon. A build with a baked first language that is
@@ -2410,9 +2442,10 @@ pre-loaded choice **and** the Primary selection is not a pre-loaded one.
   failure that slot keeps its old selection; "Try again" recomputes the
   plan from the current slots, so finished changes are not repeated.
 - **Your child plays in** (`settings.childLanguage`), shown when two or
-  three slots are set: one radio row per set slot (test IDs
-  `child-language-<kind>`). A tap calls `setSelectedLanguageSlot(kind)`;
-  nothing downloads. This is the only language switch in the app.
+  three slots are set: for each live child, one radio button per set slot
+  (test IDs `child-language-<n>-<kind>`), with the child's avatar and name
+  above when there are two or more children. A tap calls
+  `setChildLanguageSlot(childId, kind)` (§7A.5); nothing downloads.
 - Both are disabled while a change is running. The global `OfflineSetup`
   modal shows the progress, with a Stop button that cancels the change.
 
@@ -2791,8 +2824,8 @@ time.
 
 Settings shows one Languages row and sheet for all three slots (§11.1);
 `planLanguageSave` turns the ticked list into slot changes, so a removed
-language's later slots move up. The active slot is chosen only under
-"Your child plays in" in Settings. Every slot's apps
+language's later slots move up. The active slot follows the active
+child's language (§7A.5). Every slot's apps
 count as selected content for refresh, backfill and cleanup (a file shared
 by two slots is kept). Usage reporting fields are unchanged and do not
 name the Tertiary language. Only a Save that removes a language asks
@@ -4277,3 +4310,5 @@ retranslated from `en.json` before the next study build.
 - 2026-12-21 — Ashwin Nair — Bump to v2.70: §5, §5.1 and §5.4 make the language screen a tick list for up to three languages with Continue and no download question online (`lib/languageChoices.ts`); §6A.3 drops the per-slot filtering; §7D.6 ticks the referrer language; §8 and §9 remove the home-screen language switch; §11.1 and §14.1 replace the three slot rows with one Languages sheet saved through `planLanguageSave` and a "Your child plays in" choice; §6.5 copies an engine core already on the phone from another language instead of downloading it again.
 - 2026-12-21 — Ashwin Nair — Bump to v2.71: §6A.1 lets a Region the parent chose (not a factory `US`/`GB` or a language's home country) decide the country before the time zone (`isChosenLocaleRegion`); §5 and §11.1 add `languageInstallStep` so the download screen reads "Language 2 of 3: Zulu" and the count "Games and books: x of n"; §11.1 lists the chosen languages first in the Settings sheet under "Your languages" (`pinnedFirst`).
 - 2026-12-22 — Ashwin Nair — Bump to v2.72: §6A.1 reads the first locale's Region from its language tag (`en-ZA` → ZA), then `languageRegionCode`, then `regionCode` (`localeRegionOf`), because on Xiaomi phones `regionCode` is the MIUI region setting and kept English (South Africa) on an India-region phone suggesting Indian languages.
+- 2026-12-22 — Ashwin Nair — Bump to v2.73: §1 replaces "Minimum Android API" with "Supported Android versions": minimum 24, compile 37 and target 36 are now set in `app.json`, with no maximum; §7 shows the still avatar picture and does not load Rive below Android 10, where it crashed the app (issue 17).
+- 2026-12-23 — Ashwin Nair — Bump to v2.74: new §7A.5 and storage key `@cr_child_languages_v1` give each child their own playing language (`lib/childLanguages.ts`); §8 brings back the globe on child home, §11.1 sets the language of each child, and §14.1 makes the active slot follow the active child.
