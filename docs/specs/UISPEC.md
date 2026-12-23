@@ -1,6 +1,6 @@
 # UISPEC — Curious Reader
 
-**Status:** v1.45 (S0.4 names each language being installed; S1.1 lists the chosen languages first in Settings and reads the country from a Region the parent chose) · **Last updated:** 2026-12-21
+**Status:** v1.46 (S3.1: the child's globe button is back; S6.1: the parent sets the language of each child) · **Last updated:** 2026-12-23
 **Trace targets:** PRD v1.43 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.69 (§3–§15B)
 
 This document defines every user-facing surface — every screen, every
@@ -475,7 +475,7 @@ Scenario: Names appear only when set
 
 | Element | Details |
 |---------|---------|
-| Header | Back arrow (`arrow-back`; goes back one screen). Then the **avatar of the child who is playing** (static picture, 52 dp), so it is clear which profile is in use; when the active child has no avatar, a white book icon on a CL Pink square. Then the title "Curious Reader" with the active language's name beneath it. There is no language button: only the parent changes the child's language, in Settings (S6.1). |
+| Header | Back arrow (`arrow-back`; goes back one screen). Then the **avatar of the child who is playing** (static picture, 52 dp), so it is clear which profile is in use; when the active child has no avatar, a white book icon on a CL Pink square. Then the title "Curious Reader" with the active language's name beneath it. At the right, only when two or three languages are chosen, a round 40 dp globe button (S3.1). |
 | Offline banner | Under the header while the manifest comes from the offline fallback and Server-Free Mode is off: a CL Yellow strip with a `cloud-offline-outline` icon, "No internet. Games and books still work." and a refresh icon that re-fetches. |
 | Body | `FlatList` of `AppCard`, 3 columns, each card a third of the width with 8 dp padding, 12 dp side padding. Lists the active language's games and books that are not parent-only (`user_type !== 'parent'`); FTM games and CRWP books appear together. Pull down to refresh. |
 | AppCard (`components/AppCard.tsx`) | An 88 × 88 dp icon and **no title**. The icon is the installed icon file; when none is installed, the app icon. A round dark badge with a `wifi-outline` icon at bottom right when the app is not in `locallyAvailableAppIds`. A small "DEV" tag at bottom left on development content. The accessibility label is the title. |
@@ -486,17 +486,34 @@ Scenario: Names appear only when set
 Opening this screen starts a child session, and time on it counts toward
 the play milestones (DEVSPEC §15A).
 
-### S3.1 Which language the child plays in
+### S3.1 Change language popup
 
-The child cannot change the language. Child home always shows the
-language the parent picked under "Your child plays in" in Settings
-(S6.1). (The globe button and "Change language" popup are gone.)
+Each child plays in one of the languages the parent chose (DEVSPEC §7A.5).
+The globe button in the header opens a centred card titled **"Change
+language"** (`home.switchLanguage`) with one row per chosen language, two or
+three. The language in use has a CL Pink border, the pale pink wash and a
+`checkmark-circle`. Tapping a row switches this child's language and closes
+the popup; tapping outside closes it. Nothing downloads, and the other
+children keep their own language. The parent can change the same choice in
+Settings (S6.1). Test IDs: `lang-switch-button`, `language-slot-<slot>`.
 
 ```gherkin
-Scenario: The child has no language button
-  Given the parent chose three languages
+Scenario: The child switches language
+  Given the parent chose English, Tamil and Telugu
+  When the child taps the globe and then Tamil
+  Then child home shows Tamil games and books
+  And the header names Tamil
+
+Scenario: Each child keeps their own language
+  Given Child 1 plays in Tamil and Child 2 plays in Telugu
+  When Child 1 is opened from the profile screen
+  Then child home shows Tamil
+  When Child 2 is opened from the profile screen
+  Then child home shows Telugu
+
+Scenario: The globe is hidden with one language
+  Given the parent chose one language
   Then child home shows no globe button
-  And its header names the language chosen under "Your child plays in"
 
 Scenario: Cached vs uncached badge
   Given an app is listed but not in locallyAvailableAppIds
@@ -586,7 +603,7 @@ Top-to-bottom scrollable.
 | Section | Contents |
 |---------|----------|
 | Header | Back chevron (`chevron-back`; opens profile selection `/`), a small teal `person` icon with "Parent", gear icon → `/settings`. |
-| For parents | Section title "For parents" and a wrapping row of the active language's games and books with `user_type` `parent` or `both`: an 80 dp icon with the title beneath (two lines at most), a round dark `cloud-download-outline` badge at bottom right when not on the phone, and the "DEV" tag on development content. Hidden if there are none. There is no language pill; the language is changed in Settings (S6.1). |
+| For parents | Section title "For parents" and a wrapping row of the active language's games and books with `user_type` `parent` or `both`: an 80 dp icon with the title beneath (two lines at most), a round dark `cloud-download-outline` badge at bottom right when not on the phone, and the "DEV" tag on development content. Hidden if there are none. The active language is the one the last child to play uses. There is no language pill here; the parent changes a child's language in Settings (S6.1). |
 | Child row | Avatars, and the plus button (S5.1). |
 | Child name | The selected child's name with its pencil (S5.1). |
 | Child card | **One card** for the selected child (S5.2): This week, then Reading progress. |
@@ -804,11 +821,14 @@ and the current first language is not a pre-loaded one.
   "Languages", with "Choose up to 3." under it, a back arrow, the chosen
   languages ticked in slot order, and **"Save"** at the bottom.
 - Caption **"Your child plays in"**, shown when two or three languages are
-  chosen, above one radio row per chosen language (test IDs
-  `child-language-primary`, `-secondary`, `-tertiary`). The active one has
-  a filled radio, a CL Pink border and the pale pink wash. A tap makes it
-  the language of child home and Parent home at once, with no download
-  and no question. This is the only place the language is switched.
+  chosen. For each child, in the order of the profile screen: the child's
+  picture and name (or "Child N"), left out when there is only one child,
+  then one radio button per chosen language, side by side and wrapping
+  (test IDs `child-language-<n>-primary`, `-secondary`, `-tertiary`, `<n>`
+  counted from 0). The language in use has a filled radio, a CL Pink border
+  and the pale pink wash. A tap changes that child's language at once, with
+  no download and no question. The child can change it too (S3.1), and
+  both places always show the same choice.
 - Both are disabled while a change is running.
 
 **What "Save" leads to** (`planLanguageSave`, `lib/languageChoices.ts`):
@@ -836,12 +856,18 @@ out the remaining changes again from the current slots) and **"OK"**.
 Scenario: Settings lists all chosen languages in one row
   Given Indian English, Hindi and Kannada were chosen in onboarding
   Then the Languages row reads "Indian English, Hindi, Kannada"
-  And "Your child plays in" lists the three with Indian English selected
+  And "Your child plays in" lists the three for each child, with Indian English selected
 
-Scenario: The parent switches the child's language
-  When the parent taps Hindi under "Your child plays in"
-  Then Hindi is selected
-  And child home shows Hindi games and books
+Scenario: The parent changes one child's language
+  Given two children who both play in Indian English
+  When the parent taps Hindi for Child 2 under "Your child plays in"
+  Then Hindi is selected for Child 2 and Indian English stays selected for Child 1
+  And child home shows Hindi games and books for Child 2
+
+Scenario: A child's language is removed
+  Given Child 2 plays in Hindi
+  When the parent removes Hindi
+  Then Child 2 plays in the first language
 
 Scenario: Replacing a language asks only because one is removed
   Given Indian English, Hindi and Kannada are chosen
@@ -1403,7 +1429,8 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 | Floating Back button (WebView) | The orientation has been applied |
 | WebView missing-assets alert | **Block Outside Traffic** on AND a game file failed AND not yet shown this session |
 | "For parents" section | The active language has a game or book with `user_type` `parent` or `both` |
-| Settings › "Your child plays in" | Two or three languages are chosen |
+| Settings › "Your child plays in" | Two or three languages are chosen; a child's picture and name above their buttons only with two or more children |
+| Globe button on child home (S3.1) | Two or three languages are chosen |
 | Plus button in the Parent home child row (S5.1) | Fewer than four live children |
 | This week "Details" / "Hide" | The selected child has any recorded time |
 | Second language's Letters and Books rows | `secondaryLanguage !== null` |
@@ -1478,3 +1505,4 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 - 2026-12-21 — Ashwin Nair — Bump to v1.43: S1 adds the `?manifests=` link that installs up to three languages without the language screen, and the offline pause now reads "Please connect to the internet", adds "We will carry on when you are connected." and goes by itself when the internet returns; S1.1 states the shortlist order (phone language, then region or country); S3.1, S5, S6.1, S8.8 and S9 add the third language (issues 52–57).
 - 2026-12-21 — Ashwin Nair — Bump to v1.44: S1.1 becomes one tick list for up to three languages with Continue (onboarding) or Save (Settings) and no download question when online; S6.1 replaces the First, Second and Third language rows with one Languages row and a "Your child plays in" choice; S3, S3.1 and S5 drop the globe button, the Change language popup and the language pill, so only the parent switches language.
 - 2026-12-21 — Ashwin Nair — Bump to v1.45: S0.4 adds the line "Language <x> of <n>: <name>" while languages install (onboarding, `?manifests=` link and Settings Save) and labels the count "Games and books: <x> of <n>"; S1.1 lists the chosen languages first in the Settings sheet under "Your languages" and reads the country from a Region the parent chose before the time zone.
+- 2026-12-23 — Ashwin Nair — Bump to v1.46: S3 and S3.1 bring back the globe button and the "Change language" popup, listing up to three languages and changing only that child's language; S6.1 "Your child plays in" shows one set of language buttons per child; S9 rows updated.

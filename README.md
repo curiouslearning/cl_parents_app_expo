@@ -65,8 +65,8 @@ an environment variable (see "Builds").
 
 ### Android SDK and phone
 
-1. In Android Studio's SDK Manager install Android SDK Platform 36,
-   Build-Tools 36.0.0, NDK 27.1.12297006, CMake and Platform-Tools.
+1. In Android Studio's SDK Manager install Android SDK Platform 37,
+   Build-Tools 37.0.0, NDK 27.1.12297006, CMake and Platform-Tools.
 2. Set `ANDROID_HOME` to the SDK folder (shown in the SDK Manager; on Windows
    usually `%LOCALAPPDATA%\Android\Sdk`) and add its `platform-tools` folder
    to `PATH`. Open a new terminal (and restart your editor) afterwards.
@@ -100,6 +100,8 @@ an environment variable (see "Builds").
 | Typecheck | `npm run typecheck` |
 | Lint | `npm run lint` |
 | Preview in Expo Go (reduced features) | `npm run go` |
+| Start Metro against the live content server | `npm run expo:dev:local` (LAN), `npm run expo:dev:device` (USB phone, after `adb reverse tcp:8081 tcp:8081`) |
+| Start Metro against a content server on this computer, port 5000 | `npm run expo:dev:device:server`, or `npm run expo:dev:device:server:isolated` to take all content from it |
 | Build a debug app, install it on a USB phone and start Metro | `npm run android` |
 | Start Metro again for the debug app already on the phone | `npm run dev` (or `npm start`) |
 | Build a release APK and install it on a USB phone | `npm run android:release` |

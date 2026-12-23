@@ -11,6 +11,10 @@
   "scripts": {
     "postinstall": "patch-package",
     "eas-build-pre-install": "node scripts/eas-build-pre-install.mjs",
+    "expo:dev:local": "node scripts/expo-env.mjs preview start --lan",
+    "expo:dev:device": "node scripts/expo-env.mjs preview REACT_NATIVE_PACKAGER_HOSTNAME=127.0.0.1 start --offline",
+    "expo:dev:device:server": "node scripts/expo-env.mjs preview REACT_NATIVE_PACKAGER_HOSTNAME=127.0.0.1 EXPO_PUBLIC_DOMAIN=http://127.0.0.1:5000 start --offline",
+    "expo:dev:device:server:isolated": "node scripts/expo-env.mjs preview REACT_NATIVE_PACKAGER_HOSTNAME=127.0.0.1 EXPO_PUBLIC_DOMAIN=http://127.0.0.1:5000 EXPO_PUBLIC_CMS_BUCKET_BASE_URL=http://127.0.0.1:5000/ EXPO_PUBLIC_PUBLIC_BUCKET_BASE_URL=http://127.0.0.1:5000/public-content/ start --offline",
     "start": "node scripts/expo-env.mjs preview start",
     "test": "npm run test:client",
     "test:client": "npm run verify:install && scripts/ensure-node.sh -- node ./node_modules/jest/bin/jest.js --config jest.config.js --runInBand",
