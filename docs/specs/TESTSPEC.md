@@ -2541,7 +2541,12 @@ release build and a temporary log line for every per-app write.
 - [ ] A parent app from Resources: its time and session go to the parent
       after the same steps (covered by §3.21 and §3.37 only; the language on
       the emulator had no parent app).
-- [ ] The same steps on a phone, listening for sound after the return.
+- [x] The same steps on a phone, checking for sound after the return. Passed
+      2026-12-23 on a Redmi (Android 16): in `summary_v2` the second child got
+      only the time on their own home screen and nothing for the game, the
+      first child got the 19 seconds they had the game open and one session.
+      Android listed the app's sound as playing in the game and stopped after
+      the return, and Back did not reopen the game.
 
 ## 11. Validation criteria
 
@@ -2685,4 +2690,4 @@ the change log of every doc they touch.
 - 2026-12-23 — Ashwin Nair — Bump to v1.81: §10.8 replaces the "Published app unaffected" check with the emulator check of the full lock on the 1.2.0 collections (run and passed) and an open check for after the rules are published; trace target DEVSPEC v2.75 (issue 72).
 - 2026-12-23 — Ashwin Nair — Bump to v1.82: §3.21 adds two `emitChildren.test.ts` tests for the third language in reports and §10.8 an open phone check; §11 counts 57 suites and 576 tests; trace target DEVSPEC v2.76 (issue 15).
 - 2026-12-23 — Ashwin Nair — Bump to v1.83: §3.21 and the `ftmProgress.test.ts` entry cover a level completed just before the child leaves a game, §10.8 adds its phone check, run and passed for Home and for Back, and records the third-language check as passed; §11 counts 583 tests (issue 83).
-- 2026-12-23 — Ashwin Nair — Bump to v1.84: new §3.37 for `appPlayClock.test.ts` (7 tests), §3.21 adds a `childProfiles.test.ts` test for time after another child is chosen, and new §10.27 records the emulator check; §11 counts 58 suites and 591 tests; trace targets DEVSPEC v2.78 and UISPEC v1.47.
+- 2026-12-23 — Ashwin Nair — Bump to v1.84: new §3.37 for `appPlayClock.test.ts` (7 tests), §3.21 adds a `childProfiles.test.ts` test for time after another child is chosen, and new §10.27 records the emulator and phone checks; §11 counts 58 suites and 591 tests; trace targets DEVSPEC v2.78 and UISPEC v1.47.
