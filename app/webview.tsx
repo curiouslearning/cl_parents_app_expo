@@ -27,6 +27,7 @@ import {
   type ContentScope,
 } from '@/lib/offlineGames';
 import { saveFtmProgress, buildFtmProgressScript, ftmLevelsCompleted } from '@/lib/ftmProgress';
+import { markSummaryDue } from '@/lib/crEvents';
 import { appLog } from '@/lib/appLog';
 import { withChildLaunchParams, type ChildLaunch } from '@/lib/childLaunch';
 import { PARENT_AUDIENCE_ID, setParentSessionActive } from '@/lib/crEvents/deviceState';
@@ -602,12 +603,14 @@ true;`.trim();
       } else if (msg.type === 'ftm_progress' && msg.lang) {
         // A parent's own play never becomes a child's progress or a milestone.
         if (forParent) return;
-        await saveFtmProgress(
+        const newLevel = await saveFtmProgress(
           msg.lang,
           msg.maxLevel ?? 0,
           msg.levelCount ?? 0,
           childLaunchRef.current?.childId,
         );
+        // Send it when the child leaves, even right after another report.
+        if (newLevel) markSummaryDue();
         // FTM level milestones for ad-conversion tracking (fire once per
         // install; the engine dedups internally). FTM's levelNumber is
         // 0-indexed, so convert to a 1-based "levels completed" count.

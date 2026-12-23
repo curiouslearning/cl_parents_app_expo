@@ -1742,7 +1742,8 @@ for the same child.
 - **On going to the background** the same three are flushed, the child
   clock and the per-app clock stop (a tick that still fires adds nothing to
   them), and a summary flush is requested if none ran in the last 60
-  seconds (§15.5). On return, the clocks restart from that moment, so time
+  seconds or a Feed The Monster level was completed since the last one
+  (§15.5). On return, the clocks restart from that moment, so time
   in the background is never counted.
 - **When the player screen loses focus or closes** the per-app time is
   flushed and its clock stops.
@@ -2372,8 +2373,9 @@ happens on web.
   `router.back()` at once. There is no confirmation.
 - **Hardware back (Android)** is not intercepted: there is no `BackHandler`
   in the screen, so the navigator pops the route. The progress scrape on
-  close does not run on that path; the scrape injected after page load
-  still does.
+  close does not run on that path, nor when the child goes to the phone's
+  home screen; the watch on the game's saves (§10.4) has already recorded
+  every completed level by then.
 - **Any other way out:** the page exists only while the player screen is in
   focus. Returning from the background closes the player (§4). If another
   screen covers it (a deep link to Settings), the WebView is removed, so the
@@ -2406,6 +2408,12 @@ happens on web.
 - The FTM progress scrape reads the active child's namespaced key (falling
   back to the legacy key for the first child) and saves to the active child's
   `@ftm_progress_<childId>_<lang>`.
+- **When it runs:** after the page loads, on `handleClose` (§10.3), and every
+  time the game saves its levels. For the last, `buildFtmProgressScript`
+  wraps `Storage.prototype.setItem` in the page once and posts the progress
+  when the key written is that child's `gamePlayedInfo` key (or the legacy
+  key, first child only). When a save adds a completed level, the screen
+  calls `markSummaryDue()` (§15.5).
 
 ## 11. Settings (S6)
 
@@ -3447,7 +3455,9 @@ Session counting (in `AppContext`) is unchanged from v1: container sessions
 entry (debounced), per-app sessions +1 per game open.
 
 Flush triggers (in `AppContext`): a 15-minute interval, AppState→background
-(coalesced via `flushContainerProfileIfStale`, 60 s min interval), a
+(coalesced via `flushContainerProfileIfStale`, 60 s min interval, which
+`markSummaryDue()` lifts for the next flush when a Feed The Monster level has
+been completed since the last one), a
 day-rollover effect, onboarding completion (`onboarding_level` → `'all'`),
 a Lit Coach being set or removed (§7D), a child being added or removed
 (§7A), and — coalesced to 30 s via `registerSummaryFlushRequester` — after
@@ -4330,4 +4340,5 @@ retranslated from `en.json` before the next study build.
 - 2026-12-23 — Ashwin Nair — Bump to v2.74: new §7A.5 and storage key `@cr_child_languages_v1` give each child their own playing language (`lib/childLanguages.ts`); §8 brings back the globe on child home, §11.1 sets the language of each child, and §14.1 makes the active slot follow the active child.
 - 2026-12-23 — Ashwin Nair — Bump to v2.75: §15.7 replaces the 1.2.0 exception in `curious-reader-parent` with a full lock: `user_sessions_data`, `summary_data` and `user_profiles` deny every read, write and delete, so no anonymous device can see 1.2.0 data and 1.2.0 stops reporting once the rules are published; §15.0 says the old three are locked (issue 72).
 - 2026-12-23 — Ashwin Nair — Bump to v2.76: §15.3 adds `tertiary_lang` to the `child` record and reports the Feed The Monster level for the third language as for the first two; §15.8 appends `tertiary_lang` to `analytics.child_summary` (issue 15).
+- 2026-12-23 — Ashwin Nair — Bump to v2.77: §10.3 and §10.4 record a Feed The Monster level as soon as the game saves it, and §7.2 and §15.5 send it on the next background flush even within 60 seconds of the last, so a level is reported when the child leaves with the phone's Home or Back (issue 83).
 - 2026-12-23 — Ashwin Nair — Bump to v2.78: §4 closes an open game on the return from the background instead of leaving it running under the profile screen, §10.3 removes the page whenever the player is not in focus, and §7.2 and §7A.3 count per-app time only while the game is in focus and the app is in the foreground, always for the child who opened it (`lib/appPlayClock.ts`).
