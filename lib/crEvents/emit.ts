@@ -93,6 +93,7 @@ export interface UsageByDateEntry {
 export interface ProfileFlushContext {
   primaryLang: string | null; // langCode
   secondaryLang: string | null; // langCode
+  tertiaryLang: string | null; // langCode
   countryCurrent: string | null; // read fresh at flush time
   dateOfInstall: string | null; // ISO-8601
   countryInstalled: string | null;
@@ -363,6 +364,7 @@ async function doFlush(ctx: ProfileFlushContext): Promise<void> {
         avatar: child.avatar,
         primary_lang: ctx.primaryLang,
         secondary_lang: ctx.secondaryLang,
+        tertiary_lang: ctx.tertiaryLang,
         child_usage_seconds: child.usageSeconds,
         child_usage_sessions: child.usageSessions,
         last_active_date: dates.length > 0 ? dates[dates.length - 1] : null,
@@ -414,7 +416,7 @@ async function doFlush(ctx: ProfileFlushContext): Promise<void> {
         entryFor(appId ?? '', lang ?? '').data = data;
       }
       // FTM levels per language (scraped from the game's localStorage).
-      for (const lang of [ctx.primaryLang, ctx.secondaryLang]) {
+      for (const lang of [ctx.primaryLang, ctx.secondaryLang, ctx.tertiaryLang]) {
         if (!lang) continue;
         const level = await ftmMaxLevel(lang, cid, legacyOwnerId);
         if (level > 0) entryFor('ftm', lang).ftmLevel = level;

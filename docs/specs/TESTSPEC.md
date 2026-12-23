@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.81 (§10.8 checks the full lock of the 1.2.0 collections) · **Last updated:** 2026-12-23
-**Trace targets:** PRD v1.43 · DEVSPEC v2.75 · UISPEC v1.43
+**Status:** v1.82 (§3.21 and §10.8 cover the third language in reports) · **Last updated:** 2026-12-23
+**Trace targets:** PRD v1.43 · DEVSPEC v2.76 · UISPEC v1.43
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -760,6 +760,11 @@ file was deleted with the code.
 - **Book flag (`emitChildren.test.ts`; DEVSPEC §15.3):** every child
   `app_summary` record carries `is_book`, `true` for a book and `false` for
   a game and for an app no longer in the loaded manifests.
+- **Third language (`emitChildren.test.ts`; DEVSPEC §15.3; issue 15):** with
+  three languages on the phone the `child` record carries `tertiary_lang`,
+  and Feed The Monster progress in the third language is reported as
+  `max_level_completed` on its own `app_summary` record; with no third
+  language `tertiary_lang` is `null`. Device check: §10.8, open.
 - **Flush before child profiles load (`emitChildren.test.ts`; issue 32):** a
   flush whose context has no `children` writes the install record and no
   child or child `app_summary` record.
@@ -1726,6 +1731,10 @@ the main ones for a main build.)
       `reminders_opt_in` and `read_aloud` are still sent but nothing sets them
       on a new install. The two languages were checked on different
       children, not on one child.)
+- [ ] Third language (issue 15): on a phone with three languages, play Feed
+      The Monster to level 1 in the third one. After the next flush the
+      `child` record has `tertiary_lang`, and that language's `app_summary`
+      record has `usage_seconds` and `max_level_completed`.
 - [x] Daily usage events: across a simulated day-rollover, each closed day
       produces exactly ONE `daily_usage` event (sub_app `cr-parent-container`,
       `date`/`seconds`/`sessions`) — re-flushing does not duplicate it —
@@ -2491,7 +2500,7 @@ release builds; the native code did not change.
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (57 suites, 574 tests on
+1. The client suite is green: `npm test` (57 suites, 576 tests on
    2026-12-23), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
@@ -2625,3 +2634,4 @@ the change log of every doc they touch.
 - 2026-12-22 — Ashwin Nair — Bump to v1.79: new §3.34 for `androidVersionRange.test.ts` (3 tests) and §3.35 for `riveSupport.test.ts` (7 tests); new §10.25 records the Android 7 emulator run (games and books fail on WebView 52) and the passed Android 10 and Android 17 runs on BrowserStack phones; §11 counts 56 suites and 563 tests (issue 17).
 - 2026-12-23 — Ashwin Nair — Bump to v1.80: new §3.36 for `childLanguages.test.ts` (11 tests) and §10.26 with the checks for the child's globe and the language of each child; §11 counts 57 suites and 574 tests.
 - 2026-12-23 — Ashwin Nair — Bump to v1.81: §10.8 replaces the "Published app unaffected" check with the emulator check of the full lock on the 1.2.0 collections (run and passed) and an open check for after the rules are published; trace target DEVSPEC v2.75 (issue 72).
+- 2026-12-23 — Ashwin Nair — Bump to v1.82: §3.21 adds two `emitChildren.test.ts` tests for the third language in reports and §10.8 an open phone check; §11 counts 57 suites and 576 tests; trace target DEVSPEC v2.76 (issue 15).
