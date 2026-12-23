@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.82 (§3.21 and §10.8 cover the third language in reports) · **Last updated:** 2026-12-23
-**Trace targets:** PRD v1.43 · DEVSPEC v2.76 · UISPEC v1.43
+**Status:** v1.83 (§3.21 and §10.8 cover a level completed just before leaving a game) · **Last updated:** 2026-12-23
+**Trace targets:** PRD v1.43 · DEVSPEC v2.77 · UISPEC v1.43
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -764,7 +764,12 @@ file was deleted with the code.
   three languages on the phone the `child` record carries `tertiary_lang`,
   and Feed The Monster progress in the third language is reported as
   `max_level_completed` on its own `app_summary` record; with no third
-  language `tertiary_lang` is `null`. Device check: §10.8, open.
+  language `tertiary_lang` is `null`. Device check: §10.8, passed.
+- **Level completed just before leaving (`emitChildren.test.ts`; DEVSPEC
+  §15.5; issue 83):** a background flush within 60 seconds of the last one is
+  skipped, but runs after `markSummaryDue()` and then carries
+  `max_level_completed`; the mark is used up by that flush, and one made
+  while a flush is running still counts for the next. Device check: §10.8.
 - **Flush before child profiles load (`emitChildren.test.ts`; issue 32):** a
   flush whose context has no `children` writes the install record and no
   child or child `app_summary` record.
@@ -951,9 +956,13 @@ One entry per file in `lib/__tests__/`; the number is its test count on
 - `downloadRateLimit.test.ts` (4) — `Retry-After` is parsed as seconds (with a
   cap) and as an HTTP date; response headers are read case-insensitively;
   HTTP 429 gets a longer exponential cooldown.
-- `ftmProgress.test.ts` (5) — `ftmLevelsCompleted` is 0 for missing progress
+- `ftmProgress.test.ts` (10) — `ftmLevelsCompleted` is 0 for missing progress
   or zero plays, 1 after level 1, `maxLevel + 1` when there are plays, and
-  tolerates malformed values.
+  tolerates malformed values. `saveFtmProgress` says whether a new level was
+  completed, per child. The page script, run against a fake page, posts a
+  level as soon as the game saves it, ignores other keys and siblings, uses
+  the legacy key only for the first child, watches once however often it is
+  injected, and never breaks the game's save.
 - `htmlPatchDotLottie.test.ts` (1) — the file loader injected by
   `patchGameHtml` treats `.lottie` URLs with query or hash suffixes as ZIP
   archives.
@@ -1731,10 +1740,20 @@ the main ones for a main build.)
       `reminders_opt_in` and `read_aloud` are still sent but nothing sets them
       on a new install. The two languages were checked on different
       children, not on one child.)
-- [ ] Third language (issue 15): on a phone with three languages, play Feed
+- [x] Third language (issue 15): on a phone with three languages, play Feed
       The Monster to level 1 in the third one. After the next flush the
       `child` record has `tertiary_lang`, and that language's `app_summary`
-      record has `usage_seconds` and `max_level_completed`.
+      record has `usage_seconds` and `max_level_completed`. (Passed
+      2026-12-23, Android 16, Afrikaans as the third language.)
+- [x] Level completed just before leaving (issue 83): complete a new Feed
+      The Monster level, then within a minute press the phone's Home. The
+      child's `app_summary` record for that language has the new
+      `max_level_completed` without the game being opened again. Repeat,
+      leaving the game with the phone's Back and then pressing Home.
+      Passed 2026-12-23 on a Redmi (Android 16): level 2, left with Home, and
+      level 3, left with Back and then Home, each reached `summary_v2` as
+      `max_level_completed` in the report sent when Home was pressed, without
+      opening the game again.
 - [x] Daily usage events: across a simulated day-rollover, each closed day
       produces exactly ONE `daily_usage` event (sub_app `cr-parent-container`,
       `date`/`seconds`/`sessions`) — re-flushing does not duplicate it —
@@ -2500,7 +2519,7 @@ release builds; the native code did not change.
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (57 suites, 576 tests on
+1. The client suite is green: `npm test` (57 suites, 583 tests on
    2026-12-23), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
@@ -2635,3 +2654,4 @@ the change log of every doc they touch.
 - 2026-12-23 — Ashwin Nair — Bump to v1.80: new §3.36 for `childLanguages.test.ts` (11 tests) and §10.26 with the checks for the child's globe and the language of each child; §11 counts 57 suites and 574 tests.
 - 2026-12-23 — Ashwin Nair — Bump to v1.81: §10.8 replaces the "Published app unaffected" check with the emulator check of the full lock on the 1.2.0 collections (run and passed) and an open check for after the rules are published; trace target DEVSPEC v2.75 (issue 72).
 - 2026-12-23 — Ashwin Nair — Bump to v1.82: §3.21 adds two `emitChildren.test.ts` tests for the third language in reports and §10.8 an open phone check; §11 counts 57 suites and 576 tests; trace target DEVSPEC v2.76 (issue 15).
+- 2026-12-23 — Ashwin Nair — Bump to v1.83: §3.21 and the `ftmProgress.test.ts` entry cover a level completed just before the child leaves a game, §10.8 adds its phone check, run and passed for Home and for Back, and records the third-language check as passed; §11 counts 583 tests (issue 83).

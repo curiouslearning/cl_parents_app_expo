@@ -20,7 +20,9 @@ jest.mock('../firestore', () => ({
 
 import {
   flushContainerProfile,
+  flushContainerProfileIfStale,
   formatLocalDateKey,
+  markSummaryDue,
   recentPlayFields,
   RECENT_PLAY_DAYS,
   registerChildFlushHooks,
@@ -374,5 +376,37 @@ describe('flush with several children', () => {
     expect(docs.get('DEVICE')).toMatchObject({ record_type: 'install', cr_user_id: 'DEVICE' });
     const childDocs = [...docs.entries()].filter(([id, d]) => id !== 'DEVICE' && d.record_type !== 'install');
     expect(childDocs).toEqual([]);
+  });
+
+  it('leaving right after a flush sends a level completed since, and only then', async () => {
+    const id = 'DEVICE__kid-exit__ftm__english';
+    const c = ctx([child('kid-exit')]);
+    flushContainerProfile(c);
+    await settle();
+    await saveFtmProgress('english', 0, 1, 'kid-exit');
+    flushContainerProfileIfStale(c); // under 60 s and nothing marked: skipped
+    await settle();
+    expect(docs.get(id)).toBeUndefined();
+
+    markSummaryDue();
+    flushContainerProfileIfStale(c);
+    await settle();
+    expect(docs.get(id)).toMatchObject({ max_level_completed: 1 });
+
+    await saveFtmProgress('english', 1, 2, 'kid-exit');
+    flushContainerProfileIfStale(c); // the mark was used up
+    await settle();
+    expect(docs.get(id)).toMatchObject({ max_level_completed: 1 });
+  });
+
+  it('a level completed while a flush is running is still sent on leaving', async () => {
+    const c = ctx([child('kid-mid')]);
+    flushContainerProfile(c);
+    markSummaryDue();
+    await settle();
+    await saveFtmProgress('english', 0, 1, 'kid-mid');
+    flushContainerProfileIfStale(c);
+    await settle();
+    expect(docs.get('DEVICE__kid-mid__ftm__english')).toMatchObject({ max_level_completed: 1 });
   });
 });

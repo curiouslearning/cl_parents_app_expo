@@ -13,16 +13,19 @@ export function ftmProgressKey(crLang: string, childId?: string | null): string 
   return childId ? `${PREFIX}${childId}_${crLang}` : PREFIX + crLang;
 }
 
+/** Saves the progress and returns true when it holds a newly completed level. */
 export async function saveFtmProgress(
   crLang: string,
   maxLevel: number,
   levelCount: number,
   childId?: string | null,
-): Promise<void> {
+): Promise<boolean> {
+  const before = ftmLevelsCompleted(await getFtmProgress(crLang, childId));
   await AsyncStorage.setItem(
     ftmProgressKey(crLang, childId),
     JSON.stringify({ maxLevel, levelCount }),
   );
+  return ftmLevelsCompleted({ maxLevel, levelCount }) > before;
 }
 
 // FTM's gamePlayedInfo stores 0-indexed levelNumbers, so a stored maxLevel of
@@ -51,7 +54,10 @@ export async function getFtmProgress(
 }
 
 /**
- * Script that reads FTM's saved levels and posts them to the container.
+ * Script that reads FTM's saved levels and posts them to the container, now
+ * and again each time the game saves them. Watching the save matters because
+ * nothing runs in the page when the child leaves with the phone's Home or Back
+ * (DEVSPEC §10.3). Safe to inject more than once: the watch is set up once.
  * With a child id it reads that child's namespaced key (game spec §2i,
  * `cr:<childId>:<lang>gamePlayedInfo`). The legacy un-namespaced key is read
  * only for the legacy owner (the first child), so an engine build that
@@ -66,22 +72,36 @@ export function buildFtmProgressScript(
   const useLegacy = !child || child.legacyOwner;
   return `
     (function() {
+      var nsKey = ${nsKey};
+      var legacyKey = ${useLegacy ? `${lang} + 'gamePlayedInfo'` : 'null'};
+      function report() {
+        try {
+          var raw = nsKey ? localStorage.getItem(nsKey) : null;
+          if (raw === null && legacyKey) raw = localStorage.getItem(legacyKey);
+          var levels = raw ? JSON.parse(raw) : [];
+          var maxLevel = levels.length > 0
+            ? Math.max.apply(null, levels.map(function(l){ return l.levelNumber || 0; }))
+            : 0;
+          window.ReactNativeWebView.postMessage(JSON.stringify({
+            type: 'ftm_progress',
+            lang: ${lang},
+            maxLevel: maxLevel,
+            levelCount: levels.length
+          }));
+        } catch(e) {}
+      }
       try {
-        var raw = ${nsKey} ? localStorage.getItem(${nsKey}) : null;
-        if (raw === null && ${useLegacy ? 'true' : 'false'}) {
-          raw = localStorage.getItem(${lang} + 'gamePlayedInfo');
+        if (!window.__crFtmProgressWatch) {
+          var setItem = Storage.prototype.setItem;
+          Storage.prototype.setItem = function(key) {
+            var result = setItem.apply(this, arguments);
+            if (key === nsKey || (legacyKey && key === legacyKey)) report();
+            return result;
+          };
+          window.__crFtmProgressWatch = true;
         }
-        var levels = raw ? JSON.parse(raw) : [];
-        var maxLevel = levels.length > 0
-          ? Math.max.apply(null, levels.map(function(l){ return l.levelNumber || 0; }))
-          : 0;
-        window.ReactNativeWebView.postMessage(JSON.stringify({
-          type: 'ftm_progress',
-          lang: ${lang},
-          maxLevel: maxLevel,
-          levelCount: levels.length
-        }));
       } catch(e) {}
+      report();
     })();
     true;
   `;
