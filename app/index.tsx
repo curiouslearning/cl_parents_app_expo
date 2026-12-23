@@ -58,11 +58,9 @@ export default function ProfileScreen() {
     }, []),
   );
 
-  // This screen is portrait-only. Normally the game WebView's unmount
-  // cleanup restores portrait, but ScreenLockGuard's foreground reset
-  // navigates here while the webview can stay mounted deeper in the stack —
-  // leaving a landscape lock behind. Re-assert portrait whenever this
-  // screen gains focus.
+  // This screen is portrait-only. The game WebView's unmount cleanup restores
+  // portrait; re-assert it whenever this screen gains focus, in case a game
+  // left a landscape lock behind.
   useFocusEffect(
     useCallback(() => {
       if (Platform.OS === 'web') return;

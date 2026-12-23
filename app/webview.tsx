@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
-import { useLocalSearchParams, router, useFocusEffect } from 'expo-router';
+import { useLocalSearchParams, router, useFocusEffect, useIsFocused } from 'expo-router';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -114,14 +114,17 @@ export default function WebViewScreen() {
     (label: string, script: string) => withWebView(label, (wv) => wv.injectJavaScript(script)),
     [withWebView],
   );
+  // The page exists only while this screen is in focus, so a game that another
+  // screen covers stops, sound included (DEVSPEC §10.3).
+  const isFocused = useIsFocused();
   const [isLoading, setIsLoading] = useState(true);
   const [loadProgress, setLoadProgress] = useState(0);
   const [error, setError] = useState(false);
   const [orientationReady, setOrientationReady] = useState(Platform.OS === 'web');
 
   const {
-    startActivityTimer,
-    stopActivityTimer,
+    noteAppOpened,
+    startAppPlay,
     crUserId,
     selectedLanguage,
     locallyAvailableAppIds,
@@ -144,11 +147,13 @@ export default function WebViewScreen() {
         ? { childId: activeChildId, legacyOwner: activeChildId === legacyOwnerChildId }
         : null,
   );
-  useEffect(() => {
-    if (!forParent) return;
-    setParentSessionActive(true);
-    return () => setParentSessionActive(false);
-  }, [forParent]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!forParent) return;
+      setParentSessionActive(true);
+      return () => setParentSessionActive(false);
+    }, [forParent]),
+  );
   const childLaunch = childLaunchRef.current;
 
   // Child-only play tracking: time in a game counts toward the ad-conversion
@@ -649,7 +654,7 @@ true;`.trim();
   const gameReadyRef = gameReadyReceivedRef; // alias for clarity in closure
 
   useEffect(() => {
-    if (!usingLocalFile) return;
+    if (!usingLocalFile || !isFocused) return;
     gameReadyReceivedRef.current = false; // reset for this load attempt
     appLog('TIMER_START', `appId=${appId} timeout=${LOCAL_LOAD_TIMEOUT_MS}ms url=${localFileUrlRef.current?.slice(0, 100)}`);
     localLoadTimerRef.current = setTimeout(async () => {
@@ -755,16 +760,23 @@ true;`.trim();
       if (localLoadTimerRef.current) clearTimeout(localLoadTimerRef.current);
       if (assetPopupTimerRef.current) clearTimeout(assetPopupTimerRef.current);
     };
-  }, [usingLocalFile, title, appId, injectJs]);
+  }, [usingLocalFile, isFocused, title, appId, injectJs]);
 
+  // Per-app time and sessions (DEVSPEC §7.2), always for whoever opened the
+  // game: one session per opening, and time only while the game is in focus.
+  const appPlay = useMemo(
+    () =>
+      !isNaN(numericId) && title
+        ? { appId: numericId, title, forParent, childId: childLaunch?.childId ?? null }
+        : null,
+    [numericId, title, forParent, childLaunch],
+  );
   useEffect(() => {
-    if (!isNaN(numericId) && title) {
-      startActivityTimer(numericId, title, forParent);
-    }
-    return () => {
-      stopActivityTimer();
-    };
-  }, [appId, title, startActivityTimer, stopActivityTimer, forParent]);
+    if (appPlay) noteAppOpened(appPlay);
+  }, [appPlay, noteAppOpened]);
+  useFocusEffect(
+    useCallback(() => (appPlay ? startAppPlay(appPlay) : undefined), [appPlay, startAppPlay]),
+  );
 
   // Resolve the target orientation from the engine-level manifest field, which
   // is passed through as a route param. Fall back to the legacy title heuristic
@@ -1005,7 +1017,7 @@ true;`.trim();
       ]}
     >
       <StatusBar style="light" />
-      {!orientationReady ? (
+      {!orientationReady || !isFocused ? (
         <View style={styles.loadingOverlay}>
           <ActivityIndicator size="large" color={Colors.primary} />
           <Text style={styles.loadingText}>{t('webview.loading')}</Text>

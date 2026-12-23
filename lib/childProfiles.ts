@@ -532,14 +532,16 @@ export function recordChildSession(day: string): void {
   commit(addSessionTo(_state, _state.activeChildId, day), 'stats');
 }
 
+/** `childId` is the child who opened the app; null means the active child. */
 export function recordChildAppUsage(
+  childId: string | null,
   appId: number,
   title: string,
   seconds: number,
   sessions: number,
 ): void {
   if (!_state) return;
-  commit(addAppUsageTo(_state, _state.activeChildId, appId, title, seconds, sessions), 'stats');
+  commit(addAppUsageTo(_state, childId ?? _state.activeChildId, appId, title, seconds, sessions), 'stats');
 }
 
 export function setChildLongestHabit(childId: string, days: number): void {

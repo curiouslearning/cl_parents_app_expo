@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.83 (§3.21 and §10.8 cover a level completed just before leaving a game) · **Last updated:** 2026-12-23
-**Trace targets:** PRD v1.43 · DEVSPEC v2.77 · UISPEC v1.43
+**Status:** v1.84 (§3.37 and §10.27 cover per-app play time) · **Last updated:** 2026-12-23
+**Trace targets:** PRD v1.43 · DEVSPEC v2.78 · UISPEC v1.47
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -61,7 +61,7 @@ repository `tinsleygalyean/Curious-Learning-Deploy` were removed on
 | 3 | Unit tests | app |
 | 3.1 | `lib/offlineGames.ts` | app |
 | 3.1a | `lib/packDownload.ts` | app |
-| 3.2 – 3.31 | All other §3 subsections | app |
+| 3.2 – 3.37 | All other §3 subsections | app |
 | 4 | Native module tests | app |
 | 5 (5.1 – 5.6) | Integration tests | app |
 | 5.7 (5.7.1 – 5.7.8) | Server Jest layer | removed 2026-11-30 (CMS server) |
@@ -722,6 +722,9 @@ file was deleted with the code.
 - **Stats:** child-area seconds/sessions and per-app usage land on the
   active child and on the device totals; another child's entry is
   untouched; mood is derived per child.
+- **Who opened the app (DEVSPEC §7.2):** time recorded for a child after
+  another child is chosen stays with the first, next to its session; a
+  parent app stays with the parent.
 - **Summary flush (`lib/crEvents/__tests__/emitChildren.test.ts`):** two children → two `child` records
   and each child's `app_summary` records under the same `cr_user_id`; a
   removed child's record is written once with `removed_at` and not again;
@@ -1119,6 +1122,15 @@ language; a choice follows its language to another slot; the same bucket wins,
 and a republished language is found by name; on the first start every child
 keeps the phone's one language; choices survive a restart, quick changes keep
 the last one, and unreadable text is ignored.
+
+### 3.37 Per-app play clock (`lib/__tests__/appPlayClock.test.ts`; DEVSPEC §4, §7.2, §10.3) [auto]
+
+**Scope: app.** 7 tests: time is recorded at each tick and stops with the
+game; a tick in the background adds nothing, nor does a return that closes
+the game; the clock does not start in the background; each game's time stays
+with whoever opened it, the parent included, and a late stop does not end the
+next game. Two source checks: the return from the background uses
+`router.dismissTo('/')`, and the page and its clock depend on focus.
 
 ## 4. Native module tests [not automated]
 
@@ -2512,6 +2524,24 @@ release builds; the native code did not change.
       keeps that language (covered by §3.36 only).
 - [ ] Three and four children on one phone.
 
+### 10.27 Per-app play time after leaving a game
+
+**Scope: app.** DEVSPEC §4, §7.2, §10.3; UISPEC S0.2. Run on 2026-12-23 on an
+Android 16 emulator with two children, the new JavaScript in the §10.25
+release build and a temporary log line for every per-app write.
+
+- [x] Child 1 opens Feed The Monster; press Home, return, tap Child 2 and
+      wait on their home screen. Before the fix Child 2 got 29 seconds of the
+      game with no session, and the game kept loading underneath. After it
+      Child 2 gets nothing, Child 1 keeps their time and one session, and the
+      time in the background is not counted.
+- [x] With a game open, open `curiouslearningparent://settings`: the game's
+      page is gone, no sound is playing and its time stops. Back to the game
+      loads it again, with no second session.
+- [ ] A parent app from Resources: its time and session go to the parent
+      after the same steps (covered by §3.21 and §3.37 only; the language on
+      the emulator had no parent app).
+- [ ] The same steps on a phone, listening for sound after the return.
 
 ## 11. Validation criteria
 
@@ -2519,7 +2549,7 @@ release builds; the native code did not change.
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (57 suites, 583 tests on
+1. The client suite is green: `npm test` (58 suites, 591 tests on
    2026-12-23), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
@@ -2655,3 +2685,4 @@ the change log of every doc they touch.
 - 2026-12-23 — Ashwin Nair — Bump to v1.81: §10.8 replaces the "Published app unaffected" check with the emulator check of the full lock on the 1.2.0 collections (run and passed) and an open check for after the rules are published; trace target DEVSPEC v2.75 (issue 72).
 - 2026-12-23 — Ashwin Nair — Bump to v1.82: §3.21 adds two `emitChildren.test.ts` tests for the third language in reports and §10.8 an open phone check; §11 counts 57 suites and 576 tests; trace target DEVSPEC v2.76 (issue 15).
 - 2026-12-23 — Ashwin Nair — Bump to v1.83: §3.21 and the `ftmProgress.test.ts` entry cover a level completed just before the child leaves a game, §10.8 adds its phone check, run and passed for Home and for Back, and records the third-language check as passed; §11 counts 583 tests (issue 83).
+- 2026-12-23 — Ashwin Nair — Bump to v1.84: new §3.37 for `appPlayClock.test.ts` (7 tests), §3.21 adds a `childProfiles.test.ts` test for time after another child is chosen, and new §10.27 records the emulator check; §11 counts 58 suites and 591 tests; trace targets DEVSPEC v2.78 and UISPEC v1.47.

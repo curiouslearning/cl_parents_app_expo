@@ -1,7 +1,7 @@
 # UISPEC — Curious Reader
 
-**Status:** v1.46 (S3.1: the child's globe button is back; S6.1: the parent sets the language of each child) · **Last updated:** 2026-12-23
-**Trace targets:** PRD v1.43 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.69 (§3–§15B)
+**Status:** v1.47 (S0.2: returning to the app closes an open game) · **Last updated:** 2026-12-23
+**Trace targets:** PRD v1.43 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.78 (§3–§15B)
 
 This document defines every user-facing surface — every screen, every
 state, every status-dependent visibility rule, and every acceptance
@@ -64,8 +64,9 @@ slide in from the right with the back gesture enabled.
 ### S0.2 Return from background (screen-lock reset)
 
 When the app returns to the foreground after being in the background or
-inactive, it navigates to `/` (profile selection), so a profile is chosen
-again. It does **not** reset:
+inactive, it goes back to `/` (profile selection), so a profile is chosen
+again. Every other screen is closed: an open game stops, with its sound, and
+Back does not return to it. It does **not** reset:
 
 - while the `/onboarding` route is shown;
 - within 3 seconds of a deep link (S0.1);
@@ -121,6 +122,12 @@ Scenario: Waking the phone returns to profile selection
   Given the user is on Parent home
   When the phone is locked and woken
   Then the profile selection screen is shown
+
+Scenario: Returning to the app closes the game
+  Given a child is playing a game
+  When the user leaves the app and returns
+  Then the profile selection screen is shown
+  And the game is closed and makes no sound
 
 Scenario: A deep link opens a known screen
   When the app is opened with "curiouslearningparent://settings"
@@ -1506,3 +1513,4 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 - 2026-12-21 — Ashwin Nair — Bump to v1.44: S1.1 becomes one tick list for up to three languages with Continue (onboarding) or Save (Settings) and no download question when online; S6.1 replaces the First, Second and Third language rows with one Languages row and a "Your child plays in" choice; S3, S3.1 and S5 drop the globe button, the Change language popup and the language pill, so only the parent switches language.
 - 2026-12-21 — Ashwin Nair — Bump to v1.45: S0.4 adds the line "Language <x> of <n>: <name>" while languages install (onboarding, `?manifests=` link and Settings Save) and labels the count "Games and books: <x> of <n>"; S1.1 lists the chosen languages first in the Settings sheet under "Your languages" and reads the country from a Region the parent chose before the time zone.
 - 2026-12-23 — Ashwin Nair — Bump to v1.46: S3 and S3.1 bring back the globe button and the "Change language" popup, listing up to three languages and changing only that child's language; S6.1 "Your child plays in" shows one set of language buttons per child; S9 rows updated.
+- 2026-12-23 — Ashwin Nair — Bump to v1.47: S0.2 says the return from the background closes every other screen, an open game included, with a new scenario; trace target DEVSPEC v2.78.
