@@ -20,8 +20,8 @@
 #      Switching it on deletes every record older than 180 days at once.
 #
 # This script is for crparent-cms (the study apps) only. The main Parent App
-# reports to curious-reader-parent, where the published 1.2.0 app depends on
-# the rules already live there; step 6 would replace them and cut it off.
+# reports to curious-reader-parent, which has its own rules
+# (firestore.main.rules); step 6 would replace them and cut its reporting off.
 # See scripts/telemetry/firebase-main/README.md for that project.
 #
 # BigQuery (Phase 4) is separate: scripts/telemetry/bq-nightly-setup.sh.

@@ -6,12 +6,17 @@ extension config is the sibling `../firebase/` directory.
 
 This project's database is the `nam5` multi-region, so the BigQuery dataset is
 in the `US` multi-region (not `us-central1`). The collections are `summary_v2`
-and `sessions_v2`: the published 1.2.0 app still writes its older record
-format to `summary_data`, `user_sessions_data` and `user_profiles` in the same
-database, and those must be left alone.
+and `sessions_v2`: the old 1.2.0 app used `summary_data`,
+`user_sessions_data` and `user_profiles` in the same database.
+
+**Rules.** `firestore.main.rules` locks those three collections completely
+(issue #72). Publish it by hand in the console of this project only (Firestore
+→ Rules), never in `crparent-cms`. From that moment 1.2.0 stops reporting, so
+the two legacy exports below receive nothing new; what they hold stays. To
+undo it, publish the previous entry in the console's rules history.
 
 A third instance, `bq-profiles-legacy`, streams the old-format `user_profiles`
-collection so installs still on 1.2.0 stay visible in BigQuery
+collection so 1.2.0 installs stay visible in BigQuery
 (`analytics.legacy_profiles`). It only reads; it does not change what the
 published app does. Documents that existed before it was installed were
 back-filled once on 2026-11-17 with the extension's import tool:

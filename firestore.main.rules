@@ -8,39 +8,32 @@ rules_version = '2';
 // DOCUMENTATION ONLY: this file is the tracked source of truth for the rules
 // published in that project. It is not auto-deployed.
 //
-// Two generations of the app share this database:
+// Devices are write-only. 2.0 and newer builds write sessions_v2 and
+// summary_v2 and never read: the device is authoritative and flushes
+// idempotent full-replace documents. `create, update` rather than `write`,
+// because `write` would also grant delete.
 //
-//  - The published 1.2.0 app writes its older record format to
-//    user_sessions_data, summary_data and user_profiles, and READS the last
-//    two inside transactions. Those three rules are kept exactly as they were
-//    published on 2026-07-07. Do not tighten or remove them while 1.2.0 (or
-//    older) is still in use: doing so silently stops its reporting.
-//
-//  - Newer builds are write-only and use sessions_v2 and summary_v2. The
-//    device is authoritative and flushes idempotent full-replace documents,
-//    so it never needs to read. `create, update` rather than `write`, because
-//    `write` would also grant delete.
+// The three collections of the old 1.2.0 app (user_sessions_data,
+// summary_data, user_profiles) are fully locked (issue #72): no device can
+// read, write or delete them, so 1.2.0 no longer reports. Any device signs in
+// anonymously, so opening one of them again would show every 1.2.0 record to
+// anyone. Server-side access (Admin credentials) is not affected by rules.
 // ---------------------------------------------------------------------------
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---- Older app versions (1.2.0 and earlier): unchanged ----------------
-    // App telemetry: any authenticated (anonymous) device may read + write.
-    // read is required because the merge runs a transaction that reads the
-    // existing document before updating it.
+    // ---- 1.2.0 and earlier: locked (issue #72) -----------------------------
     match /user_sessions_data/{docId} {
-      allow read, write: if request.auth != null;
+      allow read, write: if false;
     }
     match /summary_data/{docId} {
-      allow read, write: if request.auth != null;
+      allow read, write: if false;
     }
-    // Consolidated per-install profile document (keyed by cr_user_id).
-    // read is required because the profile merge is a transaction.
     match /user_profiles/{docId} {
-      allow read, write: if request.auth != null;
+      allow read, write: if false;
     }
 
-    // ---- Newer builds: write-only ------------------------------------------
+    // ---- 2.0 and newer: write-only ------------------------------------------
     // Session events (doc id = payload_id).
     match /sessions_v2/{docId} {
       allow create, update: if request.auth != null;

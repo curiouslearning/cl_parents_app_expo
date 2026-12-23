@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.80 (§3.36 and §10.26 cover the language each child plays in) · **Last updated:** 2026-12-23
-**Trace targets:** PRD v1.43 · DEVSPEC v2.69 · UISPEC v1.43
+**Status:** v1.81 (§10.8 checks the full lock of the 1.2.0 collections) · **Last updated:** 2026-12-23
+**Trace targets:** PRD v1.43 · DEVSPEC v2.75 · UISPEC v1.43
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -1647,9 +1647,17 @@ the main ones for a main build.)
   `summary_v2` held `is_book: true` and `usage_seconds: 95`. Not checked
   on a phone: a second language, and `is_book: false` on a game's record,
   because the child has not played a game; unit tests cover both.)
-- [ ] **Published app unaffected:** after any rules publish in
-      `curious-reader-parent`, a device still on 1.2.0 keeps updating its
-      `user_profiles` document.
+- [x] **Main rules, in the Firestore emulator (issue 72):** with
+      `firestore.main.rules` loaded, an anonymously signed-in device cannot
+      get, list or delete a document in any collection, cannot create or
+      update one in `user_sessions_data`, `summary_data`, `user_profiles` or
+      an unlisted collection, and can create and update in `summary_v2` and
+      `sessions_v2`. Without sign-in everything is denied.
+      (Passed 2026-12-23: 60 of 60 requests as expected; the previous rules
+      fail 15 of the same 60, all on the three 1.2.0 collections.)
+- [ ] **Main rules, after publishing (issue 72):** the rules live in
+      `curious-reader-parent` match `firestore.main.rules` exactly, and a 2.0
+      build then adds new documents to `summary_v2` and `sessions_v2`.
 
 - [x] Complete an FTM level inside the container → the (child, app,
       language) `app_summary` record shows `max_level_completed` on the next
@@ -2616,3 +2624,4 @@ the change log of every doc they touch.
 - 2026-12-22 — Ashwin Nair — Bump to v1.78: §3.32 adds `localeRegionOf` (the Region from the language tag before the Xiaomi region setting, 40 tests); §10.24 records the phone run on the Redmi, passed apart from the unrun "Continue" item, with one added check (English (United States) in India's time zone gives Indian languages); §11 counts 54 suites and 553 tests.
 - 2026-12-22 — Ashwin Nair — Bump to v1.79: new §3.34 for `androidVersionRange.test.ts` (3 tests) and §3.35 for `riveSupport.test.ts` (7 tests); new §10.25 records the Android 7 emulator run (games and books fail on WebView 52) and the passed Android 10 and Android 17 runs on BrowserStack phones; §11 counts 56 suites and 563 tests (issue 17).
 - 2026-12-23 — Ashwin Nair — Bump to v1.80: new §3.36 for `childLanguages.test.ts` (11 tests) and §10.26 with the checks for the child's globe and the language of each child; §11 counts 57 suites and 574 tests.
+- 2026-12-23 — Ashwin Nair — Bump to v1.81: §10.8 replaces the "Published app unaffected" check with the emulator check of the full lock on the 1.2.0 collections (run and passed) and an open check for after the rules are published; trace target DEVSPEC v2.75 (issue 72).

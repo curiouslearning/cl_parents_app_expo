@@ -42,10 +42,11 @@ secret, a key file or `google-services.json`.
   `sessions_v2`, rules file `firestore.main.rules`). Study builds report to
   `crparent-cms` (collections `summary_data` / `user_sessions_data`, rules
   file `firestore.rules`). Never publish one rules file to the other project,
-  and never tighten the older `summary_data` / `user_sessions_data` /
-  `user_profiles` rules in `curious-reader-parent`: the published 1.2.0 app
-  depends on them. `EXPO_PUBLIC_FIRESTORE_SYNC=off` in an `eas.json` profile
-  turns reporting off for that build.
+  and never open the older `summary_data` / `user_sessions_data` /
+  `user_profiles` collections in `curious-reader-parent` again: they are fully
+  locked (issue #72), so the old 1.2.0 app no longer reports.
+  `EXPO_PUBLIC_FIRESTORE_SYNC=off` in an `eas.json` profile turns reporting
+  off for that build.
 - The pack ZIPs are not in this repository (see `README.md`).
 
 ## Build and run
