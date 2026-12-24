@@ -20,8 +20,8 @@ export function bookMinutes(
 }
 
 /**
- * Lifetime seconds in books for the phone's first and second language: what
- * the visit code carries (docs/coach-qr-format.md, child field 10). An app
+ * Lifetime seconds in books for each of the phone's up to three languages: what
+ * the visit code carries (docs/coach-qr-format.md, child fields 10 and 13). An app
  * counts when it is a book in the loaded manifests and its language is that
  * slot's; a slot with no language is null.
  */
@@ -30,19 +30,23 @@ export function bookSecondsByLanguage(
   identity: Record<string, { language: string; isBook: boolean } | undefined>,
   primaryLang: string | null | undefined,
   secondaryLang: string | null | undefined,
-): { primary: number | null; secondary: number | null } {
+  tertiaryLang: string | null | undefined,
+): { primary: number | null; secondary: number | null; tertiary: number | null } {
   let primary = 0;
   let secondary = 0;
+  let tertiary = 0;
   for (const u of usage) {
     const ident = identity[String(u.appId)];
     if (!ident?.isBook) continue;
     const seconds = Math.max(0, u.totalSeconds || 0);
     if (primaryLang && ident.language === primaryLang) primary += seconds;
     else if (secondaryLang && ident.language === secondaryLang) secondary += seconds;
+    else if (tertiaryLang && ident.language === tertiaryLang) tertiary += seconds;
   }
   return {
     primary: primaryLang ? Math.floor(primary) : null,
     secondary: secondaryLang ? Math.floor(secondary) : null,
+    tertiary: tertiaryLang ? Math.floor(tertiary) : null,
   };
 }
 

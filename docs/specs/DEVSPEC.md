@@ -1,6 +1,6 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.78 (§4, §7.2, §10.3: a game stops, and its time stops, when the player leaves it) · **Last updated:** 2026-12-23
+**Status:** v2.79 (§7C, §7D.7: the visit code and Send update carry the third language) · **Last updated:** 2026-12-24
 **Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.47 · TESTSPEC v1.84
 
 This document is the source of truth for **what the system does and how it
@@ -1957,8 +1957,8 @@ must change together.
 - Layout: `CRP1/<device id>/<device section>/<child section>…/<check>`.
   Sections are separated by `/`, fields by `:`, list items by `+`; an empty
   field means not known. Only the QR alphanumeric character set is used
-  (letters upper-cased), so the code stays small: about 200 characters for one
-  child and about 410 for four (QR version 12 or 13 at error correction M). The
+  (letters upper-cased), so the code stays small: about 220 characters for one
+  child and about 440 for four (QR version 13 at error correction M). The
   check value is CRC-16/CCITT-FALSE over the text before the last `/`.
 - Fields may be added to the end of a section; any other change needs a new
   marker (`CRP2`).
@@ -1968,7 +1968,7 @@ must change together.
   per-phone habit, and for each **live** child (creation order) the id,
   avatar, creation date, play seconds, sessions, per-day map (for last active
   and the 28-day played map), per-child habit (§7B) and Feed the Monster
-  levels for the primary and secondary language (per-child progress, with the
+  levels for each of the up to three languages (per-child progress, with the
   legacy per-device key for the first child, as in the flush). Removed
   children are left out.
 - **Book seconds** (child field 10, `P+S`) is `bookSecondsByLanguage` in
@@ -1982,6 +1982,14 @@ must change together.
   since been replaced is not counted. Until 2026-12-07, before any release,
   this field was a single count of book sessions; `decodeCoachQr` refuses a
   code whose field 10 has no `+`.
+- **Third language:** the primary and secondary languages keep their
+  `P+S` places (device field 4, child fields 10 and 11). The third is
+  appended: device field 14 is its code, child field 13 its book seconds
+  (the same rule as field 10) and child field 14 its Feed the Monster
+  levels. All three are empty when the phone has no third language, and `0`
+  keeps its meaning of nothing done yet. They are trailing fields, so the
+  marker stays `CRP1`, a reader that knows two languages still reads the
+  code, and a code without them decodes with `null` in each.
 - **Sync health:** events waiting is the session outbox length, events
   dropped is the lifetime prune count (§15.4a), and last upload is
   `@cr_last_server_ack_v1`, stamped by `lib/crEvents/firestore.ts` whenever a
@@ -1990,7 +1998,7 @@ must change together.
   version report it empty.
 - The snapshot is built each time the code is opened. Nothing is written to
   Firestore and no event is emitted when the code is shown.
-- **Names (R-25):** each child section ends with field 12, the child's name
+- **Names (R-25):** child field 12 is the child's name
   as the upper-case hex of its UTF-8 bytes (`packName` / `unpackName`), or
   empty. Hex keeps case and every script inside the alphanumeric set. It is
   a trailing field, so the marker stays `CRP1` and a code without it still
@@ -2002,7 +2010,7 @@ must change together.
   absent means share). `components/LitCoachSection.tsx` on Parent home reads
   the key each time it builds a visit code or a Send update message. The
   visit code screen does not say whether names are included.
-- **Coach ID:** the device section ends with field 13, the family's coach id
+- **Coach ID:** device field 13 is the family's coach id
   (`packWord(id, '-')`, so letters, digits and `-`), or empty. A trailing
   field, so the marker stays `CRP1` and an older code decodes with
   `coachId: null`. The Coaches App accepts a visit only when the field is
@@ -2141,6 +2149,8 @@ before any release.) Warehouse columns for these fields are not added yet.
 - `coachUpdateLink(codeText, base)` is `<base>#<CRP1 text>`, unescaped.
   `coachUpdateLinkBase()` reads `EXPO_PUBLIC_COACH_UPDATE_LINK_URL` (https
   only; unset in every profile today, so messages carry the code).
+  Either way the text is the whole visit code, all three languages included
+  (§7C); only the readable line per child is limited to the primary language.
 - `findVisitCode(text)` finds the CRP1 text in a link, a message or a paste:
   the reference reader for the Coaches App.
 - `messageTargets(coach, message)` lists what to open, in order:
@@ -4342,3 +4352,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-23 — Ashwin Nair — Bump to v2.76: §15.3 adds `tertiary_lang` to the `child` record and reports the Feed The Monster level for the third language as for the first two; §15.8 appends `tertiary_lang` to `analytics.child_summary` (issue 15).
 - 2026-12-23 — Ashwin Nair — Bump to v2.77: §10.3 and §10.4 record a Feed The Monster level as soon as the game saves it, and §7.2 and §15.5 send it on the next background flush even within 60 seconds of the last, so a level is reported when the child leaves with the phone's Home or Back (issue 83).
 - 2026-12-23 — Ashwin Nair — Bump to v2.78: §4 closes an open game on the return from the background instead of leaving it running under the profile screen, §10.3 removes the page whenever the player is not in focus, and §7.2 and §7A.3 count per-app time only while the game is in focus and the app is in the foreground, always for the child who opened it (`lib/appPlayClock.ts`).
+- 2026-12-24 — Ashwin Nair — Bump to v2.79: §7C appends the third language to the visit code (device field 14, child fields 13 and 14), keeping the `CRP1` marker, and §7D.7 says the Send update link carries the same three languages (issue 87).
