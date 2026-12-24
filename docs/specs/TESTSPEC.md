@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.85 (§3.23, §3.27 and §10.28 cover the third language in the visit code) · **Last updated:** 2026-12-24
-**Trace targets:** PRD v1.47 · DEVSPEC v2.79 · UISPEC v1.47
+**Status:** v1.86 (§3.27 and §10.29 cover the choice of app for Send update) · **Last updated:** 2026-12-24
+**Trace targets:** PRD v1.48 · DEVSPEC v2.80 · UISPEC v1.48
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -905,7 +905,8 @@ file was deleted with the code.
   a line per child and ends with the link, or with the code when no link
   address is set; "Child N" replaces names when they are not shared; the
   code is found again in the link, the whole message and a lower-case paste;
-  targets are WhatsApp then SMS, and SMS only for a number without `+`; the
+  the WhatsApp and text message addresses carry the coach's number and the
+  escaped message, with no WhatsApp address for a number without `+`; the
   update link carries three languages and each child's progress in them.
 - **Visit code:** the coach id rides as device field 13 and reads back
   lower-case; it is empty with no coach; a code without the field decodes
@@ -2572,13 +2573,29 @@ three languages:
       three languages from a scan and from an update. (Needs the matching
       change in that app.)
 
+### 10.29 Choosing the app for Send update
+
+**Scope: app.** DEVSPEC §7D.7, UISPEC S5.3. On a phone with a coach. Run on
+2026-12-24 on a Redmi 23129RN51H (Android 16) with no SIM card and no
+WhatsApp; the unticked items need one of those or a local number:
+
+- [x] Send update shows WhatsApp, Text message and Another app.
+- [ ] With a coach whose number has no `+`, WhatsApp is not listed.
+- [x] Without WhatsApp installed, WhatsApp says "That app did not open.
+      Choose another way." and the list stays open.
+- [x] Another app opens the phone's share list with the whole message; the
+      code in it decodes.
+- [ ] Text message opens the messaging app on a message to the coach (needs a
+      SIM card).
+- [ ] WhatsApp opens on a message to the coach, with the text written.
+
 ## 11. Validation criteria
 
 **Scope: app.**
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (58 suites, 596 tests on
+1. The client suite is green: `npm test` (58 suites, 597 tests on
    2026-12-24), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
@@ -2716,3 +2733,4 @@ the change log of every doc they touch.
 - 2026-12-23 — Ashwin Nair — Bump to v1.83: §3.21 and the `ftmProgress.test.ts` entry cover a level completed just before the child leaves a game, §10.8 adds its phone check, run and passed for Home and for Back, and records the third-language check as passed; §11 counts 583 tests (issue 83).
 - 2026-12-23 — Ashwin Nair — Bump to v1.84: new §3.37 for `appPlayClock.test.ts` (7 tests), §3.21 adds a `childProfiles.test.ts` test for time after another child is chosen, and new §10.27 records the emulator and phone checks; §11 counts 58 suites and 591 tests; trace targets DEVSPEC v2.78 and UISPEC v1.47.
 - 2026-12-24 — Ashwin Nair — Bump to v1.85: §3.23, §3.27 and §3.28 cover the third language in the visit code and the update link, new §10.28 lists its open phone checks; §11 counts 596 tests (issue 87).
+- 2026-12-24 — Ashwin Nair — Bump to v1.86: §3.27 covers the WhatsApp and text message addresses in place of the ordered targets, new §10.29 lists the phone checks for choosing the app and records three as passed; §11 counts 597 tests.
