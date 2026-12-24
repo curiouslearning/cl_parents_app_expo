@@ -69,9 +69,9 @@ describe('encodeCoachQr', () => {
     expect(sections[1]).toBe('UID51IN9AF4PGKVIQS0C7FFCMD20261117201330');
     const utc = NOW.toISOString(); // the snapshot time is written in UTC
     const taken = utc.slice(2, 4) + utc.slice(5, 7) + utc.slice(8, 10) + utc.slice(11, 13) + utc.slice(14, 16);
-    expect(sections[2]).toBe(`${taken}:261119:1.3.0:260930:ENGLISH+ZULU:261102:14:0:5400:22:1:9:31::`);
+    expect(sections[2]).toBe(`${taken}:261119:1.3.0:260930:ENGLISH+ZULU+:261102:14:0:5400:22:1:9:31:`);
     // days 0, 1, 3 and 27 ago played: bits 0, 1, 3, 27
-    expect(sections[3]).toBe('1A2B3C4D:A01:261001:123456:321:261119:800000B:1:12:30:2700+300:17+3:::');
+    expect(sections[3]).toBe('1A2B3C4D:A01:261001:123456:321:261119:800000B:1:12:30:2700+300+:17+3+:');
     expect(sections).toHaveLength(5);
     expect(sections[4]).toBe(coachQrChecksum(sections.slice(0, 4).join('/')));
   });
@@ -123,7 +123,7 @@ describe('decodeCoachQr', () => {
     const two = buildCoachSnapshot(
       input({ children: [child(1, { bookSecondsPrimary: 7200, bookSecondsSecondary: 0 })] }),
     );
-    expect(encodeCoachQr(two).split('/')[3].split(':')[10]).toBe('7200+0');
+    expect(encodeCoachQr(two).split('/')[3].split(':')[10]).toBe('7200+0+');
     expect(decodeCoachQr(encodeCoachQr(two)).children[0]).toMatchObject({
       bookSecondsPrimary: 7200,
       bookSecondsSecondary: 0,
@@ -131,7 +131,7 @@ describe('decodeCoachQr', () => {
     const one = buildCoachSnapshot(
       input({ secondaryLang: null, children: [child(1, { bookSecondsPrimary: 61, bookSecondsSecondary: 999 })] }),
     );
-    expect(encodeCoachQr(one).split('/')[3].split(':')[10]).toBe('61+');
+    expect(encodeCoachQr(one).split('/')[3].split(':')[10]).toBe('61++');
     expect(decodeCoachQr(encodeCoachQr(one)).children[0]).toMatchObject({
       bookSecondsPrimary: 61,
       bookSecondsSecondary: null,
@@ -191,14 +191,14 @@ describe('the Lit Coach id', () => {
     expect(snapshot.coachId).toBe('ng-0417');
     const text = encodeCoachQr(snapshot);
     expect(text).toMatch(QR_ALPHANUMERIC);
-    expect(text.split('/')[2].endsWith(':31:NG-0417:')).toBe(true);
+    expect(text.split('/')[2].endsWith(':31:NG-0417')).toBe(true);
     expect(decodeCoachQr(text)).toEqual(snapshot);
   });
 
   it('is empty when no coach is set, and absent in a code written before it existed', () => {
     const [marker, id, device, kid] = encodeCoachQr(buildCoachSnapshot(input())).split('/');
-    expect(device.endsWith(':31::')).toBe(true);
-    const body = [marker, id, device.replace(/::$/, ''), kid].join('/');
+    expect(device.endsWith(':31:')).toBe(true);
+    const body = [marker, id, device.replace(/:$/, ''), kid].join('/');
     expect(decodeCoachQr(`${body}/${coachQrChecksum(body)}`).coachId).toBeNull();
   });
 });
@@ -223,13 +223,13 @@ describe('the third language', () => {
   const three = (over: Partial<CoachQrInput['children'][number]> = {}) =>
     buildCoachSnapshot(input({ tertiaryLang: 'Afrikaans', children: [child(1, over)] }));
 
-  it('rides in the last fields and leaves the two-language fields as they were', () => {
+  it('is the third item beside the first two in each language field', () => {
     const snapshot = three({ name: 'Ada' });
     const text = encodeCoachQr(snapshot);
     const [, , device, kid] = text.split('/').map((s) => s.split(':'));
-    expect(device[4]).toBe('ENGLISH+ZULU');
-    expect(device[14]).toBe('AFRIKAANS');
-    expect(kid.slice(10)).toEqual(['2700+300', '17+3', '416461', '60', '2']);
+    expect(device[4]).toBe('ENGLISH+ZULU+AFRIKAANS');
+    expect(device).toHaveLength(14);
+    expect(kid.slice(10)).toEqual(['2700+300+60', '17+3+2', '416461']);
     expect(text).toMatch(QR_ALPHANUMERIC);
     expect(decodeCoachQr(text)).toEqual(snapshot);
   });
@@ -243,9 +243,17 @@ describe('the third language', () => {
     expect(zero.children[0]).toMatchObject({ bookSecondsTertiary: 0, ftmLevelTertiary: 0 });
   });
 
-  it('is absent in a code written before it existed', () => {
+  it('keeps every slot in its place on a phone with one language', () => {
+    const text = encodeCoachQr(buildCoachSnapshot(input({ secondaryLang: null })));
+    const [, , device, kid] = text.split('/').map((s) => s.split(':'));
+    expect([device[4], kid[10], kid[11]]).toEqual(['ENGLISH++', '2700++', '17++']);
+  });
+
+  it('is absent in a code written before it existed, with two items in each field', () => {
     const [marker, id, device, kid] = encodeCoachQr(buildCoachSnapshot(input())).split('/');
-    const body = [marker, id, device.replace(/:$/, ''), kid.replace(/::$/, '')].join('/');
+    const body = [marker, id, device, kid].join('/').replace(/\+:/g, ':');
+    expect(body).toContain(':ENGLISH+ZULU:');
+    expect(body).toContain(':2700+300:17+3:');
     const back = decodeCoachQr(`${body}/${coachQrChecksum(body)}`);
     expect(back).toEqual(buildCoachSnapshot(input()));
   });
@@ -254,7 +262,7 @@ describe('the third language', () => {
 describe('the three-language example in docs/coach-qr-format.md', () => {
   it('decodes as the document says', () => {
     const back = decodeCoachQr(
-      'CRP1/K3V9Q0T7M2A8B1C4D5E6F7G8H92026930101112/2611191330:261119:1.3.0:260930:HAUSA+ENGLISHWESTAFRICAN:261102:14:0:5400:22:1:9:31:NG-0417:YORUBA/7F3A9C21:A03:260930:41820:96:261119:810AB5B:1:9:31:7200+900:17+3::1500:6/C04E11D8:A10:261021:3660:11:261114:0001020:0:0:0:600+0:4+0::0:0/4EA8',
+      'CRP1/K3V9Q0T7M2A8B1C4D5E6F7G8H92026930101112/2611191330:261119:1.3.0:260930:HAUSA+ENGLISHWESTAFRICAN+YORUBA:261102:14:0:5400:22:1:9:31:NG-0417/7F3A9C21:A03:260930:41820:96:261119:810AB5B:1:9:31:7200+900+1500:17+3+6:/C04E11D8:A10:261021:3660:11:261114:0001020:0:0:0:600+0+0:4+0+0:/1312',
     );
     expect([back.primaryLang, back.secondaryLang, back.tertiaryLang]).toEqual([
       'hausa',
@@ -299,7 +307,7 @@ describe('child names', () => {
 
   it('reads a code written before names existed', () => {
     const [marker, id, device, kid] = encodeCoachQr(buildCoachSnapshot(input())).split('/');
-    const oldKid = kid.replace(/:::$/, '');
+    const oldKid = kid.replace(/:$/, '');
     const body = [marker, id, device, oldKid].join('/');
     expect(decodeCoachQr(`${body}/${coachQrChecksum(body)}`).children[0].name).toBeNull();
   });

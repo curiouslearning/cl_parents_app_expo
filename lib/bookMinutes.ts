@@ -21,7 +21,7 @@ export function bookMinutes(
 
 /**
  * Lifetime seconds in books for each of the phone's up to three languages: what
- * the visit code carries (docs/coach-qr-format.md, child fields 10 and 13). An app
+ * the visit code carries (docs/coach-qr-format.md, child field 10). An app
  * counts when it is a book in the loaded manifests and its language is that
  * slot's; a slot with no language is null.
  */
