@@ -27,7 +27,7 @@ describe('bookSecondsByLanguage', () => {
     12: { language: 'hausa', isBook: true },
     13: { language: 'english', isBook: true },
     20: { language: 'hausa', isBook: false }, // a game
-    14: { language: 'yoruba', isBook: true }, // a language not on the phone now
+    14: { language: 'yoruba', isBook: true }, // the third language; not counted when that slot is empty
   };
   const usage = [
     { appId: 11, totalSeconds: 600 },
@@ -39,27 +39,31 @@ describe('bookSecondsByLanguage', () => {
     { appId: 13, totalSeconds: -5 },
   ];
   it('adds each language slot\'s books and nothing else', () => {
-    expect(bookSecondsByLanguage(usage, identity, 'hausa', 'english')).toEqual({
+    expect(bookSecondsByLanguage(usage, identity, 'hausa', 'english', 'yoruba')).toEqual({
       primary: 1259,
       secondary: 90,
+      tertiary: 500,
     });
   });
   it('gives null for a slot with no language and 0 for a language with no book time', () => {
-    expect(bookSecondsByLanguage(usage, identity, 'hausa', null)).toEqual({
+    expect(bookSecondsByLanguage(usage, identity, 'hausa', null, null)).toEqual({
       primary: 1259,
       secondary: null,
+      tertiary: null,
     });
-    expect(bookSecondsByLanguage([], identity, 'hausa', 'english')).toEqual({
+    expect(bookSecondsByLanguage([], identity, 'hausa', 'english', 'yoruba')).toEqual({
       primary: 0,
       secondary: 0,
+      tertiary: 0,
     });
-    expect(bookSecondsByLanguage(usage, identity, null, null)).toEqual({
+    expect(bookSecondsByLanguage(usage, identity, null, null, null)).toEqual({
       primary: null,
       secondary: null,
+      tertiary: null,
     });
   });
   it('floors to the same whole minutes as the Parent screen\'s Books row', () => {
-    const { primary } = bookSecondsByLanguage(usage, identity, 'hausa', 'english');
+    const { primary } = bookSecondsByLanguage(usage, identity, 'hausa', 'english', null);
     expect(Math.floor((primary ?? 0) / 60)).toBe(bookMinutes(usage, [11, 12]));
   });
 });

@@ -54,9 +54,13 @@ export interface CoachQrChild {
    */
   bookSecondsPrimary: number | null;
   bookSecondsSecondary: number | null;
+  /** The same for the third language; null = none, or a code written before it existed. */
+  bookSecondsTertiary: number | null;
   /** Feed the Monster levels completed in the primary / secondary language; null = no language in that slot. */
   ftmLevelPrimary: number | null;
   ftmLevelSecondary: number | null;
+  /** The same for the third language; null = none, or a code written before it existed. */
+  ftmLevelTertiary: number | null;
   /**
    * The name the parent gave the child, or null: none was set, or the parent
    * chose not to share names. The only personal detail in the code.
@@ -77,6 +81,8 @@ export interface CoachQrSnapshot {
   /** Language codes, lower-case (e.g. "english"), or null. */
   primaryLang: string | null;
   secondaryLang: string | null;
+  /** Third language; null = none, or a code written before it existed. */
+  tertiaryLang: string | null;
   /** UTC date the server last confirmed receiving a record from this phone, or null if never. */
   lastUploadOn: string | null;
   /** Session events still waiting on the phone to be sent. */
@@ -279,6 +285,10 @@ function encodeChild(c: CoachQrChild): string {
     `${packLevel(c.bookSecondsPrimary)}+${packLevel(c.bookSecondsSecondary)}`,
     `${packLevel(c.ftmLevelPrimary)}+${packLevel(c.ftmLevelSecondary)}`,
     packName(c.name),
+    // The third language is added at the end, not as a third "+" item, so a
+    // reader that knows only two languages still reads the code.
+    packLevel(c.bookSecondsTertiary),
+    packLevel(c.ftmLevelTertiary),
   ].join(':');
 }
 
@@ -303,6 +313,7 @@ export function encodeCoachQr(s: CoachQrSnapshot): string {
     packCount(s.habit.daysInHabit),
     packCount(s.habit.longestHabitDays),
     packWord(s.coachId, '-'),
+    packWord(s.tertiaryLang),
   ].join(':');
   const body = [COACH_QR_MARKER, packWord(s.deviceId), device, ...s.children.map(encodeChild)].join(
     '/',
@@ -345,8 +356,10 @@ function decodeChild(section: string, n: number): CoachQrChild {
     },
     bookSecondsPrimary: bookSeconds(books[0]),
     bookSecondsSecondary: bookSeconds(books[1]),
+    bookSecondsTertiary: bookSeconds(f[13] ?? ''),
     ftmLevelPrimary: level(levels[0]),
     ftmLevelSecondary: level(levels[1]),
+    ftmLevelTertiary: level(f[14] ?? ''),
     // Added after the first release of the format: absent in older codes.
     name: unpackName(f[12] ?? ''),
   };
@@ -384,6 +397,7 @@ export function decodeCoachQr(text: string): CoachQrSnapshot {
     installedOn: unpackDate(d[3], 'install date'),
     primaryLang: lower(langs[0] ?? ''),
     secondaryLang: lower(langs[1] ?? ''),
+    tertiaryLang: lower(d[14] ?? ''),
     lastUploadOn: unpackDate(d[5], 'last upload'),
     eventsWaiting: unpackCount(d[6], 'events waiting'),
     eventsDropped: unpackCount(d[7], 'events dropped'),
@@ -410,11 +424,13 @@ export interface CoachQrChildInput {
   sessions: number;
   usageByDay: DayMap;
   habit: CoachQrHabit | null;
-  /** Lifetime seconds in the books of the primary / secondary language. */
+  /** Lifetime seconds in the books of the primary / secondary / third language. */
   bookSecondsPrimary: number | null;
   bookSecondsSecondary: number | null;
+  bookSecondsTertiary: number | null;
   ftmLevelPrimary: number | null;
   ftmLevelSecondary: number | null;
+  ftmLevelTertiary: number | null;
   /** The parent-given name, or null. Dropped when `shareNames` is false. */
   name?: string | null;
 }
@@ -426,6 +442,7 @@ export interface CoachQrInput {
   dateOfInstall: string | null;
   primaryLang: string | null;
   secondaryLang: string | null;
+  tertiaryLang: string | null;
   lastUploadAt: number | null;
   eventsWaiting: number;
   eventsDropped: number;
@@ -454,6 +471,7 @@ export function buildCoachSnapshot(input: CoachQrInput): CoachQrSnapshot {
     installedOn: utcDateOf(input.dateOfInstall),
     primaryLang: input.primaryLang ? input.primaryLang.toLowerCase() : null,
     secondaryLang: input.secondaryLang ? input.secondaryLang.toLowerCase() : null,
+    tertiaryLang: input.tertiaryLang ? input.tertiaryLang.toLowerCase() : null,
     lastUploadOn: utcDateOf(input.lastUploadAt),
     eventsWaiting: input.eventsWaiting,
     eventsDropped: input.eventsDropped,
@@ -472,8 +490,10 @@ export function buildCoachSnapshot(input: CoachQrInput): CoachQrSnapshot {
       habit: c.habit ?? NO_HABIT,
       bookSecondsPrimary: input.primaryLang ? c.bookSecondsPrimary ?? 0 : null,
       bookSecondsSecondary: input.secondaryLang ? c.bookSecondsSecondary ?? 0 : null,
+      bookSecondsTertiary: input.tertiaryLang ? c.bookSecondsTertiary ?? 0 : null,
       ftmLevelPrimary: input.primaryLang ? c.ftmLevelPrimary ?? 0 : null,
       ftmLevelSecondary: input.secondaryLang ? c.ftmLevelSecondary ?? 0 : null,
+      ftmLevelTertiary: input.tertiaryLang ? c.ftmLevelTertiary ?? 0 : null,
       name: input.shareNames === false ? null : c.name?.trim() || null,
     })),
   };

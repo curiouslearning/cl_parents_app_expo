@@ -1122,6 +1122,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         identity,
         ctx.primaryLang,
         ctx.secondaryLang,
+        ctx.tertiaryLang,
       );
       children.push({
         id: c.id,
@@ -1134,8 +1135,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         habit: habitStatus(st.usageByDay, new Date(), st.longestHabitDays ?? 0),
         bookSecondsPrimary: bookSeconds.primary,
         bookSecondsSecondary: bookSeconds.secondary,
+        bookSecondsTertiary: bookSeconds.tertiary,
         ftmLevelPrimary: await ftmLevel(ctx.primaryLang, c.id),
         ftmLevelSecondary: await ftmLevel(ctx.secondaryLang, c.id),
+        ftmLevelTertiary: await ftmLevel(ctx.tertiaryLang, c.id),
       });
     }
     const [waiting, dropped, lastUploadAt] = await Promise.all([
@@ -1151,6 +1154,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         dateOfInstall: ctx.dateOfInstall,
         primaryLang: ctx.primaryLang,
         secondaryLang: ctx.secondaryLang,
+        tertiaryLang: ctx.tertiaryLang,
         lastUploadAt,
         eventsWaiting: waiting,
         eventsDropped: dropped,

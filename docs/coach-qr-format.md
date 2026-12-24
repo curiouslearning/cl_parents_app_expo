@@ -51,9 +51,10 @@ the same way as the parent phone numbers it holds:
   after reading.
 - A name adds two characters per byte: about 24 for a 12-letter Latin name,
   up to about 120 for a 20-character name in a script such as Bangla.
-- Typical sizes without names: one child about 200 characters (QR version 8, 49×49
-  modules); four children about 410 characters (version 12 or 13, up to
-  69×69 modules).
+- Typical sizes without names: one child about 220 characters (QR version 8, 49×49
+  modules); four children about 440 characters (version 13, 69×69 modules),
+  with three languages on the phone. Four children with 20-character Bangla
+  names reach about 890 characters (version 19, 93×93 modules).
   The app draws it up to 300 points wide.
 - The snapshot is built at the moment the parent opens the code, so it is
   always current. Closing and reopening rebuilds it.
@@ -110,7 +111,7 @@ all; do not assume a fixed length.
 | 1 | Local date | `YYMMDD` | The phone's local date at that moment. All "days ago" values count back from this date. |
 | 2 | App version | text, e.g. `2.0.0` | Version of the parent app. |
 | 3 | Install date | `YYMMDD`, UTC | When the app was first opened on this phone. |
-| 4 | Languages | `PRIMARY+SECONDARY` | The phone's two language slots, as language codes (`HAUSA`, `ENGLISHWESTAFRICAN`). The secondary may be empty: `HAUSA+`. |
+| 4 | Languages | `PRIMARY+SECONDARY` | The phone's first two language slots (the third is field 14), as language codes (`HAUSA`, `ENGLISHWESTAFRICAN`). The secondary may be empty: `HAUSA+`. |
 | 5 | Last upload | `YYMMDD`, UTC, or empty | The last day our server confirmed receiving a record from this phone. Empty = never (or never since this field was introduced). |
 | 6 | Events waiting | count | Session records still on the phone waiting to be sent. |
 | 7 | Events dropped | count | Session records discarded because the waiting list was full (lifetime). |
@@ -120,6 +121,7 @@ all; do not assume a fixed length.
 | 11 | Phone days in habit | count | Current unbroken run of in-habit days. |
 | 12 | Phone longest habit | count | Longest run ever. |
 | 13 | Coach ID | letters, digits, `-` | The family's Reading Coach, as set on the phone. Lower-case it after reading. Added 2026-11-20; a code written before then has no field 13. See below. |
+| 14 | Third language | language code, or empty | The phone's third language slot, written like field 4 (`YORUBA`). Empty = the phone has no third language. Added 2026-12-24; a code written before then has no field 14, which means not known: the phone may have a third language. |
 
 Fields 5 to 7 tell the coach, and us, whether the phone's data is getting
 through. A phone with heavy use, an old or empty last-upload date and events
@@ -151,6 +153,8 @@ coach who is scanning:
 | 10 | Book seconds | `P+S` | Lifetime seconds the child has spent in books, for the primary and the secondary language, in the same order as device field 4 and child field 11. All of a language's books are added together. An empty item means there is no language in that slot; `0` means no book time yet. Until 2026-12-07 this field was one number, a count of book sessions; see "Changes to this format". |
 | 11 | Feed the Monster levels | `P+S` | Levels completed in the primary and the secondary language, in the same order as device field 4. An empty item means there is no language in that slot; `0` means no level completed yet. |
 | 12 | Name | hex, or empty | The name the parent gave the child, as the hex of its UTF-8 bytes (two hex digits per byte). Empty when no name was set or the parent chose not to share names. Added 2026-11-19; a code written before then has no field 12. See below. |
+| 13 | Book seconds, third language | count, or empty | As field 10, for the language in device field 14. Empty = no third language; `0` = no book time in it yet. Added 2026-12-24; absent in older codes. |
+| 14 | Feed the Monster levels, third language | count, or empty | As field 11, for the language in device field 14. Empty = no third language; `0` = no level completed yet. Added 2026-12-24; absent in older codes. |
 
 **Last 28 days.** Read the 7 hex digits as one 28-bit number. Bit 0 (the
 lowest) is the local date in device field 1; bit 1 is the day before; bit 27
@@ -171,7 +175,13 @@ A name is at most 20 characters. Show the name beside the child's avatar and
 progress; when the field is empty, show the avatar alone. Follow the handling
 rules at the top of this document.
 
-**Book seconds** counts the books of the two languages currently on the
+**Third language.** A family can have up to three languages. The first two
+stay where they were (device field 4, child fields 10 and 11); the third is
+in its own fields at the end (device field 14, child fields 13 and 14), so a
+reader that knows only two languages still reads the code. To show all of a
+family's progress, read both places.
+
+**Book seconds** counts the books of the up to three languages currently on the
 phone. Time in a language the family has since replaced is not counted.
 Whole minutes, rounded down (`floor(seconds / 60)`), give the number on the
 parent's own screen, where each language's Books row reads "n of 240
@@ -220,6 +230,22 @@ section ends with an empty name field. Read as:
   African). Feed the Monster: 4 levels in Hausa, none in English (West
   African).
 - **Check** `F1BC`.
+
+This code was written before 2026-12-24, so it has no third-language fields.
+
+### The same phone with a third language
+
+```
+CRP1/K3V9Q0T7M2A8B1C4D5E6F7G8H92026930101112/2611191330:261119:1.3.0:260930:HAUSA+ENGLISHWESTAFRICAN:261102:14:0:5400:22:1:9:31:NG-0417:YORUBA/7F3A9C21:A03:260930:41820:96:261119:810AB5B:1:9:31:7200+900:17+3::1500:6/C04E11D8:A10:261021:3660:11:261114:0001020:0:0:0:600+0:4+0::0:0/4EA8
+```
+
+284 characters, QR version 10. Everything reads as above, and in addition:
+
+- **Phone:** third language yoruba.
+- **Child `7f3a9c21`:** 1,500 seconds (25 minutes) in Yoruba books and 6 Feed
+  the Monster levels in Yoruba. The empty field before them is the name.
+- **Child `c04e11d8`:** no book time and no level in Yoruba yet.
+- **Check** `4EA8`.
 
 ## The update message (a virtual visit)
 
@@ -318,3 +344,4 @@ online record means records are stuck on the phone.
 | 2026-11-20 | The update message and update link added (the same CRP1 text, sent by WhatsApp or text). |
 | 2026-11-23 | Wording only: parents now see "Reading Coach" and "Visit code". Send update opens WhatsApp first, a text message otherwise. No change to the format. |
 | 2026-11-20 | Device field 13 added: the family's coach ID. The code moved from Settings to My Lit Coach on the Parent screen and is shown only once a coach is set. |
+| 2026-12-24 | Third language added: device field 14 (its code), child field 13 (its book seconds) and child field 14 (its Feed the Monster levels). Nothing before them moved, so the marker stays `CRP1`. The update link carries the same text and so the same fields. |

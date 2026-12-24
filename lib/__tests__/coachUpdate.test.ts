@@ -28,8 +28,10 @@ const kid = (n: number, name: string | null, offsets: number[], level: number) =
   habit: null,
   bookSecondsPrimary: 120,
   bookSecondsSecondary: null,
+  bookSecondsTertiary: null,
   ftmLevelPrimary: level,
   ftmLevelSecondary: null,
+  ftmLevelTertiary: null,
 });
 
 const input = (over: Partial<CoachQrInput> = {}): CoachQrInput => ({
@@ -39,6 +41,7 @@ const input = (over: Partial<CoachQrInput> = {}): CoachQrInput => ({
   dateOfInstall: '2026-09-30T10:11:12.000Z',
   primaryLang: 'hausa',
   secondaryLang: null,
+  tertiaryLang: null,
   lastUploadAt: null,
   eventsWaiting: 0,
   eventsDropped: 0,
@@ -102,6 +105,35 @@ describe('the update message', () => {
     expect(msg).toContain('Child 1: played 4 of the last 7 days. Level 17.');
     expect(msg).not.toContain('Ada');
     expect(msg).not.toContain('416461');
+  });
+
+  it('carries three languages in the link, with each child\'s progress in them', () => {
+    const three = buildCoachSnapshot(
+      input({
+        secondaryLang: 'english',
+        tertiaryLang: 'yoruba',
+        children: [
+          {
+            ...kid(1, 'Ada', [0], 17),
+            bookSecondsSecondary: 60,
+            bookSecondsTertiary: 30,
+            ftmLevelSecondary: 5,
+            ftmLevelTertiary: 2,
+          },
+        ],
+      }),
+    );
+    const msg = buildUpdateMessage({
+      snapshot: three,
+      codeText: encodeCoachQr(three),
+      coachName: 'Amina',
+      linkBase: 'https://roster.example/visit',
+      words,
+    });
+    const back = decodeCoachQr(findVisitCode(msg) as string);
+    expect([back.primaryLang, back.secondaryLang, back.tertiaryLang]).toEqual(['hausa', 'english', 'yoruba']);
+    expect(back.children[0]).toMatchObject({ bookSecondsTertiary: 30, ftmLevelTertiary: 2 });
+    expect(back).toEqual(three);
   });
 
   it('can be read back from the link, the whole message, or a paste', () => {
