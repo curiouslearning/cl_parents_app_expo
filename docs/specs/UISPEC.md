@@ -1,7 +1,7 @@
 # UISPEC — Curious Reader
 
-**Status:** v1.48 (S5.3: Send update asks which app to use) · **Last updated:** 2026-12-24
-**Trace targets:** PRD v1.48 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.80 (§3–§15B)
+**Status:** v1.47 (S0.2: returning to the app closes an open game) · **Last updated:** 2026-12-23
+**Trace targets:** PRD v1.43 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.78 (§3–§15B)
 
 This document defines every user-facing surface — every screen, every
 state, every status-dependent visibility rule, and every acceptance
@@ -739,18 +739,11 @@ coach".
 - There is **no scan button on the card**. Scanning is only for adding a
   coach. To change coach, the parent removes the coach in Settings (S6.4)
   and adds the new one here.
-- **Send update** opens a popup titled "How do you want to send it?" with
-  one row per way, each with an icon, and Close. Tapping outside also closes
-  it. The choice is asked every time. The message is already written
-  (DEVSPEC §7D.7) and the parent taps Send in the app they picked:
-  - **WhatsApp**, on a new message to the coach. Not shown when the number is
-    not international (does not start with "+").
-  - **Text message**, on a new message to the coach.
-  - **Another app**, with the line "Choose your coach in that app.": the
-    phone's own share list.
-
-  When the app does not open, an alert titled "My Reading Coach" says "That
-  app did not open. Choose another way." and the popup stays open.
+- **Send update** opens **WhatsApp** on a new message to the coach with the
+  text already written (DEVSPEC §7D.7), or the phone's messaging app when
+  WhatsApp is not installed or the number is not international (does not
+  start with "+"). The parent taps Send there. If neither opens, an alert
+  titled "My Reading Coach" says "No messaging app found on this phone."
 - **Visit code:** a modal titled "Visit code" with the line "Your coach
   scans this to see your children's progress.", the code (DEVSPEC §7C) black
   on white up to 300 points wide (a spinner while it is built), the device
@@ -805,17 +798,9 @@ Scenario: Changing coach
 Scenario: Sending an update
   Given the phone has a coach
   When the parent taps "Send update"
-  And picks "WhatsApp"
-  Then WhatsApp opens on a message to that number
+  Then WhatsApp opens on a message to that number, or the messaging app when WhatsApp is not installed
   And the message has a line for each child and ends with the visit data
   And nothing is sent until the parent taps Send
-
-Scenario: Sending an update from a phone without WhatsApp
-  Given the phone has a coach and WhatsApp is not installed
-  When the parent taps "Send update" and picks "WhatsApp"
-  Then the app says "That app did not open. Choose another way."
-  When the parent picks "Another app"
-  Then the phone's share list opens with the same message
 
 Scenario: A code that is not a coach code
   When the parent scans a family's visit code or any other QR code
@@ -1529,4 +1514,3 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 - 2026-12-21 — Ashwin Nair — Bump to v1.45: S0.4 adds the line "Language <x> of <n>: <name>" while languages install (onboarding, `?manifests=` link and Settings Save) and labels the count "Games and books: <x> of <n>"; S1.1 lists the chosen languages first in the Settings sheet under "Your languages" and reads the country from a Region the parent chose before the time zone.
 - 2026-12-23 — Ashwin Nair — Bump to v1.46: S3 and S3.1 bring back the globe button and the "Change language" popup, listing up to three languages and changing only that child's language; S6.1 "Your child plays in" shows one set of language buttons per child; S9 rows updated.
 - 2026-12-23 — Ashwin Nair — Bump to v1.47: S0.2 says the return from the background closes every other screen, an open game included, with a new scenario; trace target DEVSPEC v2.78.
-- 2026-12-24 — Ashwin Nair — Bump to v1.48: S5.3 Send update asks how to send (WhatsApp, Text message or Another app) in place of opening WhatsApp first, with a new scenario; trace targets PRD v1.48 and DEVSPEC v2.80.

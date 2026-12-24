@@ -250,8 +250,8 @@ CRP1/K3V9Q0T7M2A8B1C4D5E6F7G8H92026930101112/2611191330:261119:1.3.0:260930:HAUS
 ## The update message (a virtual visit)
 
 When the coach is not there, the parent taps **Send update** under My Lit
-Coach and picks WhatsApp, a text message or another app. The Parent App
-drafts the message there and the parent taps Send. The app cannot send
+Coach. The Parent App drafts a message to the coach's number in WhatsApp, or
+in the phone's messaging app, and the parent taps Send. The app cannot send
 it by itself, and it cannot choose how a long text message is carried: the
 phone decides between several SMS, one MMS or a chat message.
 

@@ -1,9 +1,8 @@
 // "Send update to Lit Coach" (PRD R-26, DEVSPEC §7D.7): a virtual visit.
 //
 // The app cannot send a message itself. It drafts one — a few readable lines
-// and the visit data — and opens the app the parent picks: WhatsApp or a text
-// message with the coach's number filled in, or any other app through the
-// phone's share list. The parent taps Send there.
+// and the visit data — and opens WhatsApp or the phone's messaging app with
+// the coach's number filled in; the parent taps Send.
 //
 // The visit data is the same CRP1 text as the visit code (lib/coachQr.ts),
 // carried after the "#" of the update link so the coach can tap it and the
@@ -91,15 +90,18 @@ export function buildUpdateMessage(input: {
 }
 
 /**
- * The WhatsApp address of a drafted message to the coach, or null: WhatsApp
- * needs the number in international form (leading "+").
+ * The addresses to try, in order, to open a drafted message to the coach:
+ * WhatsApp first, then the phone's messaging app. The caller moves on to the
+ * next when one fails to open, which is how a phone without WhatsApp ends up
+ * sending a text message. WhatsApp needs the number in international form
+ * (leading "+"), so a local number goes straight to a text message.
  */
-export function whatsAppLink(coach: CoachDetails, message: string): string | null {
-  if (!coach.phone.startsWith('+')) return null;
-  return `whatsapp://send?phone=${coach.phone.slice(1)}&text=${encodeURIComponent(message)}`;
-}
-
-/** The address that drafts the message as a text message to the coach. */
-export function textMessageLink(coach: CoachDetails, message: string): string {
-  return `sms:${coach.phone}?body=${encodeURIComponent(message)}`;
+export function messageTargets(coach: CoachDetails, message: string): string[] {
+  const body = encodeURIComponent(message);
+  const out: string[] = [];
+  if (coach.phone.startsWith('+')) {
+    out.push(`whatsapp://send?phone=${coach.phone.slice(1)}&text=${body}`);
+  }
+  out.push(`sms:${coach.phone}?body=${body}`);
+  return out;
 }

@@ -118,11 +118,10 @@ recorded as for any install.
 
 ## Send update
 
-The parent taps **Send update** and picks how to send the drafted message:
-**WhatsApp** (only when the number is in international form) or a **text
-message**, both opened on the coach's number, or **another app** from the
-phone's share list, where the parent picks the coach. The coach has no say in
-which, so an update can arrive by any app.
+The parent taps **Send update** and the Parent App opens a drafted message
+to the coach's number: **in WhatsApp**, and in the phone's messaging app
+only when WhatsApp is not installed or the number is not in international
+form. The coach has no say in which; there is no channel preference.
 
 ## What the roster needs to do
 

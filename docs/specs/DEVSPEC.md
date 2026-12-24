@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.80 (§7D.7: the parent picks the app that sends an update) · **Last updated:** 2026-12-24
-**Trace target:** PRD v1.48 (R-01…R-27, G1…G6) · UISPEC v1.48 · TESTSPEC v1.86
+**Status:** v2.79 (§7C, §7D.7: the visit code and Send update carry the third language) · **Last updated:** 2026-12-24
+**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.47 · TESTSPEC v1.84
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -2153,20 +2153,15 @@ before any release.) Warehouse columns for these fields are not added yet.
   (§7C); only the readable line per child is limited to the primary language.
 - `findVisitCode(text)` finds the CRP1 text in a link, a message or a paste:
   the reference reader for the Coaches App.
-- `whatsAppLink(coach, message)` is
-  `whatsapp://send?phone=<digits>&text=…`, or null when the number does not
-  start with `+` (WhatsApp needs the international form).
-  `textMessageLink(coach, message)` is `sms:<number>?body=…`.
+- `messageTargets(coach, message)` lists what to open, in order:
+  `whatsapp://send?phone=<digits>&text=…` when the number starts with `+`
+  (WhatsApp needs the international form), then `sms:<number>?body=…`.
+  There is no channel preference: WhatsApp is always tried first and the
+  text message is the fallback when it does not open.
 
-Send update first asks which app to use (UISPEC S5.3); the choice is not
-stored. `LitCoachSection.sendUpdate(way)` then builds the visit code with the
-stored names choice, decodes it for the summary, and hands the message over:
-`Linking.openURL` on the WhatsApp or text message address, or React Native's
-`Share.share({ message })` for another app, which opens the phone's share
-list. The share list takes no recipient, so there the parent picks the coach.
-If the hand-over throws (WhatsApp is not installed) an alert says so and the
-list stays open; an app that opens and then refuses, such as a messaging app
-on a phone with no SIM card, cannot be detected. Opening the
+`LitCoachSection.sendUpdate` builds the visit code with the stored
+names choice, decodes it for the summary, and calls `Linking.openURL` on
+each target until one opens; if none does it shows an alert. Opening the
 other app backgrounds this one, so on return `ScreenLockGuard` shows the
 profile screen, as after any absence. Nothing is uploaded and no event is
 emitted when an update is drafted; the app cannot tell whether it was sent.
@@ -4358,4 +4353,3 @@ retranslated from `en.json` before the next study build.
 - 2026-12-23 — Ashwin Nair — Bump to v2.77: §10.3 and §10.4 record a Feed The Monster level as soon as the game saves it, and §7.2 and §15.5 send it on the next background flush even within 60 seconds of the last, so a level is reported when the child leaves with the phone's Home or Back (issue 83).
 - 2026-12-23 — Ashwin Nair — Bump to v2.78: §4 closes an open game on the return from the background instead of leaving it running under the profile screen, §10.3 removes the page whenever the player is not in focus, and §7.2 and §7A.3 count per-app time only while the game is in focus and the app is in the foreground, always for the child who opened it (`lib/appPlayClock.ts`).
 - 2026-12-24 — Ashwin Nair — Bump to v2.79: §7C appends the third language to the visit code (device field 14, child fields 13 and 14), keeping the `CRP1` marker, and §7D.7 says the Send update link carries the same three languages (issue 87).
-- 2026-12-24 — Ashwin Nair — Bump to v2.80: §7D.7 lets the parent pick WhatsApp, a text message or another app (the phone's share list) for Send update, in place of trying WhatsApp and then a text message.

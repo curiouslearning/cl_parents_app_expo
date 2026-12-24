@@ -5,8 +5,7 @@ import {
   coachUpdateLink,
   daysPlayedThisWeek,
   findVisitCode,
-  textMessageLink,
-  whatsAppLink,
+  messageTargets,
   type UpdateWords,
 } from '../coachUpdate';
 
@@ -155,17 +154,15 @@ describe('the update message', () => {
   });
 });
 
-describe('the ways to send an update', () => {
+describe('messageTargets', () => {
   const coach = { id: 'ng-0417', name: 'Amina', phone: '+2348012345678' };
-  it('drafts a WhatsApp message to the coach', () => {
-    expect(whatsAppLink(coach, 'a b&c')).toBe('whatsapp://send?phone=2348012345678&text=a%20b%26c');
+  it('tries WhatsApp first, then a text message', () => {
+    expect(messageTargets(coach, 'a b&c')).toEqual([
+      'whatsapp://send?phone=2348012345678&text=a%20b%26c',
+      'sms:+2348012345678?body=a%20b%26c',
+    ]);
   });
-  it('drafts a text message to the coach', () => {
-    expect(textMessageLink(coach, 'a b&c')).toBe('sms:+2348012345678?body=a%20b%26c');
-  });
-  it('offers no WhatsApp when the number is not in international form', () => {
-    const local = { ...coach, phone: '08012345678' };
-    expect(whatsAppLink(local, 'hi')).toBeNull();
-    expect(textMessageLink(local, 'hi')).toBe('sms:08012345678?body=hi');
+  it('uses a text message when the number is not in international form', () => {
+    expect(messageTargets({ ...coach, phone: '08012345678' }, 'hi')).toEqual(['sms:08012345678?body=hi']);
   });
 });
