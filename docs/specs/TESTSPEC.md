@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.85 (§3.23, §3.27 and §10.28 cover the third language in the visit code) · **Last updated:** 2026-12-24
-**Trace targets:** PRD v1.47 · DEVSPEC v2.79 · UISPEC v1.47
+**Status:** v1.86 (§3.23 and §10.28 cover three languages in the same visit code fields) · **Last updated:** 2026-12-24
+**Trace targets:** PRD v1.47 · DEVSPEC v2.80 · UISPEC v1.47
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -806,19 +806,20 @@ file was deleted with the code.
 
 - The checksum matches the published CRC-16/CCITT-FALSE value (`123456789`
   → `29B1`).
-- The text has the documented layout: marker, upper-cased device id, the 15
+- The text has the documented layout: marker, upper-cased device id, the 14
   device fields, one section per child, then the check value; the 28-day
   field sets bit N for play N days before the local date.
 - Only characters from the QR alphanumeric set are written, whatever the
   app version or language code contains.
 - Four children with large values in three languages stay under 560
   characters; with 20-character Bangla names too, under 1,000.
-- The third language is written as device field 14 and child fields 13 and
-  14, with fields 4, 10 and 11 unchanged, and is read back; no third
-  language reads back as null, apart from `0`; a code without the fields
-  still decodes; the three-language example in `docs/coach-qr-format.md`
-  decodes as the document says.
-- Book seconds (child field 10) are written as `P+S` and read back; with no
+- The third language is the third `+` item of device field 4 and child
+  fields 10 and 11, and is read back; no third language reads back as null,
+  apart from `0`; a phone with one language still writes three items
+  (`ENGLISH++`); a code with two items in each field still decodes; the
+  three-language example in `docs/coach-qr-format.md` decodes as the
+  document says.
+- Book seconds (child field 10) are written as `F+S+T` and read back; with no
   second language the second item is empty and reads back as null, apart
   from `0`; a code whose field 10 is a single number (the book-session
   count of builds before 2026-12-07) is refused.
@@ -925,7 +926,7 @@ file was deleted with the code.
   and round down; ids match as numbers or text.
 - The bar fraction is in proportion, is full at 240 and beyond, and is 0
   for zero, negative or non-numeric input.
-- `bookSecondsByLanguage` (the visit code's fields 10 and 13, DEVSPEC §7C) adds
+- `bookSecondsByLanguage` (the visit code's child field 10, DEVSPEC §7C) adds
   each language slot's books and nothing else (not games, not a language
   off the phone, not an app outside the loaded manifests, not a negative
   value), gives null for a slot with no language and 0 for a language with
@@ -2560,15 +2561,24 @@ release build and a temporary log line for every per-app write.
 **Scope: app.** DEVSPEC §7C, §7D.7. On a phone with a coach, two children and
 three languages:
 
-- [ ] Play Feed The Monster and open a book in the third language as one
-      child. Open the visit code and decode it: device field 14 is the third
-      language, and that child's fields 13 and 14 match the Books and Letters
-      rows of Parent home for it. The other child has `0` in both.
+- [x] Play Feed The Monster in the third language as one child. Open the
+      visit code and decode it: the third item of device field 4 is the
+      third language, and the third item of that child's field 11 matches
+      the Letters row of Parent home for it. The other child has `0`.
+      (Passed 2026-12-24 on a Redmi 23129RN51H, Android 16, four children,
+      Tamil, Kannada and Indian English: field 4
+      `TAMIL+KANNADA+INDIANENGLISH`; the child at level 2 in Indian English
+      had `0+0+2`, the child at level 1 in Tamil `1+0+0`. Read from a
+      screenshot by a decoder, not by a second phone's camera.)
+- [ ] Open a book in the third language for more than a minute: the third
+      item of that child's field 10 matches the Books row. (Not run: the
+      languages on that phone had no books.)
 - [ ] Tap Send update: the code in the drafted message carries the same
-      fields.
+      fields. (Not run: with no SIM card and no WhatsApp the messaging app
+      opened on the coach's number but showed no draft.)
 - [ ] Remove the third language in Settings and open the code again: the
-      three fields are empty.
-- [ ] A Literacy Coach app build that reads the new fields shows one, two and
+      third item of each of the three fields is empty.
+- [ ] A Literacy Coach app build that reads the third items shows one, two and
       three languages from a scan and from an update. (Needs the matching
       change in that app.)
 
@@ -2578,7 +2588,7 @@ three languages:
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (58 suites, 596 tests on
+1. The client suite is green: `npm test` (58 suites, 597 tests on
    2026-12-24), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
@@ -2716,3 +2726,4 @@ the change log of every doc they touch.
 - 2026-12-23 — Ashwin Nair — Bump to v1.83: §3.21 and the `ftmProgress.test.ts` entry cover a level completed just before the child leaves a game, §10.8 adds its phone check, run and passed for Home and for Back, and records the third-language check as passed; §11 counts 583 tests (issue 83).
 - 2026-12-23 — Ashwin Nair — Bump to v1.84: new §3.37 for `appPlayClock.test.ts` (7 tests), §3.21 adds a `childProfiles.test.ts` test for time after another child is chosen, and new §10.27 records the emulator and phone checks; §11 counts 58 suites and 591 tests; trace targets DEVSPEC v2.78 and UISPEC v1.47.
 - 2026-12-24 — Ashwin Nair — Bump to v1.85: §3.23, §3.27 and §3.28 cover the third language in the visit code and the update link, new §10.28 lists its open phone checks; §11 counts 596 tests (issue 87).
+- 2026-12-24 — Ashwin Nair — Bump to v1.86: §3.23, §3.28 and §10.28 cover three languages as three items in the same visit code fields, with a new test for a phone with one language, and §10.28 records the level check as passed on a phone; §11 counts 597 tests; trace target DEVSPEC v2.80 (issue 87).

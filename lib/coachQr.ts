@@ -282,13 +282,10 @@ function encodeChild(c: CoachQrChild): string {
     packFlag(c.habit.inHabit),
     packCount(c.habit.daysInHabit),
     packCount(c.habit.longestHabitDays),
-    `${packLevel(c.bookSecondsPrimary)}+${packLevel(c.bookSecondsSecondary)}`,
-    `${packLevel(c.ftmLevelPrimary)}+${packLevel(c.ftmLevelSecondary)}`,
+    // One item per language slot, in the order of the device's languages field.
+    [c.bookSecondsPrimary, c.bookSecondsSecondary, c.bookSecondsTertiary].map(packLevel).join('+'),
+    [c.ftmLevelPrimary, c.ftmLevelSecondary, c.ftmLevelTertiary].map(packLevel).join('+'),
     packName(c.name),
-    // The third language is added at the end, not as a third "+" item, so a
-    // reader that knows only two languages still reads the code.
-    packLevel(c.bookSecondsTertiary),
-    packLevel(c.ftmLevelTertiary),
   ].join(':');
 }
 
@@ -303,7 +300,7 @@ export function encodeCoachQr(s: CoachQrSnapshot): string {
     packDate(s.localDate),
     packWord(s.appVersion, '.-'),
     packDate(s.installedOn),
-    `${packWord(s.primaryLang)}+${packWord(s.secondaryLang)}`,
+    [s.primaryLang, s.secondaryLang, s.tertiaryLang].map((lang) => packWord(lang)).join('+'),
     packDate(s.lastUploadOn),
     packCount(s.eventsWaiting),
     packCount(s.eventsDropped),
@@ -313,7 +310,6 @@ export function encodeCoachQr(s: CoachQrSnapshot): string {
     packCount(s.habit.daysInHabit),
     packCount(s.habit.longestHabitDays),
     packWord(s.coachId, '-'),
-    packWord(s.tertiaryLang),
   ].join(':');
   const body = [COACH_QR_MARKER, packWord(s.deviceId), device, ...s.children.map(encodeChild)].join(
     '/',
@@ -356,10 +352,11 @@ function decodeChild(section: string, n: number): CoachQrChild {
     },
     bookSecondsPrimary: bookSeconds(books[0]),
     bookSecondsSecondary: bookSeconds(books[1]),
-    bookSecondsTertiary: bookSeconds(f[13] ?? ''),
+    // A code written before 2026-12-24 has two items: no third language known.
+    bookSecondsTertiary: bookSeconds(books[2] ?? ''),
     ftmLevelPrimary: level(levels[0]),
     ftmLevelSecondary: level(levels[1]),
-    ftmLevelTertiary: level(f[14] ?? ''),
+    ftmLevelTertiary: level(levels[2] ?? ''),
     // Added after the first release of the format: absent in older codes.
     name: unpackName(f[12] ?? ''),
   };
@@ -397,7 +394,7 @@ export function decodeCoachQr(text: string): CoachQrSnapshot {
     installedOn: unpackDate(d[3], 'install date'),
     primaryLang: lower(langs[0] ?? ''),
     secondaryLang: lower(langs[1] ?? ''),
-    tertiaryLang: lower(d[14] ?? ''),
+    tertiaryLang: lower(langs[2] ?? ''),
     lastUploadOn: unpackDate(d[5], 'last upload'),
     eventsWaiting: unpackCount(d[6], 'events waiting'),
     eventsDropped: unpackCount(d[7], 'events dropped'),

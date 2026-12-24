@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.79 (§7C, §7D.7: the visit code and Send update carry the third language) · **Last updated:** 2026-12-24
-**Trace target:** PRD v1.42 (R-01…R-27, G1…G6) · UISPEC v1.47 · TESTSPEC v1.84
+**Status:** v2.80 (§7C: all three languages share the same visit code fields) · **Last updated:** 2026-12-24
+**Trace target:** PRD v1.47 (R-01…R-27, G1…G6) · UISPEC v1.47 · TESTSPEC v1.86
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -1971,8 +1971,8 @@ must change together.
   levels for each of the up to three languages (per-child progress, with the
   legacy per-device key for the first child, as in the flush). Removed
   children are left out.
-- **Book seconds** (child field 10, `P+S`) is `bookSecondsByLanguage` in
-  `lib/bookMinutes.ts`: for the primary and for the secondary language, the
+- **Book seconds** (child field 10, `F+S+T`) is `bookSecondsByLanguage` in
+  `lib/bookMinutes.ts`: for the first, second and third language, the
   sum of `totalSeconds` over the child's `appUsage` entries whose app is a
   book (a manifest tile with a `bookSlug`) in that language, as whole
   seconds. A slot with no language is empty; a language with no book time
@@ -1982,14 +1982,15 @@ must change together.
   since been replaced is not counted. Until 2026-12-07, before any release,
   this field was a single count of book sessions; `decodeCoachQr` refuses a
   code whose field 10 has no `+`.
-- **Third language:** the primary and secondary languages keep their
-  `P+S` places (device field 4, child fields 10 and 11). The third is
-  appended: device field 14 is its code, child field 13 its book seconds
-  (the same rule as field 10) and child field 14 its Feed the Monster
-  levels. All three are empty when the phone has no third language, and `0`
-  keeps its meaning of nothing done yet. They are trailing fields, so the
-  marker stays `CRP1`, a reader that knows two languages still reads the
-  code, and a code without them decodes with `null` in each.
+- **Three languages:** device field 4 (language codes), child field 10 (book
+  seconds) and child field 11 (Feed the Monster levels) each hold one item
+  per language slot, joined by `+`, always three and always in the order
+  first, second, third. An item is empty when that slot has no language
+  (`HAUSA++`), and `0` keeps its meaning of nothing done yet. The third item
+  was added on 2026-12-24, before any release, so the marker stays `CRP1` as
+  an exception to the rule above; a reader that expects exactly two items
+  must be updated. A code with two items decodes with `null` for the third
+  language.
 - **Sync health:** events waiting is the session outbox length, events
   dropped is the lifetime prune count (§15.4a), and last upload is
   `@cr_last_server_ack_v1`, stamped by `lib/crEvents/firestore.ts` whenever a
@@ -4353,3 +4354,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-23 — Ashwin Nair — Bump to v2.77: §10.3 and §10.4 record a Feed The Monster level as soon as the game saves it, and §7.2 and §15.5 send it on the next background flush even within 60 seconds of the last, so a level is reported when the child leaves with the phone's Home or Back (issue 83).
 - 2026-12-23 — Ashwin Nair — Bump to v2.78: §4 closes an open game on the return from the background instead of leaving it running under the profile screen, §10.3 removes the page whenever the player is not in focus, and §7.2 and §7A.3 count per-app time only while the game is in focus and the app is in the foreground, always for the child who opened it (`lib/appPlayClock.ts`).
 - 2026-12-24 — Ashwin Nair — Bump to v2.79: §7C appends the third language to the visit code (device field 14, child fields 13 and 14), keeping the `CRP1` marker, and §7D.7 says the Send update link carries the same three languages (issue 87).
+- 2026-12-24 — Ashwin Nair — Bump to v2.80: §7C writes the third language as a third `+` item beside the first two in device field 4 and child fields 10 and 11, in place of its own fields at the end (device 14, child 13 and 14), before any release and keeping the `CRP1` marker (issue 87).
