@@ -1,9 +1,9 @@
 // Which language each child plays in (DEVSPEC §7A.5, PRD R-22).
 //
 // The parent chooses up to three languages for the phone; each child plays in
-// one of them. The child changes it with the globe on child home, the parent
-// in Settings. A choice names the language's manifest, not its slot: a slot's
-// content moves when the parent removes or reorders languages.
+// one of them. It changes only with the globe on child home. A choice names
+// the language's manifest, not its slot: a slot's content moves when the
+// parent removes or reorders languages.
 //
 // Kept under its own key so the shape of `@cr_children_v1` does not change.
 

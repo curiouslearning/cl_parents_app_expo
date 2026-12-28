@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.86 (§3.23 and §10.28 cover three languages in the same visit code fields) · **Last updated:** 2026-12-24
-**Trace targets:** PRD v1.47 · DEVSPEC v2.80 · UISPEC v1.47
+**Status:** v1.87 (§10.29: phone checks for Settings without a language choice per child) · **Last updated:** 2026-12-28
+**Trace targets:** PRD v1.48 · DEVSPEC v2.81 · UISPEC v1.48
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -2442,7 +2442,8 @@ DEVSPEC §5.1, §6.5, §11.1; UISPEC S1.1, S3, S5, S6.1. All passed.
       (The globe is back since §10.26.)
 - [x] Settings shows "LANGUAGES: Indian English, Hindi, Kannada" and
       "YOUR CHILD PLAYS IN" with the three, Indian English selected;
-      tapping Hindi selects it at once.
+      tapping Hindi selects it at once. (The "Your child plays in" buttons
+      are gone since §10.29.)
 - [x] Languages sheet: the three are ticked in order with "Save"; unticking
       Kannada and ticking Tamil, then Save, asks "Remove languages?";
       Remove installs Tamil in 16 s (core copied, 168/169 files) and the
@@ -2512,6 +2513,8 @@ off, 2026-12-22. Both passed:
 ### 10.26 Language per child and the child's globe
 
 **Scope: app.** DEVSPEC §7A.5, §8, §11.1; UISPEC S3.1, S6.1.
+The checks below that use "Your child plays in" in Settings are superseded by
+§10.29, which removes it.
 Run on 2026-12-23 on an Android 16 emulator (new install, Tamil, Telugu and
 English through a `?manifests=` link) and on the Redmi 23129RN51H, updated
 over the earlier 2.0.0 build. The new JavaScript was put into the §10.25
@@ -2581,6 +2584,24 @@ three languages:
 - [ ] A Literacy Coach app build that reads the third items shows one, two and
       three languages from a scan and from an update. (Needs the matching
       change in that app.)
+
+### 10.29 No language choice per child in Settings, and the globe icon (issue 99)
+
+**Scope: app.** DEVSPEC §7A.5, §11.1; UISPEC S1.1, S3.1, S6.1. Part run on
+2026-12-28 on a Redmi 23129RN51H (Android 16) with four children and Tamil,
+Kannada and Indian English, updated in place: the new JavaScript was put into
+the release build already on the phone; the native code did not change.
+
+- [x] With three languages, Settings > Language shows only the "Languages"
+      row.
+- [ ] The same with two languages.
+- [x] One child changes language with the globe; the other three keep
+      theirs, also after the app is closed and reopened.
+- [ ] Removing the language a child plays in, in Settings > Languages,
+      puts that child in the first language (the rule is covered by §3.36).
+- [x] The "Languages" row in Settings and the rows of the language list,
+      "On this phone" included, show the globe icon.
+- [ ] The language screen at the first start shows the globe icon.
 
 ## 11. Validation criteria
 
@@ -2727,3 +2748,4 @@ the change log of every doc they touch.
 - 2026-12-23 — Ashwin Nair — Bump to v1.84: new §3.37 for `appPlayClock.test.ts` (7 tests), §3.21 adds a `childProfiles.test.ts` test for time after another child is chosen, and new §10.27 records the emulator and phone checks; §11 counts 58 suites and 591 tests; trace targets DEVSPEC v2.78 and UISPEC v1.47.
 - 2026-12-24 — Ashwin Nair — Bump to v1.85: §3.23, §3.27 and §3.28 cover the third language in the visit code and the update link, new §10.28 lists its open phone checks; §11 counts 596 tests (issue 87).
 - 2026-12-24 — Ashwin Nair — Bump to v1.86: §3.23, §3.28 and §10.28 cover three languages as three items in the same visit code fields, with a new test for a phone with one language, and §10.28 records the level check as passed on a phone; §11 counts 597 tests; trace target DEVSPEC v2.80 (issue 87).
+- 2026-12-28 — Ashwin Nair — Bump to v1.87: new §10.29 records the phone checks, part run, for Settings without "Your child plays in" and for the globe icon, and §10.23 and §10.26 mark their checks of it as superseded (issue 99).
