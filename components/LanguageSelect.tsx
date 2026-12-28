@@ -217,7 +217,7 @@ export default function LanguageSelect({
         ]}
       >
         <Ionicons
-          name="language-outline"
+          name="globe-outline"
           size={22}
           color={isSelected ? Colors.primary : Colors.textMuted}
         />
@@ -351,6 +351,11 @@ export default function LanguageSelect({
                   ]}
                   testID={`language-picker-preloaded-${choice.selection.manifestId}`}
                 >
+                  <Ionicons
+                    name="globe-outline"
+                    size={22}
+                    color={isSelected ? Colors.primary : Colors.textMuted}
+                  />
                   <Text style={[styles.itemText, isSelected && styles.itemTextSelected]}>
                     {choice.selection.displayName}
                   </Text>

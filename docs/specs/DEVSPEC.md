@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.80 (§7C: all three languages share the same visit code fields) · **Last updated:** 2026-12-24
-**Trace target:** PRD v1.47 (R-01…R-27, G1…G6) · UISPEC v1.47 · TESTSPEC v1.86
+**Status:** v2.81 (§7A.5, §11.1: only the globe on child home changes a child's language) · **Last updated:** 2026-12-28
+**Trace target:** PRD v1.48 (R-01…R-27, G1…G6) · UISPEC v1.48 · TESTSPEC v1.87
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -249,7 +249,7 @@ The code never reads or writes the first three names without the
 |-----|-------|------------|---------|---------|
 | `@cr_children_v1` | JSON `{version: 1, children: ChildProfile[]}`, `ChildProfile = {id, avatarId, createdAt, name?, removedAt?, removedFlushed?}` | `lib/childProfiles.ts` | boot; profile screen, parent home, Settings, summary flush, visit code (all through `AppContext`) | The child profiles in creation order, removed ones included |
 | `@cr_child_stats_v1` | JSON `Record<childId or 'parent', {playSeconds, sessions, usageByDay, appUsage, dailyEmitted?, longestHabitDays?}>`; `usageByDay` is `Record<YYYY-MM-DD, {seconds, sessions}>`, `appUsage` is `Record<appId, {appId, title, totalSeconds, sessions, lastUsed}>` | `lib/childProfiles.ts` (child-area timer and entry, WebView sessions, habit, daily-usage emit) | parent home, profile-screen mood (two to four children), Settings (removed children), summary flush, visit code | Per-child totals. The `parent` entry holds per-app time of parent-app sessions (§7A.3) |
-| `@cr_child_languages_v1` | JSON `Record<childId, {manifestId, source, displayName}>` | `lib/childLanguages.ts`: the child's globe, Settings, and once at the first start with per-child languages | boot; child home, Settings | The language each child plays in (§7A.5). A child with no entry plays in the first language |
+| `@cr_child_languages_v1` | JSON `Record<childId, {manifestId, source, displayName}>` | `lib/childLanguages.ts`: the child's globe, and once at the first start with per-child languages | boot; child home | The language each child plays in (§7A.5). A child with no entry plays in the first language |
 | `@cr_child_id_v1` | string (UUID v4) | `lib/crEvents/deviceState.ts` `getOrCreateChildId`: created once, then **rewritten every time the active child changes** (`setActiveChildId`) | ingest stamps, summary flush, `lib/childProfiles.ts` at load | The **active** child's id. Before child profiles existed it was the one child's id, which is why profile #1 keeps it. See "Once-only ids" below |
 | `@cr_child_avatar_v1` | string (avatar id, e.g. `a03`) | `AppContext.setChildAvatar` (onboarding's avatar screen) | boot, child-profile migration | Avatar chosen in onboarding. Since child profiles, each profile's `avatarId` is the value the screens use |
 | `@ftm_progress_<childId>_<lang>` | JSON `{maxLevel, levelCount}` | `lib/ftmProgress.ts` `saveFtmProgress`, from the WebView scrape (§10.4) | parent home, summary flush, visit code | One child's Feed the Monster progress in one language (`<lang>` is the game's `cr_lang`) |
@@ -1897,9 +1897,9 @@ plays in one of them. `lib/childLanguages.ts` holds the rules and the store
   So a new child, and a child whose language was removed, plays in the first
   language. A removed language's choice is kept: if the parent adds that
   language again, the child returns to it.
-- `AppContext.setChildLanguageSlot(childId, slot)` saves the choice. It is
-  called by the globe on child home (§8) and by Settings (§11.1). For the
-  active child it also changes the active slot at once.
+- `AppContext.setChildLanguageSlot(childId, slot)` saves the choice. Only
+  the globe on child home (§8) calls it. For the active child it also
+  changes the active slot at once.
 - The active slot always follows the active child: at boot, when another
   child is opened, when a child is removed, and when a slot replacement
   commits (§14.2). The slot snapshot's `childSlot` still records it, in its
@@ -2474,12 +2474,7 @@ pre-loaded choice **and** the Primary selection is not a pre-loaded one.
   content owned only by the previous selection is released (§14.2). On
   failure that slot keeps its old selection; "Try again" recomputes the
   plan from the current slots, so finished changes are not repeated.
-- **Your child plays in** (`settings.childLanguage`), shown when two or
-  three slots are set: for each live child, one radio button per set slot
-  (test IDs `child-language-<n>-<kind>`), with the child's avatar and name
-  above when there are two or more children. A tap calls
-  `setChildLanguageSlot(childId, kind)` (§7A.5); nothing downloads.
-- Both are disabled while a change is running. The global `OfflineSetup`
+- The row is disabled while a change is running. The global `OfflineSetup`
   modal shows the progress, with a Stop button that cancels the change.
 
 ### 11.2 Children (UISPEC S6.2, R-22)
@@ -4355,3 +4350,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-23 — Ashwin Nair — Bump to v2.78: §4 closes an open game on the return from the background instead of leaving it running under the profile screen, §10.3 removes the page whenever the player is not in focus, and §7.2 and §7A.3 count per-app time only while the game is in focus and the app is in the foreground, always for the child who opened it (`lib/appPlayClock.ts`).
 - 2026-12-24 — Ashwin Nair — Bump to v2.79: §7C appends the third language to the visit code (device field 14, child fields 13 and 14), keeping the `CRP1` marker, and §7D.7 says the Send update link carries the same three languages (issue 87).
 - 2026-12-24 — Ashwin Nair — Bump to v2.80: §7C writes the third language as a third `+` item beside the first two in device field 4 and child fields 10 and 11, in place of its own fields at the end (device 14, child 13 and 14), before any release and keeping the `CRP1` marker (issue 87).
+- 2026-12-28 — Ashwin Nair — Bump to v2.81: §11.1 loses the "Your child plays in" buttons and the `settings.childLanguage` string, and §3 and §7A.5 leave the globe on child home as the only caller of `setChildLanguageSlot` (issue 99).
