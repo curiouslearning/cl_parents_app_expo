@@ -12,6 +12,7 @@ import {
   slotReplacementConfirmation,
   sharesRetainedLanguageFiles,
   parseManifestSlotsSnapshot,
+  releaseMissingPreloads,
   manifestAppsToReleaseByProvenance,
   manifestAppStorageIdentity,
   manifestSlotKindsForRefresh,
@@ -783,6 +784,42 @@ test('failed verification remains retryable without committing or deleting', asy
   expect(commit).not.toHaveBeenCalled();
   expect(cleanup).not.toHaveBeenCalled();
 });
+// Issue #60: an update to a build without the language that was in the APK.
+describe('releaseMissingPreloads', () => {
+  const sel = (id: string, delivery: 'preloaded' | 'remote') => ({
+    manifestId: id,
+    type: 'language' as const,
+    displayName: id,
+    langCode: id,
+    language: id,
+    delivery,
+    source: 'PUBLIC' as const,
+  });
+  const snapshot = {
+    version: 5 as const,
+    primary: sel('en', 'preloaded'),
+    secondary: sel('zu', 'preloaded'),
+    tertiary: sel('ta', 'remote'),
+    childSlot: 'secondary' as const,
+  };
+
+  test('turns only the languages missing from the APK into live ones', () => {
+    expect(releaseMissingPreloads(snapshot, (s) => s.manifestId === 'zu')).toEqual({
+      ...snapshot,
+      primary: sel('en', 'remote'),
+    });
+  });
+
+  test('returns the same snapshot while the APK holds every preload', () => {
+    expect(releaseMissingPreloads(snapshot, () => true)).toBe(snapshot);
+  });
+
+  test('leaves live and empty slots alone', () => {
+    const live = { ...snapshot, primary: sel('en', 'remote'), secondary: null };
+    expect(releaseMissingPreloads(live, () => false)).toBe(live);
+  });
+});
+
 // Issue #52: a third language slot. Version 5 snapshots carry it; version 4
 // snapshots (two slots) still parse, with no third language.
 describe('third language slot (snapshot v5)', () => {

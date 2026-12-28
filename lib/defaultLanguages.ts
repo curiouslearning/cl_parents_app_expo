@@ -4,9 +4,9 @@ import {
   type PreloadedManifestConfig,
 } from './bakerConfig';
 
-// The build now declares manifest roles, not display-language defaults. The
-// baker resolves selectors and writes exact id/source/role metadata into the
-// bundled index; runtime slot hydration trusts that resolved APK metadata.
+// The Play build's preload config: no language in the APK. A build that carries
+// its own languages bakes from another file (CR_PRELOAD_CONFIG), so what an APK
+// holds is read from the bundled index, never from here.
 export const preloadedManifestConfig: PreloadedManifestConfig =
   parsePreloadedManifestConfig(config);
 

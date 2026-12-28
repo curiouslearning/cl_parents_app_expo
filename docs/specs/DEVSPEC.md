@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.83 (§4: a link opens its screen while the app is running) · **Last updated:** 2026-12-28
-**Trace target:** PRD v1.48 (R-01…R-27, G1…G6) · UISPEC v1.49 · TESTSPEC v1.89
+**Status:** v2.84 (§5.4, §12: no language in the Play build; the bake runs at prebuild) · **Last updated:** 2026-12-28
+**Trace target:** PRD v1.49 (R-01…R-27, G1…G6) · UISPEC v1.50 · TESTSPEC v1.90
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -97,7 +97,7 @@ is §14.4.
 │                                types}, milestones, adAttribution,        │
 │                                installReferrer, crashReporting, appLog   │
 │                                                                          │
-│  defaultLanguages.config.json   build-time preloaded-manifest roles (§12)│
+│  defaultLanguages.config.json   Play preload roles, all empty (§12)      │
 │  assets/avatars/*.png, riv/*.riv                child avatars            │
 │  assets/bundled-content/index.json              APK-preload index (§12)  │
 │  assets/standalone-games/games-index.json       bundled fallback manifest│
@@ -110,7 +110,7 @@ is §14.4.
 │  modules/skan            iOS, Swift (§16A)                               │
 │       └─ updateConversionValue(fine, coarse, lockWindow)                 │
 │                                                                          │
-│  plugins/withBundledContent.js     copies baked content into the APK     │
+│  plugins/withBundledContent.js     bakes content into the APK (§12.2)    │
 │  plugins/withDebuggableAndroid.js  debuggable release, QA builds only    │
 │  plugins/withLaunchLinkOnce.js     a coach link acts once (§7D.6)        │
 └──────────────────────────────────────────────────────────────────────────┘
@@ -756,7 +756,15 @@ choice exists, and the child home later shows the offline banner (§8).
 **Build-time manifest roles** (`defaultLanguages.config.json`,
 `lib/defaultLanguages.ts`, `lib/bakerConfig.ts`):
 
-- The bundled JSON has **exactly three fields**:
+- `defaultLanguages.config.json` is the config of the Google Play build
+  and of the tester builds. All its roles are empty (`null`, `null`, `[]`),
+  so those builds have no language in the APK and open onboarding at the
+  language screen (or install a link's languages). A build that carries its
+  own languages keeps its roles in another file of the same shape and names
+  it in the `CR_PRELOAD_CONFIG` environment variable (a path relative to the
+  project root), for example in its own `eas.json` profile
+  (`preloadConfigFile`, §12.1).
+- A preload config has **exactly three fields**:
   `primaryPreloadedManifest` and `secondaryPreloadedManifest` are each
   `null` or `{ "manifest": "<id|name|displayName>", "source":
   "PUBLIC"|"CMS" }`; `additionalPreloadedManifests` is an array of the
@@ -766,11 +774,9 @@ choice exists, and the child home later shows the offline banner (§8).
   `preloadedLanguages` are not accepted).
 - Each selector must resolve **uniquely at bake time** by manifest `id`,
   `name`, or `displayName` in the exact configured source's static
-  listing. The shipped configuration assigns the PUBLIC `"English"`
-  manifest to `primaryPreloadedManifest`, with a null Secondary and no
-  Additional manifests.
-- `lib/defaultLanguages.ts` only imports and parses this configuration.
-  Runtime does **not** resolve configured language display names. On a
+  listing.
+- `lib/defaultLanguages.ts` only imports and parses the Play configuration;
+  what an APK holds is read from its index (§12.1). Runtime does **not** resolve configured language display names. On a
   fresh install, `AppContext` calls
   `bundledChoiceForRole('PRIMARY'|'SECONDARY', activeSource)` and trusts
   the resolved manifest metadata and roles stored in the APK index. If no
@@ -2609,8 +2615,9 @@ and play fully offline. Three pieces:
 
 ### 12.1 Baker — `scripts/bake-bundled-content.ts`
 
-Build-time script (`npx tsx scripts/bake-bundled-content.ts`). It strictly
-parses the three role fields in `defaultLanguages.config.json`
+Build-time script, run by the prebuild plugin (§12.2). It strictly
+parses the three role fields in the build's preload config, which is the
+file named in `CR_PRELOAD_CONFIG`, else `defaultLanguages.config.json`
 (`primaryPreloadedManifest`, `secondaryPreloadedManifest`,
 `additionalPreloadedManifests`), resolves each configured selector
 uniquely by id/name/displayName against the exact PUBLIC or CMS static
@@ -2618,7 +2625,7 @@ listing, fetches that manifest document, and downloads its static pack
 files and icons from the **same source**. It uses only the static paths
 (§14.4) and has no `/api` fallback. The source base URLs come from the
 environment: CMS from `BAKE_CMS_BASE_URL`, else `BAKE_BASE_URL`, else
-`http://localhost:5000`; PUBLIC from `BAKE_PUBLIC_BASE_URL`, else
+`EXPO_PUBLIC_CMS_BUCKET_BASE_URL`, else `http://localhost:5000`; PUBLIC from `BAKE_PUBLIC_BASE_URL`, else
 `EXPO_PUBLIC_PUBLIC_BUCKET_BASE_URL`, else the CMS base. PUBLIC/CMS roles may be mixed only where
 their engines' Android asset paths are distinct; conflicting use of one
 engine is rejected before the existing output is touched.
@@ -2635,7 +2642,7 @@ file must have the manifest's exact size, a core pack (the zip named
 `md5`. `iconArtifact.identity` must be `<id>:<md5>`.
 
 Every cacheable app is materialized under
-`bundled-content/engines/<engine>/…` (committed to git), with the same
+`bundled-content/engines/<engine>/…` (generated, git-ignored), with the same
 relative file layout as an engine directory on the device (§6.5). The
 engine's `index.html` gets the same
 HTML patch (`patchGameHtml`, shared via `lib/htmlPatch.ts`) the device
@@ -2660,11 +2667,25 @@ under `cr-bundled/`), `iconArtifact` (the manifest's descriptor plus
 `engines` maps each engine to `{ corePackId }`. `baseUrl` is the single
 base URL used, or `""` when PUBLIC and CMS were mixed.
 
+With every role empty the baker requests nothing and writes an empty content
+tree and the empty index (`emptyBundledIndex`: empty `generatedAt` and
+`baseUrl`, no languages, manifests, engines or apps). That empty index is the
+one committed to git; a bake with languages changes the file on disk, and
+that change is not committed.
+
 ### 12.2 Prebuild plugin — `plugins/withBundledContent.js`
 
-Expo config plugin (`withDangerousMod`, Android only). At prebuild it
-replaces `android/app/src/main/assets/cr-bundled/` with a copy of the
-whole `bundled-content/` directory, giving
+Expo config plugin (`withDangerousMod`, Android only). At every prebuild,
+on a developer's computer and on the EAS builder, it runs the baker (§12.1)
+for the build's preload config and removes
+`android/app/src/main/assets/cr-bundled/`. When the resulting index has apps
+it then copies the whole `bundled-content/` directory there; otherwise the
+APK has no `cr-bundled/` folder. A failed bake stops the build. Because the
+bake runs each time, the APK, the index and the config always agree, and a
+Play build made after a sideloadable one in the same folder does not carry
+that build's languages. A build that reuses an existing `android/` folder
+(`run:android`) does not prebuild, so the preload config of that folder's
+last prebuild stays in force. The copy gives
 `cr-bundled/engines/<engine>/…` and
 `cr-bundled/icons/<source>/<manifestId>/…`. iOS is out
 of scope for preloaded content.
@@ -2848,6 +2869,16 @@ include `PRIMARY` (or `SECONDARY`), with the source recorded for it at
 bake time; the lookup (`bundledChoiceForRole` in `AppContext`) is not
 filtered by the active bucket and does no runtime display-name
 resolution. Choosing it sets `@cr_primary_selection_committed_v1`.
+
+**A pre-loaded language that is no longer in the APK.** An app update can
+take a language out of the APK (a build that carries its own languages, then
+the Play build). At start-up `releaseMissingPreloads` (`lib/manifestSlots.ts`)
+turns each saved `delivery:'preloaded'` selection the APK has no apps for
+into a `delivery:'remote'` one with the same manifest and source, so the
+backfill (§6.5.1) downloads it. On such a start the stored snapshot is not
+rewritten and the check that re-opens onboarding when the Primary has no
+content on the phone is skipped: the family stays set up, also when the
+download is interrupted or the phone is offline.
 
 Settings and onboarding share `ManifestPickerModel`:
 `{ preloaded, suggestedLanguages, remainingLanguages, alternatives }`.
@@ -4371,3 +4402,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-28 — Ashwin Nair — Bump to v2.81: §11.1 loses the "Your child plays in" buttons and the `settings.childLanguage` string, and §3 and §7A.5 leave the globe on child home as the only caller of `setChildLanguageSlot` (issue 99).
 - 2026-12-28 — Ashwin Nair — Bump to v2.82: §7D.6, §2 and §15.9 add `plugins/withLaunchLinkOnce.js`, which drops an old coach link when Android restores the app and makes the link tapped last the one the app reads (issue 26).
 - 2026-12-28 — Ashwin Nair — Bump to v2.83: §4 says `app/+native-intent.tsx` leaves a link to a known screen to `DeepLinkRouter` while the app is running, with the shared rule in `lib/deepLinkRoutes.ts` (issue 102).
+- 2026-12-28 — Ashwin Nair — Bump to v2.84: §5.4 and §12 leave every preload role of the Play build empty, let another build name its own preload config in `CR_PRELOAD_CONFIG`, and run the baker at every Android prebuild instead of committing `bundled-content/`; §14.1 downloads a saved pre-loaded language that an update took out of the APK (issue 60).

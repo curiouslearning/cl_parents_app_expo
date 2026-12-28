@@ -180,6 +180,30 @@ export function parseManifestSlotsSnapshot(
   }
 }
 
+/**
+ * An app update can take a pre-loaded language out of the APK (a build that
+ * carries its own languages, then the Play build, which has none). A saved
+ * pre-loaded choice the APK no longer holds becomes a live choice of the same
+ * manifest and bucket, so its content is downloaded instead of the language
+ * coming up empty. Returns the same object when nothing changed.
+ */
+export function releaseMissingPreloads(
+  snapshot: ManifestSlotsSnapshot,
+  isInApk: (selection: ManifestSlotSelection) => boolean,
+): ManifestSlotsSnapshot {
+  const missing = (selection: ManifestSlotSelection | null) =>
+    selection?.delivery === 'preloaded' && !isInApk(selection);
+  if (!MANIFEST_SLOT_KINDS.some((kind) => missing(snapshot[kind]))) return snapshot;
+  const release = <T extends ManifestSlotSelection | null>(selection: T): T =>
+    missing(selection) ? { ...selection, delivery: 'remote' as const } : selection;
+  return {
+    ...snapshot,
+    primary: release(snapshot.primary),
+    secondary: release(snapshot.secondary),
+    tertiary: release(snapshot.tertiary),
+  };
+}
+
 export function sameManifestSlotSelection(
   left: ManifestSlotSelection | null | undefined,
   right: ManifestSlotSelection | null | undefined,

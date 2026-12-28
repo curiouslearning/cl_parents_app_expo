@@ -1,13 +1,14 @@
 /**
  * Build-time content baker — pre-loads curated manifest content into Android.
  *
- * Reads the primary, secondary, and additional preload manifest roles from
- * defaultLanguages.config.json. Each entry selects PUBLIC or CMS and is fetched
- * exclusively from that static bucket.
- * for every cacheable app in a preloaded language downloads the engine core
- * pack + per-language pack files (per-file pack API) into:
+ * Reads the primary, secondary, and additional preload manifest roles from the
+ * build's preload config: the file named in CR_PRELOAD_CONFIG, else
+ * defaultLanguages.config.json (the Play build, which preloads nothing). Each
+ * entry selects PUBLIC or CMS and is fetched exclusively from that static
+ * bucket. For every cacheable app in a preloaded manifest it downloads the
+ * engine core pack + per-language pack files (per-file pack API) into:
  *
- *   bundled-content/engines/<engine>/<file path>     (committed to git)
+ *   bundled-content/engines/<engine>/<file path>     (generated, not in git)
  *
  * mirroring EXACTLY the on-device cr-offline layout (all packs extract flat
  * into the engine dir; lang packs carry lang/<code>/… paths). The engine's
@@ -19,8 +20,10 @@
  * consumed by lib/bundledContent.ts: which (engine, langCode) pairs are
  * bundled and which pack ids they were baked from (feeds the update check).
  *
- * The android asset copy happens at prebuild time via
- * plugins/withBundledContent.js.
+ * With nothing to preload it writes the empty index and an empty tree.
+ *
+ * plugins/withBundledContent.js runs this at every Android prebuild and copies
+ * the result into the APK's assets, so it is rarely run by hand.
  *
  * Usage:  npx tsx scripts/bake-bundled-content.ts
  */
@@ -38,9 +41,11 @@ import {
   baseUrlForSource,
   bundledIconAssetPath,
   buildPackFetchPlan,
+  emptyBundledIndex,
   flattenPreloadedManifestConfig,
   harvestBakeableApps,
   parsePreloadedManifestConfig,
+  preloadConfigFile,
   resolveManifestEntry,
   unionResolvedManifestEntries,
 } from '../lib/bakerConfig';
@@ -49,6 +54,7 @@ const ROOT = path.resolve(__dirname, '..');
 const CMS_BASE_URL = (
   process.env.BAKE_CMS_BASE_URL ||
   process.env.BAKE_BASE_URL ||
+  process.env.EXPO_PUBLIC_CMS_BUCKET_BASE_URL ||
   'http://localhost:5000'
 ).replace(/\/+$/, '');
 const PUBLIC_BASE_URL = (
@@ -56,11 +62,14 @@ const PUBLIC_BASE_URL = (
   process.env.EXPO_PUBLIC_PUBLIC_BUCKET_BASE_URL ||
   CMS_BASE_URL
 ).replace(/\/+$/, '');
+/** Files of one pack fetched at the same time. */
+const PARALLEL_DOWNLOADS = 8;
 const BUNDLED_ROOT = path.join(ROOT, 'bundled-content');
 const STAGING_ROOT = path.join(ROOT, '.bundled-content-staging');
 const OUT_DIR = path.join(STAGING_ROOT, 'engines');
 const INDEX_PATH = path.join(ROOT, 'assets', 'bundled-content', 'index.json');
-const CONFIG_PATH = path.join(ROOT, 'defaultLanguages.config.json');
+const CONFIG_FILE = preloadConfigFile(process.env);
+const CONFIG_PATH = path.resolve(ROOT, CONFIG_FILE);
 
 // ─── Fetch helpers ─────────────────────────────────────────────────────────────
 
@@ -148,7 +157,7 @@ async function downloadPack(
   }
 
   let done = 0;
-  for (const f of plannedFiles) {
+  const fetchFile = async (f: (typeof plannedFiles)[number]) => {
     fs.mkdirSync(path.dirname(f.dest), { recursive: true });
     const encoded = f.path.split('/').map(encodeURIComponent).join('/');
     const buf = await fetchBuffer(
@@ -166,6 +175,9 @@ async function downloadPack(
     if (done % 200 === 0) {
       console.log(`  [${engine}] ${done}/${manifest.files.length} files…`);
     }
+  };
+  for (let i = 0; i < plannedFiles.length; i += PARALLEL_DOWNLOADS) {
+    await Promise.all(plannedFiles.slice(i, i + PARALLEL_DOWNLOADS).map(fetchFile));
   }
   if (isCore && manifest.indexRel) {
     const indexPath = resolvePackPath(
@@ -238,25 +250,17 @@ async function main() {
   fs.rmSync(STAGING_ROOT, { recursive: true, force: true });
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
-  const index: BundledIndex = {
-    generatedAt: new Date().toISOString(),
-    // Legacy single-origin metadata. Per-manifest/app `source` is canonical for
-    // mixed-source bakes, where no one URL can truthfully describe the output.
-    baseUrl:
-      selectedBaseUrls.size === 1
-        ? Array.from(selectedBaseUrls)[0]
-        : selectedBaseUrls.size === 0
-          ? CMS_BASE_URL
-          : '',
-    languages: [],
-    manifests: [],
-    engines: {},
-    apps: [],
-  };
+  const index: BundledIndex = emptyBundledIndex();
 
   if (preloaded.length === 0) {
-    console.log('No preload manifest roles configured — writing empty index.');
+    console.log(`${CONFIG_FILE}: no language to preload, writing the empty index.`);
   } else {
+    console.log(`Preloading from ${CONFIG_FILE}`);
+    index.generatedAt = new Date().toISOString();
+    // Legacy single-origin metadata. Per-manifest/app `source` is canonical for
+    // mixed-source bakes, where no one URL can truthfully describe the output.
+    if (selectedBaseUrls.size === 1) index.baseUrl = Array.from(selectedBaseUrls)[0];
+
     // Harvest bakeable apps from every configured manifest. Each HarvestedApp
     // carries its own manifestId + source so the baker never consults a shared
     // appId→source map — duplicate appIds across manifests are handled correctly

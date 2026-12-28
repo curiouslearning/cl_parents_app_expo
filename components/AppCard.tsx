@@ -15,6 +15,10 @@ interface AppCardProps {
 }
 
 export default function AppCard({ app, onPress, index, isCached }: AppCardProps) {
+  // buildInstalledIconUri reads the registry of installed apps, which React
+  // Compiler cannot see: memoized, a tile would keep "no icon" after its
+  // download finished.
+  'use no memo';
   const handlePress = useCallback(() => {
     if (Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

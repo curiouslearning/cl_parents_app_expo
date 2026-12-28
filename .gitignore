@@ -32,6 +32,11 @@ local.properties
 captures/
 .externalNativeBuild/
 
+# --- Pre-loaded content ------------------------------------------------------
+# Downloaded by scripts/bake-bundled-content.ts at Android prebuild.
+/bundled-content/
+/.bundled-content-staging/
+
 # --- Build output and QA evidence --------------------------------------------
 /.eas/
 /artifacts/

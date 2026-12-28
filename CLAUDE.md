@@ -48,6 +48,11 @@ secret, a key file or `google-services.json`.
   `EXPO_PUBLIC_FIRESTORE_SYNC=off` in an `eas.json` profile turns reporting
   off for that build.
 - The pack ZIPs are not in this repository (see `README.md`).
+- The Play build has no language in the APK: `defaultLanguages.config.json`
+  stays empty. A build with its own languages names its own config file in
+  `CR_PRELOAD_CONFIG` (DEVSPEC §12). The bake runs at every Android prebuild;
+  never commit `bundled-content/` or a non-empty
+  `assets/bundled-content/index.json`.
 
 ## Build and run
 

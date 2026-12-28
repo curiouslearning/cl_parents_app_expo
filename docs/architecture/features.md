@@ -50,7 +50,7 @@ app; they are retained only as historical context.
   and the "Games and books" list in Settings.
 - **In-APK "standalone mode"** — removed; superseded by the APK-preloaded
   content baker (`scripts/bake-bundled-content.ts`), which bakes manifests
-  configured in `defaultLanguages.config.json` rather than bundling ZIPs.
+  named in a build's preload config rather than bundling ZIPs.
 
 ## Key dependencies
 
