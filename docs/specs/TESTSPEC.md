@@ -2700,10 +2700,10 @@ screen when the app was already running. Fixed in issue 102 (§10.31).
 - [x] `curiouslearningparent://settings` opens Settings when it starts the
       app and when the profile screen is open. (Before: the profile screen in
       the second case.)
-- [ ] The same link opens Settings when the app is in the background (Home
-      first, and confirm another app is in front). To repeat: in the run of
-      2026-12-28 Settings opened, but the app may not have left the front.
-- [x] `curiouslearningparent://parent-home` opens Parent.
+- [x] The same link opens Settings when the app is in the background (Home
+      first; the launcher was in front and the app still running).
+- [x] `curiouslearningparent://parent-home` opens Parent, also from the
+      background.
 - [x] Sent twice, then Back: the profile screen.
 - [x] With a game open: Settings opens and the game's sound stops; Back
       returns to the game with its sound.
