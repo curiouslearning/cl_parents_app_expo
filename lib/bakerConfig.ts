@@ -141,6 +141,35 @@ export interface BundledIndex {
   apps: BundledIndexApp[];
 }
 
+/** The config of the Google Play build: no language in the APK. */
+export const DEFAULT_PRELOAD_CONFIG_FILE = 'defaultLanguages.config.json';
+
+/**
+ * The preload config file a build bakes from, relative to the project root.
+ * A build that carries its own languages (a sideloadable APK) names its file
+ * in CR_PRELOAD_CONFIG; every other build uses the Play config.
+ */
+export function preloadConfigFile(
+  env: Record<string, string | undefined>,
+): string {
+  return env.CR_PRELOAD_CONFIG?.trim() || DEFAULT_PRELOAD_CONFIG_FILE;
+}
+
+/**
+ * The index of a build with nothing baked in. It has no timestamp or URL, so
+ * writing it again leaves the committed file unchanged.
+ */
+export function emptyBundledIndex(): BundledIndex {
+  return {
+    generatedAt: '',
+    baseUrl: '',
+    languages: [],
+    manifests: [],
+    engines: {},
+    apps: [],
+  };
+}
+
 // ─── Harvesting helper types ───────────────────────────────────────────────────
 
 /** Lightweight zip reference used during bake planning. */

@@ -1,7 +1,7 @@
 # UISPEC — Curious Reader
 
-**Status:** v1.49 (S0.3: a coach link acts once) · **Last updated:** 2026-12-28
-**Trace targets:** PRD v1.48 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.82 (§3–§15B)
+**Status:** v1.50 (S1: the Google Play build opens at the language screen) · **Last updated:** 2026-12-28
+**Trace targets:** PRD v1.49 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.84 (§3–§15B)
 
 This document defines every user-facing surface — every screen, every
 state, every status-dependent visibility rule, and every acceptance
@@ -179,8 +179,10 @@ and "Play" on the picture screen goes straight to the profile screen. On
 Android, an interrupted onboarding (reclaimed app process) resumes on
 remount at the persisted screen (DEVSPEC §5.2).
 
-**Build-time preloaded primary manifest** (`defaultLanguages.config.json`,
-resolved into the baked APK index at build time — see DEVSPEC §5.4): on a
+**Build-time preloaded primary manifest** (resolved into the baked APK index
+at build time — see DEVSPEC §5.4). The Google Play build has none: a fresh
+install opens at the language screen (S1.1), or installs the languages of a
+`?manifests=` link. On a build that carries its own languages, on a
 fresh install, runtime hydration reads the baked manifest carrying the
 `PRIMARY` role for the active source. When that exact preloaded selection
 is committed and no `?lang=` link opened the app, the language
@@ -1523,3 +1525,4 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 - 2026-12-23 — Ashwin Nair — Bump to v1.47: S0.2 says the return from the background closes every other screen, an open game included, with a new scenario; trace target DEVSPEC v2.78.
 - 2026-12-28 — Ashwin Nair — Bump to v1.48: S6.1 loses the "Your child plays in" buttons and their scenario, S3.1 makes the globe the only place to change a child's language, S8.8 and S9 drop the caption, and the language rows in S1.1 and S6.1 use the globe icon (issue 99).
 - 2026-12-28 — Ashwin Nair — Bump to v1.49: S0.3 says a coach link acts once, with two scenarios: a removed coach does not come back, and the link tapped last counts (issue 26).
+- 2026-12-28 — Ashwin Nair — Bump to v1.50: S1 says the Google Play build has no baked first language and opens at the language screen (issue 60).

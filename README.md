@@ -203,6 +203,37 @@ on phones. iOS builds, Firebase setup on iOS and TestFlight are described in
 | `preview-debuggable` | APK, debuggable | device checks that read the app's files with `adb shell run-as` |
 | `production` | Android App Bundle (AAB); iOS App Store build | Google Play; App Store Connect and TestFlight. Cannot be installed directly |
 
+### Languages inside the APK
+
+The Google Play build and the tester builds have no language in them; the
+app downloads the languages a parent chooses. That is what the empty
+`defaultLanguages.config.json` means; do not edit it to make another build.
+
+To make an APK that carries its own languages and works with no internet,
+write a config file of the same shape, for example `preload/my-build.json`:
+
+```json
+{
+  "primaryPreloadedManifest": { "manifest": "English", "source": "PUBLIC" },
+  "secondaryPreloadedManifest": null,
+  "additionalPreloadedManifests": []
+}
+```
+
+Then name it in `CR_PRELOAD_CONFIG`, either in the `env` of a separate
+`eas.json` profile or for one local build:
+
+```bash
+node scripts/expo-env.mjs preview CR_PRELOAD_CONFIG=preload/my-build.json prebuild --platform android --clean
+npm run android:release
+```
+
+The content is downloaded during prebuild. That also changes
+`assets/bundled-content/index.json`; do not commit it. The next
+`npm run android:prebuild` empties it again.
+
+### Publish a release
+
 To publish a release:
 
 1. Check it locally with `npm run android:release`.

@@ -5,12 +5,9 @@ import {
 } from '../defaultLanguages';
 
 describe('manifest-first shipped preload configuration', () => {
-  it('uses English from PUBLIC as the only initially assigned manifest', () => {
+  it('preloads no language in the Play build', () => {
     expect(preloadedManifestConfig).toEqual({
-      primaryPreloadedManifest: {
-        manifest: 'English',
-        source: 'PUBLIC',
-      },
+      primaryPreloadedManifest: null,
       secondaryPreloadedManifest: null,
       additionalPreloadedManifests: [],
     });

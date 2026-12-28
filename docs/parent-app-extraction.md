@@ -32,7 +32,7 @@ with those fixes: 50 suites, 572 tests, all passing; typecheck clean.
 | `test/mocks/`, `jest.config.js`, `tsconfig.jest.json` | Client test setup. |
 | `assets/avatars/`, `assets/images/`, `assets/standalone-icons/`, `assets/bundled-content/index.json` | Bundled into the app. |
 | `assets/standalone-games/games-index.json`, `languages.json`, `crwp-image-ref-baseline.json` | Imported by app code or tests. See section 5 for the ZIPs beside them. |
-| `bundled-content/` (55 MB) | The pre-loaded English content baked into every Android build. Produced by `scripts/bake-bundled-content.ts`. |
+| `bundled-content/` (55 MB) | The pre-loaded English content baked into every Android build. Removed from git with issue 60: the Play build preloads no language, and other builds download theirs at prebuild (DEVSPEC §12). |
 | `defaultLanguages.config.json`, `standalone.config.json` | Which manifest is pre-loaded; a deprecated stub still read by `scripts/build-manifest.js`. |
 | `app.json`, `eas.json`, `babel.config.js`, `metro.config.js`, `eslint.config.js`, `tsconfig.json`, `expo-env.d.ts`, `.nvmrc`, `.node-version`, `.npmrc` | Build and tool configuration. |
 | `firebase.json` (repo root) | Read by React Native Firebase at build time: turns off advertising-ID collection and sets analytics consent defaults. |
@@ -257,7 +257,7 @@ and offline; items 4, 6 and 7 could not be told apart or seen on the phone:
    in the APK skipped the language screen without waiting for it, and with
    Server-Free Mode on by default only languages already in the APK could
    match at all. The rule is now fixed. A build with a first language baked
-   in (the standard build: English) uses that language: it goes straight to
+   in (the standard build until issue 60: English) uses that language: it goes straight to
    Choose Avatar, online or offline, does not wait for the Play Store and
    does not apply the link's language. A build with no first language baked
    in shows the loading spinner until the Play Store answers, for at most 2

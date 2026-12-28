@@ -4,13 +4,14 @@
  *   helpers in lib/bundledContent.ts
  * - BundledApp.manifestId / BundledApp.source provenance fields
  * - Duplicate appId across PUBLIC and CMS manifests
- * - The shipped assets/bundled-content/index.json has valid manifests + app
- *   provenance entries with the correct source for English - US (PUBLIC)
- * - preloadedManifests config in defaultLanguages.config.json is valid
+ * - The shipped (Google Play) build: empty index, empty preload config
+ * - CR_PRELOAD_CONFIG selects another build's preload config
  *
  * Both the baked index and the platform gate are module-eval-time constants,
  * so each case re-imports the module with mocks (jest.isolateModules).
  */
+
+import { emptyBundledIndex, preloadConfigFile } from '../bakerConfig';
 
 type BundledMod = typeof import('../bundledContent');
 type BucketSource = import('../bakerConfig').BucketSource;
@@ -369,140 +370,50 @@ describe('duplicate appId across PUBLIC and CMS manifests', () => {
   });
 });
 
-// ─── Shipped index.json regression guard ──────────────────────────────────────
+// ─── Shipped (Google Play) build regression guard ─────────────────────────────
 
-describe('shipped assets/bundled-content/index.json (regression guard)', () => {
-  it('records a non-local bake source', () => {
-    const raw = jest.requireActual('../../assets/bundled-content/index.json') as {
-      baseUrl?: string;
+describe('shipped build has no language baked in', () => {
+  const shippedIndex = () =>
+    jest.requireActual('../../assets/bundled-content/index.json') as Record<string, unknown>;
+
+  it('commits exactly the empty index the baker writes', () => {
+    expect(shippedIndex()).toEqual(emptyBundledIndex());
+  });
+
+  it('offers the runtime no pre-loaded manifest from either bucket', () => {
+    const mod = loadBundledModule({ android: true, index: shippedIndex() });
+    expect(mod.getBundledManifestsForSource('PUBLIC')).toEqual([]);
+    expect(mod.getBundledManifestsForSource('CMS')).toEqual([]);
+  });
+
+  it('defaultLanguages.config.json has three empty roles and no old fields', () => {
+    expect(jest.requireActual('../../defaultLanguages.config.json')).toEqual({
+      primaryPreloadedManifest: null,
+      secondaryPreloadedManifest: null,
+      additionalPreloadedManifests: [],
+    });
+  });
+
+  it('no Play or tester profile in eas.json selects another preload config', () => {
+    const { build } = jest.requireActual('../../eas.json') as {
+      build: Record<string, { env?: Record<string, string> }>;
     };
-    expect(raw.baseUrl).toMatch(/^https:\/\//);
-    expect(raw.baseUrl).not.toMatch(/localhost|127\.0\.0\.1/i);
-  });
-
-  it('has a manifests array with at least one entry', () => {
-    const raw = jest.requireActual(
-      '../../assets/bundled-content/index.json',
-    ) as typeof FULL_INDEX;
-    const mod = loadBundledModule({ android: true, index: raw });
-    const manifests = mod.getBundledManifests();
-    expect(Array.isArray(manifests)).toBe(true);
-    expect(manifests.length).toBeGreaterThan(0);
-  });
-
-  it('shipped English-US manifest entry uses PUBLIC source', () => {
-    const raw = jest.requireActual(
-      '../../assets/bundled-content/index.json',
-    ) as typeof FULL_INDEX;
-    const config = jest.requireActual('../../defaultLanguages.config.json') as {
-      primaryPreloadedManifest: { manifest: string; source: string };
-    };
-    const selected = config.primaryPreloadedManifest;
-    const mod = loadBundledModule({ android: true, index: raw });
-    const enUS = mod.getBundledManifests().find(
-      (m) => m.name === selected?.manifest || m.id === selected?.manifest,
-    );
-    expect(enUS).toBeDefined();
-    expect(enUS!.source).toBe('PUBLIC');
-  });
-
-  it('runtime recognizes the shipped English-US app slice as fully preloaded', () => {
-    const raw = jest.requireActual(
-      '../../assets/bundled-content/index.json',
-    ) as typeof FULL_INDEX;
-    const mod = loadBundledModule({ android: true, index: raw });
-    const apps = raw.apps.map((entry) => ({
-      ...entry,
-      appUrl: 'https://example.test/game',
-      appIconUrl: '',
-      languageInEnglishName: 'English',
-      zips: entry.packIds.map((packId, index) => ({
-        name: index === 0 ? 'core' : 'content',
-        url: '',
-        packId,
-      })),
-    }));
-    expect(raw.languages).toContain('English - US');
-    expect(
-      apps.every((app) =>
-        mod.isBundledCurrentForApp(
-          app,
-          app.manifestId,
-          app.source as BucketSource,
-        ),
-      ),
-    ).toBe(true);
-  });
-
-  it('every app in the shipped index has manifestId and source set', () => {
-    const raw = jest.requireActual('../../assets/bundled-content/index.json') as {
-      manifests: Array<{ roles?: string[]; displayName?: string; langCode?: string }>;
-      apps: Array<{
-        appId: number;
-        manifestId?: string;
-        source?: string;
-        appUrl?: string;
-        appIconUrl?: string;
-        languageInEnglishName?: string;
-        user_type?: string;
-        orientation?: string;
-        cacheable?: boolean;
-        development?: boolean;
-        zips?: Array<{ name?: string; packId?: string }>;
-      }>;
-    };
-    expect(raw.manifests[0].roles).toContain('PRIMARY');
-    expect(typeof raw.manifests[0].displayName).toBe('string');
-    expect(typeof raw.manifests[0].langCode).toBe('string');
-    for (const app of raw.apps) {
-      expect(typeof app.manifestId).toBe('string');
-      expect(app.source === 'PUBLIC' || app.source === 'CMS').toBe(true);
-      expect(typeof app.appUrl).toBe('string');
-      expect(typeof app.appIconUrl).toBe('string');
-      expect(typeof app.languageInEnglishName).toBe('string');
-      expect(typeof app.user_type).toBe('string');
-      expect(typeof app.orientation).toBe('string');
-      expect(typeof app.cacheable).toBe('boolean');
-      expect(typeof app.development).toBe('boolean');
-      expect(app.zips?.length).toBeGreaterThan(0);
-      expect(app.zips?.every((zip) => zip.name && zip.packId)).toBe(true);
+    for (const profile of ['production', 'preview', 'preview-debuggable']) {
+      expect(build[profile]).toBeDefined();
+      expect(preloadConfigFile(build[profile].env ?? {})).toBe('defaultLanguages.config.json');
     }
   });
 });
 
-// ─── defaultLanguages.config.json manifest-role validation ────────────────────
-
-describe('defaultLanguages.config.json manifest roles (regression guard)', () => {
-  it('has the three role fields with correct shapes', () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const config = require('../../defaultLanguages.config.json') as Record<string, unknown>;
-    expect(config.primaryPreloadedManifest).toEqual({ manifest: 'English', source: 'PUBLIC' });
-    expect(config.secondaryPreloadedManifest).toBeNull();
-    expect(config.additionalPreloadedManifests).toEqual([]);
+describe('preloadConfigFile', () => {
+  it('uses the Play config when CR_PRELOAD_CONFIG is unset or blank', () => {
+    expect(preloadConfigFile({})).toBe('defaultLanguages.config.json');
+    expect(preloadConfigFile({ CR_PRELOAD_CONFIG: ' ' })).toBe('defaultLanguages.config.json');
   });
 
-  it('the shipped English-US preload selector uses source PUBLIC', () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const config = require('../../defaultLanguages.config.json') as {
-      primaryPreloadedManifest: { manifest: string; source: string };
-    };
-    expect(config.primaryPreloadedManifest).toEqual({
-      manifest: 'English',
-      source: 'PUBLIC',
-    });
-  });
-
-  it('does not have the old preloadedLanguages field', () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const config = require('../../defaultLanguages.config.json') as Record<string, unknown>;
-    expect(config.preloadedLanguages).toBeUndefined();
-    expect(config.preloadedManifests).toBeUndefined();
-    expect(config.defaultPrimaryLanguage).toBeUndefined();
-    expect(config.defaultSecondaryLanguage).toBeUndefined();
-    expect(Object.keys(config).sort()).toEqual([
-      'additionalPreloadedManifests',
-      'primaryPreloadedManifest',
-      'secondaryPreloadedManifest',
-    ]);
+  it('uses the file a sideloadable build names', () => {
+    expect(preloadConfigFile({ CR_PRELOAD_CONFIG: 'preload/zulu-english.json' })).toBe(
+      'preload/zulu-english.json',
+    );
   });
 });

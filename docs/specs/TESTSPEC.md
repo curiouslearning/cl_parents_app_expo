@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.89 (§10.31: links to a screen while the app is running) · **Last updated:** 2026-12-28
-**Trace targets:** PRD v1.48 · DEVSPEC v2.83 · UISPEC v1.49
+**Status:** v1.90 (§3.15, §10.32: no language in the Play build) · **Last updated:** 2026-12-28
+**Trace targets:** PRD v1.49 · DEVSPEC v2.84 · UISPEC v1.50
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -619,9 +619,16 @@ file was deleted with the code.
 - Bake helpers retain each role and source, fetch packs from that source,
   avoid cross-source pack deduplication, and allow mixed PUBLIC/CMS only
   when engine output paths do not collide.
-- Regression guard: shipped config is exactly English (`manifest:
-  "English"`) from PUBLIC as primary, `null` secondary, and no additional
-  manifests; no legacy default-language/preloaded-language keys exist.
+- Regression guard for the Play build: `defaultLanguages.config.json` has
+  exactly `null`, `null` and `[]`; the committed
+  `assets/bundled-content/index.json` equals `emptyBundledIndex()` and gives
+  the runtime no pre-loaded manifest; the `production`, `preview` and
+  `preview-debuggable` profiles in `eas.json` name no other preload config.
+- `releaseMissingPreloads` (`manifestSlots.test.ts`, 3 tests; DEVSPEC
+  §14.1) turns only the saved pre-loaded languages missing from the APK into
+  live ones, and otherwise returns the snapshot unchanged.
+- `preloadConfigFile` returns the Play config unless `CR_PRELOAD_CONFIG` is
+  set to a file name; blank counts as unset.
 
 ### 3.16 Bundled-manifest offline reconstruction (`lib/__tests__/bundledMeta.test.ts`, `bundledContent.test.ts`)
 
@@ -1363,8 +1370,8 @@ or emulated Android with a build installed.
 
 ### 7.1 Onboarding, preloaded and offline
 
-- Preconditions: build baked with the `PRIMARY` manifest role fully
-  preloaded (`scripts/bake-bundled-content.ts`), storage wiped,
+- Preconditions: a build whose preload config (`CR_PRELOAD_CONFIG`,
+  DEVSPEC §12) has a `PRIMARY` manifest, storage wiped,
   emulator airplane-moded.
 - Launch app. Assert the offline pause and the language screen are NOT
   shown; Choose Avatar is shown and "Ready to play" lands on the
@@ -2712,13 +2719,48 @@ screen when the app was already running. Fixed in issue 102 (§10.31).
 - [x] A coach link, a link to an unknown screen, and an `onboarding` link on
       a phone that is set up all end on the profile screen, as before.
 
+### 10.32 No language in the Google Play build (issue 60)
+
+**Scope: app.** DEVSPEC §5.4, §12; UISPEC S1.
+
+Build checks, run on 2026-12-28 on Windows:
+
+- [x] `npm run android:prebuild` with the shipped config: no
+      `cr-bundled/` folder in `android/`, and the committed index is
+      unchanged. The release APK has no `cr-bundled/` file (the build before
+      it, with English, had 1,547).
+- [x] The baker with a separate config of Zulu then English
+      (`CR_PRELOAD_CONFIG`): 11 apps, Zulu `PRIMARY`, English `SECONDARY`,
+      1,661 files, in under 2 minutes. Run again with the shipped config: an
+      empty index and no files.
+- [x] The baker with a manifest name that does not exist: it fails and the
+      existing content stays.
+
+Phone checks, run on 2026-12-28 on a Redmi 23129RN51H (Android 16) with
+release builds:
+
+- [x] Fresh install of the shipped config, online: the language screen opens
+      first, with no "On this phone" section.
+- [x] Choose Kannada and tap "Continue": it downloads, then Choose a
+      picture; Feed The Monster opens.
+- [x] Fresh install of a build with English and Zulu baked in, aeroplane mode
+      on: Choose a picture is the first screen, and English shows its ten
+      games and books.
+- [x] That phone, updated to the shipped config: the child is kept and
+      onboarding does not open again, also after the app is stopped during
+      the first download; the ten English items are listed, download one by
+      one, and Feed The Monster opens. A tile shows its icon as soon as its
+      download ends. (Before the fix: "No games or books yet", online too.)
+- [x] Update of a phone with four children playing a downloaded language: the
+      children and the language are kept.
+
 ## 11. Validation criteria
 
 **Scope: app.**
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (60 suites, 605 tests on
+1. The client suite is green: `npm test` (60 suites, 606 tests on
    2026-12-28), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
@@ -2860,3 +2902,4 @@ the change log of every doc they touch.
 - 2026-12-28 — Ashwin Nair — Bump to v1.87: new §10.29 records the phone checks, part run, for Settings without "Your child plays in" and for the globe icon, and §10.23 and §10.26 mark their checks of it as superseded (issue 99).
 - 2026-12-28 — Ashwin Nair — Bump to v1.88: new §3.38 (a coach link acts once) and §10.30 (the coach link flow on a phone, with three failures found and fixed), §10.14 and §10.17 mark Send update through WhatsApp, the camera scan and the coach fields in the uploaded data as passed, and §11 counts 602 tests (issue 26).
 - 2026-12-28 — Ashwin Nair — Bump to v1.89: new §3.39 (`deepLinkRoutes.test.ts`) and §10.31 (a link to a screen while the app is running), §10.11 marks the warm start of the Settings link as passed, and §11 counts 605 tests (issue 102).
+- 2026-12-28 — Ashwin Nair — Bump to v1.90: §3.15 guards the empty preload config and index of the Play build and the choice of another config, §7.1 names `CR_PRELOAD_CONFIG`, new §10.32 records the build and phone checks, and §11 counts 606 tests (issue 60).

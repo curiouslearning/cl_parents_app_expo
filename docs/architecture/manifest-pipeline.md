@@ -98,8 +98,10 @@ CMS/PUBLIC manifest lifecycle.
 
 ## Android preloading
 
-`defaultLanguages.config.json` is manifest-first. Its three build-time preload
-fields assign explicit roles:
+The Google Play build preloads no language: every role in
+`defaultLanguages.config.json` is empty. A build that carries its own
+languages has a config file of the same shape and names it in
+`CR_PRELOAD_CONFIG`. The three fields assign explicit roles:
 
 ```json
 "primaryPreloadedManifest": { "manifest": "manifest id or name", "source": "PUBLIC or CMS" },
@@ -127,9 +129,10 @@ selection metadata and ordered zip-name/pack-id membership, as well as manifest
 id and bucket provenance, so a preloaded manifest can be reconstructed without
 fetching its static document. Runtime bundled checks can consequently
 recognize content by manifest as well as its engine/language/book layout and
-pack signature. Runtime checks require both manifest and bucket provenance. The
-shipped preload (manifest `"English"` in `defaultLanguages.config.json`) is
-sourced from PUBLIC.
+pack signature. Runtime checks require both manifest and bucket provenance.
+
+`plugins/withBundledContent.js` runs the baker at every Android prebuild, so
+the content is not in git and always matches the build's config (DEVSPEC §12).
 
 ## Runtime fallback
 
