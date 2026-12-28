@@ -22,6 +22,7 @@ import {
 } from "@/lib/crashReporting";
 import { queryClient } from "@/lib/query-client";
 import { AppProvider, useAppContext } from "@/lib/AppContext";
+import { deepLinkRoute } from "@/lib/deepLinkRoutes";
 import { parseCoachLink } from "@/lib/litCoach";
 import { isScreenLockResetHeld } from "@/lib/screenLockHold";
 import { useCoachArrival } from "@/hooks/useCoachArrival";
@@ -43,14 +44,6 @@ function handleBoundaryError(error: Error, stackTrace: string) {
  * and the user later wakes the device (app returns to active), we reset to
  * the profile-selection screen so a new profile must be chosen.
  */
-// Known top-level routes a deep link may target directly.
-const DEEP_LINKABLE_ROUTES = new Set([
-  'home',
-  'settings',
-  'parent-home',
-  'onboarding',
-]);
-
 // When a deep link arrives, ScreenLockGuard's foreground reset must not
 // clobber the just-requested route (opening a link backgrounds/foregrounds
 // the app, so both fire in the same activation).
@@ -67,15 +60,10 @@ function DeepLinkRouter() {
     const handleUrl = (url: string | null) => {
       if (!url) return;
       try {
-        const parsed = Linking.parse(url);
-        const target = [parsed.hostname, parsed.path]
-          .filter((part): part is string => !!part && part !== '/')
-          .join('/')
-          .replace(/^\/+|\/+$/g, '');
-        const root = target.split('/')[0];
-        if (root && DEEP_LINKABLE_ROUTES.has(root)) {
+        const route = deepLinkRoute(Linking.parse(url));
+        if (route) {
           lastDeepLinkAt = Date.now();
-          router.navigate(('/' + target) as never);
+          router.navigate(route as never);
         }
       } catch {}
     };

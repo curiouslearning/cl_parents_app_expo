@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.82 (§7D.6: a coach link acts once) · **Last updated:** 2026-12-28
-**Trace target:** PRD v1.48 (R-01…R-27, G1…G6) · UISPEC v1.49 · TESTSPEC v1.88
+**Status:** v2.83 (§4: a link opens its screen while the app is running) · **Last updated:** 2026-12-28
+**Trace target:** PRD v1.48 (R-01…R-27, G1…G6) · UISPEC v1.49 · TESTSPEC v1.89
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -419,9 +419,13 @@ No `SafeAreaProvider` is mounted in app code; screens call
   custom-scheme link such as `curiouslearningparent://settings` it joins
   host and path, and when the first segment is one of `home`, `settings`,
   `parent-home`, `onboarding` it calls `router.navigate('/' + target)` and
-  notes the time. Any other link is ignored here. (`app/+native-intent.tsx`
-  sends every system path to `/`, so this component is what makes a link
-  open a specific screen.)
+  notes the time. Any other link is ignored here. The rule is
+  `deepLinkRoute` in `lib/deepLinkRoutes.ts`. Expo Router handles the same
+  link on its own, through `app/+native-intent.tsx`, which sends it to `/`.
+  When the app is already running and `deepLinkRoute` knows the screen, that
+  file returns null, so the router does nothing and the screen stays open;
+  it returned `/` for these links until issue 102, and the profile screen
+  replaced the one asked for.
 - **`CoachLinkListener`** — coach links (§7D.3).
 - **`ScreenLockGuard`** — when the app returns to `active` after having been
   `background` or `inactive`, it calls `router.dismissTo('/')`, so whoever
@@ -4366,3 +4370,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-24 — Ashwin Nair — Bump to v2.80: §7C writes the third language as a third `+` item beside the first two in device field 4 and child fields 10 and 11, in place of its own fields at the end (device 14, child 13 and 14), before any release and keeping the `CRP1` marker (issue 87).
 - 2026-12-28 — Ashwin Nair — Bump to v2.81: §11.1 loses the "Your child plays in" buttons and the `settings.childLanguage` string, and §3 and §7A.5 leave the globe on child home as the only caller of `setChildLanguageSlot` (issue 99).
 - 2026-12-28 — Ashwin Nair — Bump to v2.82: §7D.6, §2 and §15.9 add `plugins/withLaunchLinkOnce.js`, which drops an old coach link when Android restores the app and makes the link tapped last the one the app reads (issue 26).
+- 2026-12-28 — Ashwin Nair — Bump to v2.83: §4 says `app/+native-intent.tsx` leaves a link to a known screen to `DeepLinkRouter` while the app is running, with the shared rule in `lib/deepLinkRoutes.ts` (issue 102).
