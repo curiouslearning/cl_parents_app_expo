@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.88 (§10.30: the coach link flow on a phone) · **Last updated:** 2026-12-28
-**Trace targets:** PRD v1.48 · DEVSPEC v2.82 · UISPEC v1.49
+**Status:** v1.89 (§10.31: links to a screen while the app is running) · **Last updated:** 2026-12-28
+**Trace targets:** PRD v1.48 · DEVSPEC v2.83 · UISPEC v1.49
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -1148,6 +1148,12 @@ next game. Two source checks: the return from the background uses
   of another shape stops the build. The plugin is listed in `app.json`.
 - What the edit does on a phone is checked by hand (§10.30).
 
+### 3.39 Links to a known screen (`lib/__tests__/deepLinkRoutes.test.ts`; DEVSPEC §4) [auto]
+
+- The screen is read from the host or the path of a link; `home`, `settings`,
+  `parent-home` and `onboarding` are known; coach links, unknown screens and
+  empty links are left alone.
+
 ## 4. Native module tests [not automated]
 
 **Scope: app.**
@@ -2030,8 +2036,9 @@ relaunch, and offline playability.
       [`task-226-claude-android-device-handoff.md`](../handoff/device-validation/task-226-claude-android-device-handoff.md)
       and retains its screenshots, scoped-root listings, slot snapshots, and
       filtered logcat as one evidence bundle.
-- [ ] `curiouslearningparent://settings` opens Settings on both cold and warm
+- [x] `curiouslearningparent://settings` opens Settings on both cold and warm
       Android starts; the foreground reset must not redirect it to Home.
+      (Passed 2026-12-28, §10.31.)
 
 ### 10.12 Design system (UISPEC S8.7)
 
@@ -2681,9 +2688,29 @@ Not run:
       built (issue 89); a coach link adds the coach and leaves the languages
       as they are.
 
-Seen during the pass, not changed: `curiouslearningparent://settings` opens
-Settings when it starts the app, but shows the profile screen when the app is
-already running (UISPEC S0.2 expects Settings).
+Seen during the pass: `curiouslearningparent://settings` showed the profile
+screen when the app was already running. Fixed in issue 102 (§10.31).
+
+### 10.31 A link to a screen while the app is running (issue 102)
+
+**Scope: app.** DEVSPEC §4; UISPEC S0.1, S0.2. Run on 2026-12-28 on a Redmi
+23129RN51H (Android 16) with the new JavaScript put into the release build of
+§10.30; the native code did not change.
+
+- [x] `curiouslearningparent://settings` opens Settings when it starts the
+      app and when the profile screen is open. (Before: the profile screen in
+      the second case.)
+- [ ] The same link opens Settings when the app is in the background (Home
+      first, and confirm another app is in front). To repeat: in the run of
+      2026-12-28 Settings opened, but the app may not have left the front.
+- [x] `curiouslearningparent://parent-home` opens Parent.
+- [x] Sent twice, then Back: the profile screen.
+- [x] With a game open: Settings opens and the game's sound stops; Back
+      returns to the game with its sound.
+- [x] Settings opened by a link, then the app left and opened again from the
+      launcher: the profile screen.
+- [x] A coach link, a link to an unknown screen, and an `onboarding` link on
+      a phone that is set up all end on the profile screen, as before.
 
 ## 11. Validation criteria
 
@@ -2691,7 +2718,7 @@ already running (UISPEC S0.2 expects Settings).
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (59 suites, 602 tests on
+1. The client suite is green: `npm test` (60 suites, 605 tests on
    2026-12-28), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
@@ -2832,3 +2859,4 @@ the change log of every doc they touch.
 - 2026-12-24 — Ashwin Nair — Bump to v1.86: §3.23, §3.28 and §10.28 cover three languages as three items in the same visit code fields, with a new test for a phone with one language, and §10.28 records the level check as passed on a phone; §11 counts 597 tests; trace target DEVSPEC v2.80 (issue 87).
 - 2026-12-28 — Ashwin Nair — Bump to v1.87: new §10.29 records the phone checks, part run, for Settings without "Your child plays in" and for the globe icon, and §10.23 and §10.26 mark their checks of it as superseded (issue 99).
 - 2026-12-28 — Ashwin Nair — Bump to v1.88: new §3.38 (a coach link acts once) and §10.30 (the coach link flow on a phone, with three failures found and fixed), §10.14 and §10.17 mark Send update through WhatsApp, the camera scan and the coach fields in the uploaded data as passed, and §11 counts 602 tests (issue 26).
+- 2026-12-28 — Ashwin Nair — Bump to v1.89: new §3.39 (`deepLinkRoutes.test.ts`) and §10.31 (a link to a screen while the app is running), §10.11 marks the warm start of the Settings link as passed, and §11 counts 605 tests (issue 102).
