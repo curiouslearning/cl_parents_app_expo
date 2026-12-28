@@ -37,6 +37,7 @@ import {
   matchingManifestSlotKind,
   migrateLegacyManifestDelivery,
   parseManifestSlotsSnapshot,
+  releaseMissingPreloads,
   sameManifestSlotSelection,
   shouldRestoreInterruptedReplacement,
   runAtomicSlotReplacement,
@@ -2754,7 +2755,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         AsyncStorage.getItem(SECONDARY_MANIFEST_SLOT_KEY),
         AsyncStorage.getItem(PRIMARY_SELECTION_COMMITTED_KEY),
       ]);
-      const savedSnapshot = parseManifestSlotsSnapshot(
+      const storedSnapshot = parseManifestSlotsSnapshot(
         savedManifestSlotsSnapshot,
         (selection) =>
           inferLegacyManifestDelivery(selection, contentSource),
@@ -2770,7 +2771,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (
           shouldRestoreInterruptedReplacement(
             interruptedReplacement,
-            savedSnapshot,
+            storedSnapshot,
           )
         ) {
           logReplacementEvent('startup-recovery-restore');
@@ -2786,6 +2787,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } else if (savedSlotReplacementJournal) {
         await AsyncStorage.removeItem(SLOT_REPLACEMENT_JOURNAL_KEY);
       }
+      const savedSnapshot =
+        storedSnapshot &&
+        releaseMissingPreloads(
+          storedSnapshot,
+          (selection) =>
+            getBundledWebAppsForManifest(selection.manifestId, selection.source)
+              .length > 0,
+        );
+      const preloadsReleased = savedSnapshot !== storedSnapshot;
       const effectiveSavedPrimary = savedSnapshot?.primary.language ?? savedPrimary;
       const effectiveSavedSecondary =
         savedSnapshot?.secondary?.language ??
@@ -3064,13 +3074,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSecondaryLanguageState(effectiveSecondary);
       setTertiaryLanguageState(effectiveTertiary);
       setSelectedLanguageState(effectiveActive);
-      await persistManifestSlots(
-        manifestResolutionGenerationRef.current,
-        resolvedPrimary,
-        resolvedSecondary,
-        resolvedSlot,
-        resolvedTertiary,
-      );
+      // Released preloads are left as stored: the next start releases them
+      // again, so an unfinished download still does not re-open onboarding.
+      if (!preloadsReleased) {
+        await persistManifestSlots(
+          manifestResolutionGenerationRef.current,
+          resolvedPrimary,
+          resolvedSecondary,
+          resolvedSlot,
+          resolvedTertiary,
+        );
+      }
 
       const stored = await AsyncStorage.getItem(CACHED_APPS_KEY);
       if (stored) {
@@ -3186,9 +3200,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Cache-presence boot gate: even if @cr_onboarded_v1 is true, verify
       // that the primary language actually has its content on disk. If the
       // user wiped app storage / re-installed, force the wizard back open so
-      // they get a clean re-download instead of a broken home screen.
+      // they get a clean re-download instead of a broken home screen. Not when
+      // an app update took the language out of the APK: the family is set up,
+      // and the backfill downloads the language on the home screen.
       let stillOnboarded = wasOnboarded;
-      if (wasOnboarded) {
+      if (wasOnboarded && !preloadsReleased) {
         const primaryAppIds = resolvedPrimaryApps
           .filter((a) => a.cacheable !== false)
           .map((a) => a.appId);
