@@ -1,7 +1,7 @@
 # UISPEC — Curious Reader
 
-**Status:** v1.48 (S6.1: no language choice per child; S1.1, S6.1: globe icon for languages) · **Last updated:** 2026-12-28
-**Trace targets:** PRD v1.48 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.81 (§3–§15B)
+**Status:** v1.49 (S0.3: a coach link acts once) · **Last updated:** 2026-12-28
+**Trace targets:** PRD v1.48 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.82 (§3–§15B)
 
 This document defines every user-facing surface — every screen, every
 state, every status-dependent visibility rule, and every acceptance
@@ -78,6 +78,27 @@ A coach link that opens or reaches the app (custom scheme
 `curiouslearningparent://coach?...`) is held until the stored coach has been
 read from the phone, then handled exactly like a scanned code: the popups in
 S5.3. A link can therefore never replace an existing coach.
+
+A link acts once, when it is tapped. Coming back to the app later, from
+Recents or the home screen, shows no coach popup and adds no coach, also when
+the phone closed the app in the meantime.
+
+```gherkin
+Scenario: A removed coach does not come back
+  Given a coach link opened the app and added Amina
+  And the parent has removed Amina in Settings
+  And the phone has closed the app in the background
+  When the parent opens the app again from Recents
+  Then no popup is shown
+  And the phone has no coach
+
+Scenario: The link tapped last is the one that counts
+  Given a coach link opened the app and added Amina
+  And the parent has removed Amina in Settings
+  And the phone has closed the app in the background
+  When the parent taps Bola's link
+  Then "Reading Coach added" names Bola
+```
 
 ### S0.4 Download screen (`components/OfflineSetup.tsx`)
 
@@ -1501,3 +1522,4 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 - 2026-12-23 — Ashwin Nair — Bump to v1.46: S3 and S3.1 bring back the globe button and the "Change language" popup, listing up to three languages and changing only that child's language; S6.1 "Your child plays in" shows one set of language buttons per child; S9 rows updated.
 - 2026-12-23 — Ashwin Nair — Bump to v1.47: S0.2 says the return from the background closes every other screen, an open game included, with a new scenario; trace target DEVSPEC v2.78.
 - 2026-12-28 — Ashwin Nair — Bump to v1.48: S6.1 loses the "Your child plays in" buttons and their scenario, S3.1 makes the globe the only place to change a child's language, S8.8 and S9 drop the caption, and the language rows in S1.1 and S6.1 use the globe icon (issue 99).
+- 2026-12-28 — Ashwin Nair — Bump to v1.49: S0.3 says a coach link acts once, with two scenarios: a removed coach does not come back, and the link tapped last counts (issue 26).

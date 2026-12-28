@@ -82,6 +82,7 @@
       "expo-web-browser",
       "./plugins/withBundledContent.js",
       "./plugins/withDebuggableAndroid.js",
+      "./plugins/withLaunchLinkOnce.js",
       [
         "expo-camera",
         {

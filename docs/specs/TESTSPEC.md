@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.87 (§10.29: phone checks for Settings without a language choice per child) · **Last updated:** 2026-12-28
-**Trace targets:** PRD v1.48 · DEVSPEC v2.81 · UISPEC v1.48
+**Status:** v1.88 (§10.30: the coach link flow on a phone) · **Last updated:** 2026-12-28
+**Trace targets:** PRD v1.48 · DEVSPEC v2.82 · UISPEC v1.49
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -1140,6 +1140,14 @@ with whoever opened it, the parent included, and a late stop does not end the
 next game. Two source checks: the return from the background uses
 `router.dismissTo('/')`, and the page and its clock depend on focus.
 
+### 3.38 A coach link acts once (`lib/__tests__/launchLinkOnce.test.ts`; DEVSPEC §7D.6) [auto]
+
+- The plugin's edit of a generated `MainActivity`: an old coach link is
+  dropped before `super.onCreate`, a newer link becomes the activity's
+  intent, applying it twice or to CRLF text gives the same result, and a file
+  of another shape stops the build. The plugin is listed in `app.json`.
+- What the edit does on a phone is checked by hand (§10.30).
+
 ## 4. Native module tests [not automated]
 
 **Scope: app.**
@@ -2112,7 +2120,7 @@ are how the arrival cases are driven without a second phone.
 - [x] `adb shell pm get-app-links` lists
       `crparentcontent.curiouslearning.net` for the app (state `none`, as
       expected with no `assetlinks.json` uploaded).
-- [ ] Send update opening WhatsApp itself (not installed on the test phone).
+- [x] Send update opening WhatsApp itself (passed 2026-12-28, §10.30).
 - [ ] The update link form of the message (no roster address is set).
 - [ ] A tapped `https` coach link opening the app, and the landing page
       (host files not uploaded).
@@ -2208,7 +2216,7 @@ previous build.
       empty group reads "Nothing here yet."
 - [x] Remove coach: "Remove <name>?", "<name> will no longer be your coach.
       To add a different coach, scan their code."
-- [ ] Send update opening WhatsApp (not installed on the test phone).
+- [x] Send update opening WhatsApp (passed 2026-12-28, §10.30).
 - [ ] The scanner's lines, the wrong-code line, and the no-camera screen in
       their new wording.
 - [ ] Every screen that needs the internet or a download: the language
@@ -2603,14 +2611,80 @@ the release build already on the phone; the native code did not change.
       "On this phone" included, show the globe icon.
 - [ ] The language screen at the first start shows the globe icon.
 
+### 10.30 The coach link flow, end to end (issue 26)
+
+**Scope: app.** DEVSPEC §7D; UISPEC S0.3, S5.3. Run on 2026-12-28 on a Redmi
+23129RN51H (Android 16, 32-bit), local release builds of 2.0.0, reporting off,
+installed over the app with its data kept. Links were sent with `adb`, aimed
+at the app unless a line says otherwise. "Phone closes the app" is
+`adb shell am kill` while the app is in the background.
+
+Passed on `main` (984c073):
+
+- [x] No coach, app in the background: an `https` link with language and
+      campaign adds the coach. The coach is still there after a restart, and
+      the visit code ends its device section with the coach ID.
+- [x] No coach, app closed: the link starts the app and adds the coach.
+- [x] A coach is set: a second coach's link changes nothing and shows "You
+      already have a coach…", also when the link starts the app.
+- [x] A link with only a coach ID shows no popup and adds nothing.
+- [x] The landing page (`docs/coach-link-site/coach.html`, served from a
+      computer over USB): the name and number do not reach the server, and
+      "Get the app from the Play Store" opens the listing of
+      `org.curiouslearningparent.app`.
+- [x] With the web address allowed for the app by hand
+      (`adb shell pm set-app-links-user-selection`), a link not aimed at any
+      app opens the app and not the browser.
+
+Failed on `main`, passed with `plugins/withLaunchLinkOnce.js`. Each starts
+with a link that started the app and added coach A:
+
+- [x] Phone closes the app; reopened from Recents: no popup. (Before: "You
+      already have a coach…" each time.)
+- [x] Coach A removed in Settings; phone closes the app; reopened from
+      Recents: no popup and no coach. (Before: coach A was added again.)
+- [x] Coach A removed; phone closes the app; coach B's link: coach B is
+      added. (Before: coach A was added.)
+
+Passed on the build with the fix:
+
+- [x] The landing page's "Open Curious Reader" starts the app and adds the
+      coach.
+- [x] In airplane mode a link adds the coach.
+- [x] Send update opens WhatsApp on the coach's chat with the message drafted
+      (a line per child and the visit code); nothing is sent by the app. For a
+      number that is not on WhatsApp, WhatsApp says so and the app does not
+      fall back to a text message.
+- [x] The scanner opens the camera with "Point the camera at your coach's
+      code."
+
+Not run:
+
+- [ ] A real camera scan of a coach's code, and of a wrong code.
+- [ ] A coach link tapped inside WhatsApp.
+- [ ] An untouched phone opening the app from an `https` link: `/coach` and
+      `/.well-known/assetlinks.json` both answer 404, so the browser opens.
+- [ ] The install hand-over from the Play Store, with one, two and three
+      languages (needs the hosted page and a Play build of 2.0).
+- [ ] One, two and three languages from a link when the app is installed: not
+      built (issue 89); a coach link adds the coach and leaves the languages
+      as they are.
+- [ ] The coach ID in the upload fields (these builds do not report; last
+      checked in §10.8).
+- [ ] A coach link arriving during onboarding (needs the app data cleared).
+
+Seen during the pass, not changed: `curiouslearningparent://settings` opens
+Settings when it starts the app, but shows the profile screen when the app is
+already running (UISPEC S0.2 expects Settings).
+
 ## 11. Validation criteria
 
 **Scope: app.**
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (58 suites, 597 tests on
-   2026-12-24), with `npm run verify:lockfile`, `npm run verify:install` and
+1. The client suite is green: `npm test` (59 suites, 602 tests on
+   2026-12-28), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
 2. (Removed 2026-11-30: the CMS server suite of the source repository.)
@@ -2749,3 +2823,4 @@ the change log of every doc they touch.
 - 2026-12-24 — Ashwin Nair — Bump to v1.85: §3.23, §3.27 and §3.28 cover the third language in the visit code and the update link, new §10.28 lists its open phone checks; §11 counts 596 tests (issue 87).
 - 2026-12-24 — Ashwin Nair — Bump to v1.86: §3.23, §3.28 and §10.28 cover three languages as three items in the same visit code fields, with a new test for a phone with one language, and §10.28 records the level check as passed on a phone; §11 counts 597 tests; trace target DEVSPEC v2.80 (issue 87).
 - 2026-12-28 — Ashwin Nair — Bump to v1.87: new §10.29 records the phone checks, part run, for Settings without "Your child plays in" and for the globe icon, and §10.23 and §10.26 mark their checks of it as superseded (issue 99).
+- 2026-12-28 — Ashwin Nair — Bump to v1.88: new §3.38 (a coach link acts once) and §10.30 (the coach link flow on a phone, with three failures found and fixed), §10.14 and §10.17 mark Send update through WhatsApp as passed, and §11 counts 602 tests (issue 26).
