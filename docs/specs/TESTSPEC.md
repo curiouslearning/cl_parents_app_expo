@@ -2126,14 +2126,13 @@ are how the arrival cases are driven without a second phone.
       (host files not uploaded).
 - [ ] Coach and language taken from a Play Store install (needs the landing
       page and a Play Store build).
-- [ ] A real camera scan of a coach code, and of a wrong code ("This is not
-      a Lit Coach code."). Not done: needs a second screen in front of the
-      phone.
+- [x] A real camera scan of a coach code, and of a wrong code (passed
+      2026-12-28, §10.30).
 - [ ] Camera permission refused, then refused for good ("Open phone
       settings").
-- [ ] After connecting, the install record carries `lit_coach_id`,
+- [x] After connecting, the install record carries `lit_coach_id`,
       `lit_coach_previous_id` and `lit_coach_changed_at`, and no coach name
-      or number.
+      or number (passed 2026-12-28, §10.30).
 - [ ] (Superseded 2026-11-23: the roster lookup was removed.) Roster
       lookup: Confirmed tag, and the could-not-find line. Not
       possible until a roster lookup exists.
@@ -2655,12 +2654,24 @@ Passed on the build with the fix:
       (a line per child and the visit code); nothing is sent by the app. For a
       number that is not on WhatsApp, WhatsApp says so and the app does not
       fall back to a text message.
-- [x] The scanner opens the camera with "Point the camera at your coach's
-      code."
+- [x] A real camera scan of a computer screen: a wrong code shows "This is not
+      a coach's code." and the scanner stays open; a coach's code then adds
+      the coach.
+- [x] A coach link is the first thing that ever opens the app: the coach is
+      added and Choose Avatar follows. (Clean copy of the app in a temporary
+      work profile; the build has English baked in.)
+- [x] A coach link while Choose Avatar is open: the coach is added and the
+      screen stays. After onboarding, Parent home shows the coach.
+
+Checked in the uploaded data (BigQuery export of `summary_v2`, read only):
+
+- [x] Install records carry `lit_coach_id`, `lit_coach_set_at` and
+      `lit_coach_changed_at`; one from 2026-12-10 also has a different
+      `lit_coach_previous_id`. None of the eight records with a coach has a
+      `coach_name` or `coach_phone` field.
 
 Not run:
 
-- [ ] A real camera scan of a coach's code, and of a wrong code.
 - [ ] A coach link tapped inside WhatsApp.
 - [ ] An untouched phone opening the app from an `https` link: `/coach` and
       `/.well-known/assetlinks.json` both answer 404, so the browser opens.
@@ -2669,9 +2680,6 @@ Not run:
 - [ ] One, two and three languages from a link when the app is installed: not
       built (issue 89); a coach link adds the coach and leaves the languages
       as they are.
-- [ ] The coach ID in the upload fields (these builds do not report; last
-      checked in §10.8).
-- [ ] A coach link arriving during onboarding (needs the app data cleared).
 
 Seen during the pass, not changed: `curiouslearningparent://settings` opens
 Settings when it starts the app, but shows the profile screen when the app is
@@ -2823,4 +2831,4 @@ the change log of every doc they touch.
 - 2026-12-24 — Ashwin Nair — Bump to v1.85: §3.23, §3.27 and §3.28 cover the third language in the visit code and the update link, new §10.28 lists its open phone checks; §11 counts 596 tests (issue 87).
 - 2026-12-24 — Ashwin Nair — Bump to v1.86: §3.23, §3.28 and §10.28 cover three languages as three items in the same visit code fields, with a new test for a phone with one language, and §10.28 records the level check as passed on a phone; §11 counts 597 tests; trace target DEVSPEC v2.80 (issue 87).
 - 2026-12-28 — Ashwin Nair — Bump to v1.87: new §10.29 records the phone checks, part run, for Settings without "Your child plays in" and for the globe icon, and §10.23 and §10.26 mark their checks of it as superseded (issue 99).
-- 2026-12-28 — Ashwin Nair — Bump to v1.88: new §3.38 (a coach link acts once) and §10.30 (the coach link flow on a phone, with three failures found and fixed), §10.14 and §10.17 mark Send update through WhatsApp as passed, and §11 counts 602 tests (issue 26).
+- 2026-12-28 — Ashwin Nair — Bump to v1.88: new §3.38 (a coach link acts once) and §10.30 (the coach link flow on a phone, with three failures found and fixed), §10.14 and §10.17 mark Send update through WhatsApp, the camera scan and the coach fields in the uploaded data as passed, and §11 counts 602 tests (issue 26).
