@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.81 (§7A.5, §11.1: only the globe on child home changes a child's language) · **Last updated:** 2026-12-28
-**Trace target:** PRD v1.48 (R-01…R-27, G1…G6) · UISPEC v1.48 · TESTSPEC v1.87
+**Status:** v2.82 (§7D.6: a coach link acts once) · **Last updated:** 2026-12-28
+**Trace target:** PRD v1.48 (R-01…R-27, G1…G6) · UISPEC v1.49 · TESTSPEC v1.88
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -112,6 +112,7 @@ is §14.4.
 │                                                                          │
 │  plugins/withBundledContent.js     copies baked content into the APK     │
 │  plugins/withDebuggableAndroid.js  debuggable release, QA builds only    │
+│  plugins/withLaunchLinkOnce.js     a coach link acts once (§7D.6)        │
 └──────────────────────────────────────────────────────────────────────────┘
         │                          │                          │
         ▼                          ▼                          ▼
@@ -2133,6 +2134,17 @@ before any release.) Warehouse columns for these fields are not added yet.
   routes the path to the profile screen. Android opens the app directly only
   once `/.well-known/assetlinks.json` on that host names the app's signing
   fingerprint.
+- **A link acts once.** Android keeps the link that started the app and hands
+  it over again when it has closed the app in the background and the parent
+  comes back. `plugins/withLaunchLinkOnce.js` edits the generated
+  `MainActivity`: in `onCreate`, when the activity is restored
+  (`savedInstanceState` is set) or opened from Recents
+  (`FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`), an old **coach** link is dropped
+  before React Native reads it; in `onNewIntent`, an intent that carries a
+  link becomes the activity's intent, so `Linking.getInitialURL()` returns
+  the link tapped last. Other links are kept, so a `?manifests=` link (§5.4)
+  still finishes an onboarding that was cut short. The plugin stops prebuild
+  with an error if the generated file no longer has the expected shape.
 - **Host files.** `docs/coach-link-site/` holds the landing page
   (`coach.html`, served as `/coach`), the `assetlinks.json` template and
   upload notes. They sit outside the `static/` and `media/` prefixes and are
@@ -3839,6 +3851,8 @@ Configuration details:
   `preview-debuggable` profile sets it; the plugin does nothing in `preview`
   and `production` builds. It exists so `adb shell run-as` can read the
   app's private files during device checks.
+- **`plugins/withLaunchLinkOnce.js`** makes a coach link act once (§7D.6). It
+  is active in every Android build.
 
 ### 15.10 Crash reporting (Crashlytics)
 
@@ -4351,3 +4365,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-24 — Ashwin Nair — Bump to v2.79: §7C appends the third language to the visit code (device field 14, child fields 13 and 14), keeping the `CRP1` marker, and §7D.7 says the Send update link carries the same three languages (issue 87).
 - 2026-12-24 — Ashwin Nair — Bump to v2.80: §7C writes the third language as a third `+` item beside the first two in device field 4 and child fields 10 and 11, in place of its own fields at the end (device 14, child 13 and 14), before any release and keeping the `CRP1` marker (issue 87).
 - 2026-12-28 — Ashwin Nair — Bump to v2.81: §11.1 loses the "Your child plays in" buttons and the `settings.childLanguage` string, and §3 and §7A.5 leave the globe on child home as the only caller of `setChildLanguageSlot` (issue 99).
+- 2026-12-28 — Ashwin Nair — Bump to v2.82: §7D.6, §2 and §15.9 add `plugins/withLaunchLinkOnce.js`, which drops an old coach link when Android restores the app and makes the link tapped last the one the app reads (issue 26).
