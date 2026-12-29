@@ -9,7 +9,9 @@
 // Two changes to the generated MainActivity:
 //   onCreate     when the activity is restored, or opened from Recents, an old
 //                coach link is dropped. Other links are kept: a language link
-//                (§5.4) must still finish an onboarding that was cut short.
+//                (§5.4) must still finish an onboarding that was cut short. Its
+//                https form shares the /coach path, so the coach id (`c`)
+//                is what tells the two apart.
 //   onNewIntent  a newer link replaces the old one, so Linking.getInitialURL()
 //                returns the link that was tapped last.
 const { withMainActivity } = require('expo/config-plugins');
@@ -32,9 +34,13 @@ const METHODS = `
     super.onNewIntent(intent)
   }
 
-  /** \`https://<host>/coach\`, \`<scheme>://coach\` or \`<scheme>:///coach\` (lib/litCoach.ts). */
+  /**
+   * \`https://<host>/coach\`, \`<scheme>://coach\` or \`<scheme>:///coach\` with a coach id
+   * (lib/litCoach.ts). Without an id it is a language link (lib/deepLinkManifests.ts).
+   */
   private fun isCoachLink(link: android.net.Uri?): Boolean {
     if (link == null) return false
+    if (!Regex("[?#&]c=", RegexOption.IGNORE_CASE).containsMatchIn(link.toString())) return false
     val path = link.path.orEmpty().trim('/')
     return path.equals("coach", ignoreCase = true) ||
         (path.isEmpty() && link.host.equals("coach", ignoreCase = true))

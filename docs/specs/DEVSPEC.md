@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.85 (§1: new app id for 2.0, Android and iOS) · **Last updated:** 2026-12-29
-**Trace target:** PRD v1.50 (R-01…R-27, G1…G6) · UISPEC v1.50 · TESTSPEC v1.91
+**Status:** v2.86 (§5.4, §7D.6: links on the 2.0 package) · **Last updated:** 2026-12-29
+**Trace target:** PRD v1.50 (R-01…R-27, G1…G6) · UISPEC v1.51 · TESTSPEC v1.92
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -793,7 +793,13 @@ choice exists, and the child home later shows the offline banner (§8).
   link such as `curiouslearningparent://?manifests=<id1>,<id2>,<id3>`
   carries one to three manifest IDs (comma-separated; a repeated
   `manifests` parameter is read the same way; blanks and repeats dropped;
-  anything after the third ignored). Only the URL that opened the app on
+  anything after the third ignored). **The form to share is
+  `https://crparentcontent.curiouslearning.net/coach?manifests=<ids>`**, read
+  the same way. The app's own scheme is also claimed by 1.2.0, which is
+  another package, so on a phone with both apps Android asks which one to
+  open; an https link opens 2.0 directly once the host files are in place
+  (§7D.6). The IDs must be before any `#`. After a Play Store install the IDs
+  are not read (issue 89). Only the URL that opened the app on
   first run is read, and only before onboarding is complete. Each ID is
   looked up among the `language` manifests of the active bucket's listing;
   IDs that are not there are skipped. The first known ID goes into the
@@ -2147,8 +2153,14 @@ before any release.) Warehouse columns for these fields are not added yet.
   `autoVerify`, `https://crparentcontent.curiouslearning.net/coach…`).
   `CoachLinkListener` (§7D.3) receives the URL; `+native-intent.tsx` still
   routes the path to the profile screen. Android opens the app directly only
-  once `/.well-known/assetlinks.json` on that host names the app's signing
-  fingerprint.
+  once `/.well-known/assetlinks.json` on that host names the package
+  `org.curiouslearning.parent` and the fingerprint of the key that signed the
+  installed build. Until then the link opens the browser and the landing page.
+- **One package.** The landing page's "Open Curious Reader" link is an
+  `intent://` link that names `org.curiouslearning.parent`, and its store link
+  is that package's listing, so neither leads to 1.2.0. A bare
+  `curiouslearningparent://` link names no package: with both apps installed
+  Android asks. Use it for testing only.
 - **A link acts once.** Android keeps the link that started the app and hands
   it over again when it has closed the app in the background and the parent
   comes back. `plugins/withLaunchLinkOnce.js` edits the generated
@@ -2158,12 +2170,18 @@ before any release.) Warehouse columns for these fields are not added yet.
   before React Native reads it; in `onNewIntent`, an intent that carries a
   link becomes the activity's intent, so `Linking.getInitialURL()` returns
   the link tapped last. Other links are kept, so a `?manifests=` link (§5.4)
-  still finishes an onboarding that was cut short. The plugin stops prebuild
+  still finishes an onboarding that was cut short. Its https form shares the
+  `/coach` path; the plugin treats a `/coach` link as a coach link only when
+  it carries a coach id (`c`). The plugin stops prebuild
   with an error if the generated file no longer has the expected shape.
 - **Host files.** `docs/coach-link-site/` holds the landing page
   (`coach.html`, served as `/coach`), the `assetlinks.json` template and
-  upload notes. They sit outside the `static/` and `media/` prefixes and are
-  **not uploaded**.
+  upload notes. The template lists the EAS signing key of the package (preview
+  and sideloadable APKs) and a placeholder for the Play app signing key; the
+  public debug key must never be in it. The files sit outside the `static/`
+  and `media/` prefixes and are **not uploaded**: that waits for the Play
+  fingerprint (issue 59) and the final address (issue 61). Another address
+  changes `app.json` and `COACH_LINK_HOST` too.
 
 ### 7D.7 Send update
 
@@ -4411,3 +4429,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-28 — Ashwin Nair — Bump to v2.83: §4 says `app/+native-intent.tsx` leaves a link to a known screen to `DeepLinkRouter` while the app is running, with the shared rule in `lib/deepLinkRoutes.ts` (issue 102).
 - 2026-12-28 — Ashwin Nair — Bump to v2.84: §5.4 and §12 leave every preload role of the Play build empty, let another build name its own preload config in `CR_PRELOAD_CONFIG`, and run the baker at every Android prebuild instead of committing `bundled-content/`; §14.1 downloads a saved pre-loaded language that an update took out of the APK (issue 60).
 - 2026-12-29 — Ashwin Nair — Bump to v2.85: §1 gives 2.0 the bundle ID `org.curiouslearning.parent` on Android and iOS, §3, §15.0 and the note on old reminders say 2.0 does not update 1.2.0 or take over its data, and §15.9 says `google-services.json` must hold the new package (issue 58).
+- 2026-12-29 — Ashwin Nair — Bump to v2.86: §5.4 makes `https://…/coach?manifests=` the language link to share, because 1.2.0 also claims the app's own scheme, and §7D.6 says which package each link opens, keeps that language link when Android restores the app, and lists the signing keys in the `assetlinks.json` template (issue 61).

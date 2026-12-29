@@ -34,6 +34,19 @@ describe('withLaunchLinkOnce', () => {
     expect(edited).toContain('FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY');
   });
 
+  it('tells a coach link from a language link on the same path by the coach id', () => {
+    const source = /Regex\("([^"]+)", RegexOption\.IGNORE_CASE\)/.exec(edited)?.[1];
+    expect(source).toBeDefined();
+    const hasCoachId = (link: string) => new RegExp(source!, 'i').test(link);
+    const page = 'https://crparentcontent.curiouslearning.net/coach';
+    expect(hasCoachId(`${page}?c=ng-0417&l=hausa#n=Amina&p=%2B2348012345678`)).toBe(true);
+    expect(hasCoachId(`${page}?l=hausa&C=ng-0417`)).toBe(true);
+    expect(hasCoachId(`${page}#n=Amina&c=ng-0417`)).toBe(true);
+    expect(hasCoachId('curiouslearningparent://coach?c=ng-0417')).toBe(true);
+    expect(hasCoachId(`${page}?manifests=a,b,c`)).toBe(false);
+    expect(hasCoachId(`${page}?manifests=abc=&utm_campaign=kano`)).toBe(false);
+  });
+
   it('keeps the newest link as the one that opened the app', () => {
     expect(edited).toContain('if (intent.data != null) setIntent(intent)');
     expect(edited).toContain('super.onNewIntent(intent)');
