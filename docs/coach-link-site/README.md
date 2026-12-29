@@ -36,5 +36,5 @@ Check after uploading:
 ```
 curl -sI https://crparentcontent.curiouslearning.net/coach | grep -i content-type
 curl -s https://crparentcontent.curiouslearning.net/.well-known/assetlinks.json
-adb shell pm get-app-links org.curiouslearningparent.app
+adb shell pm get-app-links org.curiouslearning.parent
 ```

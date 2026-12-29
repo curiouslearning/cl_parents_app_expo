@@ -1,6 +1,6 @@
 # PRD — Curious Reader (Curious Learning Parent)
 
-**Status:** v1.49 (§6, R-16: the Google Play build has no language baked in) · **Last updated:** 2026-12-28
+**Status:** v1.50 (C3: new app id for 2.0, Android and iOS) · **Last updated:** 2026-12-29
 
 ---
 
@@ -298,10 +298,11 @@ the text that described the CMS server of the source repository
 - **C2** No cloud storage of child PII. No photos or biometric data are
   captured or stored (the former face-recognition feature was removed in
   2026-07; an on-device one-time cleanup deletes any legacy face data).
-- **C3** Bundle identifier `org.curiouslearningparent.app` (renamed from
-  the previous `com.`-prefixed identifier on 2026-07-23, before any store
-  release or ad campaign existed) is permanent from here on; do not change
-  without a coordinated App Store update.
+- **C3** The Android package and the iOS bundle identifier are
+  `org.curiouslearning.parent` from 2.0 on, also for the sideloadable Android
+  builds, and are permanent from here on. On Android 2.0 ships on a new Play
+  listing; 1.2.0 (`org.curiouslearningparent.app`) is delisted and has no upgrade
+  path to 2.0. No iOS version was released under the earlier identifier.
 - **C4** Expo SDK 58 is the supported floor (React Native 0.88, New Architecture only, Node 22.23.5 for builds); the app uses `react-native-webview`,
   `expo-file-system/legacy`, and two local Expo modules:
   `modules/installed-app` (`InstalledApp`, Android only, Kotlin: installer
@@ -428,3 +429,4 @@ upward traceability.
 - 2026-12-24 — Ashwin Nair — Bump to v1.47: R-24 says the visit code carries up to three languages, with each child's book time and Feed the Monster levels in each, and that Send update sends the same data (issue 87).
 - 2026-12-28 — Ashwin Nair — Bump to v1.48: S6 loses "Your child plays in" and R-22 says a child's language is changed only with the globe on S3 (issue 99).
 - 2026-12-28 — Ashwin Nair — Bump to v1.49: §6, S1 and R-16 say the Google Play build has no language baked in and that a sideloadable build brings its own preload config (issue 60).
+- 2026-12-29 — Ashwin Nair — Bump to v1.50: C3 gives 2.0 the identifier `org.curiouslearning.parent` on Android and iOS, on a new Play listing with no upgrade path from 1.2.0 (issue 58).

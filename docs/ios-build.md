@@ -8,7 +8,7 @@ iOS-only gaps still open. Android release steps are in `README.md` ("Builds").
 
 | Item | Where | Value |
 |---|---|---|
-| Bundle ID | `app.json` → `expo.ios.bundleIdentifier` | `org.curiouslearningparent.app` (same as the Android package; PRD C3) |
+| Bundle ID | `app.json` → `expo.ios.bundleIdentifier` | `org.curiouslearning.parent` (same as the Android package; PRD C3) |
 | Build number | `app.json` → `expo.ios.buildNumber` | `"1"`; raise it for every upload to App Store Connect (`appVersionSource: local` in `eas.json`) |
 | Version | `app.json` → `expo.version` | shared with Android |
 | Export compliance | `app.json` → `expo.ios.infoPlist.ITSAppUsesNonExemptEncryption` | `false`: the app only uses HTTPS and the encryption built into iOS, so TestFlight does not ask the export-compliance question for each build |
@@ -43,17 +43,17 @@ fails. An iOS build does not need the Android file, and the other way round.
 2. **Apple Developer account.** Find the Curious Learning account login
    (Tinsley: "might be in 1Password") and make sure the person building is
    an Admin or App Manager in App Store Connect.
-3. **Firebase iOS app.** In Firebase project `curious-reader-parent`
-   ("Curious Reader Parent"), open the existing iOS app and check that its
-   bundle ID is `org.curiouslearningparent.app`. If it is not, add an iOS
-   app with that bundle ID: the bundle ID is permanent (PRD C3) and the
-   build fails on a mismatch. Download its `GoogleService-Info.plist`.
-4. **EAS variable.** On expo.dev, project `@curiouslearning/curious-reader`
+3. **Firebase iOS app (done 2026-12-29).** Firebase project
+   `curious-reader-parent` ("Curious Reader Parent") has the iOS app
+   "Curious Learning Parent 2.0 iOS" with the bundle ID
+   `org.curiouslearning.parent`. Use its `GoogleService-Info.plist`, not the
+   one of the older iOS app in that project: the build fails on a mismatch.
+4. **EAS variable (done 2026-12-29).** On expo.dev, project `@curiouslearning/curious-reader`
    → Environment variables, add `GOOGLE_SERVICE_INFO_PLIST` as a **file**
    variable with the plist, visibility "Secret", in the `preview` and
    `production` environments (the ones `eas.json` uses).
 5. **App Store Connect app.** Create the app record with bundle ID
-   `org.curiouslearningparent.app`. The first `eas build` for iOS can
+   `org.curiouslearning.parent`. The first `eas build` for iOS can
    register the bundle ID and create the distribution certificate and
    provisioning profile when signed in with the Apple account.
 6. **Build:** `npm run eas:ios:production` (EAS:
@@ -107,6 +107,4 @@ blocks a TestFlight build.
 ## Open questions from issue 43
 
 - Apple Developer account login.
-- Whether the Firebase iOS app's bundle ID is `org.curiouslearningparent.app`
-  (step 3; the build now checks it).
 - Target date and the App Store listing (PRD M4).

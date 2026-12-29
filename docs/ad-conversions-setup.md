@@ -84,8 +84,8 @@ registration and two config values baked into the native build:
 
 1. In [Meta for Developers](https://developers.facebook.com) create (or reuse)
    an app of type **Business**, and add both platforms:
-   - iOS: bundle ID `org.curiouslearningparent.app`
-   - Android: package `org.curiouslearningparent.app` (plus the release key
+   - iOS: bundle ID `org.curiouslearning.parent`
+   - Android: package `org.curiouslearning.parent` (plus the release key
      hashes from the signing keystore).
 2. Collect two values from the app's dashboard:
    - **App ID** (Settings → Basic)
