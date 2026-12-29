@@ -20,7 +20,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "org.curiouslearningparent.app",
+      "bundleIdentifier": "org.curiouslearning.parent",
       "buildNumber": "1",
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
@@ -33,7 +33,7 @@
       }
     },
     "android": {
-      "package": "org.curiouslearningparent.app",
+      "package": "org.curiouslearning.parent",
       "versionCode": 6,
       "googleServicesFile": "./google-services.json",
       "blockedPermissions": [

@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.84 (§5.4, §12: no language in the Play build; the bake runs at prebuild) · **Last updated:** 2026-12-28
-**Trace target:** PRD v1.49 (R-01…R-27, G1…G6) · UISPEC v1.50 · TESTSPEC v1.90
+**Status:** v2.85 (§1: new app id for 2.0, Android and iOS) · **Last updated:** 2026-12-29
+**Trace target:** PRD v1.50 (R-01…R-27, G1…G6) · UISPEC v1.50 · TESTSPEC v1.91
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -21,7 +21,7 @@ the TESTSPEC.
 | Content server | Not in this repository. The app reads the hosts set per profile in `eas.json` (today `https://cms.curiouslearning.net` for the CMS and `https://crparentcontent.curiouslearning.net` for the PUBLIC bucket on Cloudflare R2); what it requests is §14.4 |
 | Client dev port | Expo packager on `8081` |
 | Persistence | AsyncStorage for state; `FileSystem.documentDirectory/cr-offline/` for content |
-| Bundle ID | `org.curiouslearningparent.app` (iOS + Android) |
+| Bundle ID | `org.curiouslearning.parent` (iOS + Android) from 2.0 on, also for the sideloadable builds. Android 1.2.0 and earlier used `org.curiouslearningparent.app`, so Android treats 2.0 as another app: it installs beside 1.2.0, on a new Play listing, and there is no upgrade path (PRD C3) |
 | App version | `2.0.0`, Android `versionCode` 6, iOS `buildNumber` `"1"`, set in `app.json` (`appVersionSource: local` in `eas.json`). The released Play version is 1.2.0 (versionCode 5); each Play upload needs a higher `versionCode`, and each App Store Connect upload a higher `buildNumber`. The version is sent on every record as `metadata.container_app_version` (§15.3) and reaches `analytics.device_summary.app_version` |
 | Deep-link scheme | `curiouslearningparent` |
 | Supported Android versions | Android 7 (API 24) and newer, with no upper limit: no `maxSdkVersion` is set, so the app installs on the latest Android. Set in `app.json` through `expo-build-properties`: `minSdkVersion` 24 (the lowest Expo SDK 58 supports), `compileSdkVersion` 37 (Android 17) with `buildToolsVersion` `"37.0.0"`, and `targetSdkVersion` 36, the level Expo SDK 58 supports and Google Play requires for updates since 2026-08-31. The target is not a maximum: Android 17 runs the app with Android 16 behaviour. Raising the target to 37 turns on Android 17 behaviour changes (the portrait lock is ignored on screens 600 dp and wider; local network access needs a permission), so it needs its own device pass. `androidVersionRange.test.ts` guards these values. The games and books run in the phone's WebView, which is updated separately from Android: on the WebView 52 of an un-updated Android 7 image neither engine starts (§10.25 of the TESTSPEC) |
@@ -141,6 +141,11 @@ packages ship is the two local modules above: Android-only code in
 `modules/installed-app/android/`, iOS-only code in `modules/skan/ios/`.
 
 ## 3. Persistent state
+
+The storage keys and value shapes below must not change: an installed 2.0
+depends on them. The Android package id is new in 2.0 (`org.curiouslearning.parent`,
+§1), so a 2.0 install starts with empty storage and never reads the storage
+of a 1.2.0 app on the same phone.
 
 **Scope: app.** §3.0 described the CMS server of the source repository and
 was removed on 2026-11-30.
@@ -3189,10 +3194,9 @@ A build reports to exactly one Firebase project, decided by
   same in both projects; only the physical collection names differ. The
   `collection` field inside an envelope keeps its logical name
   (`summary_data` / `user_sessions_data`) everywhere.
-- **Upgrade from 1.2.0.** A main build signs in anonymously on the default
-  app, the same app 1.2.0 used, so an upgraded install keeps its anonymous
-  user and its `cr_user_id`. Its old `user_profiles` document is left as it
-  was at the moment of upgrade.
+- **No upgrade from 1.2.0.** 2.0 has another Android package (§1), so it is a
+  new install with its own anonymous user and `cr_user_id`, also on a phone
+  that has 1.2.0. Records of the two apps are not linked.
 - The study app's JS config is placeholder-gated: while its values are
   placeholders a study build is `'unconfigured'` and writes nothing. A main
   build does not depend on that config.
@@ -3848,7 +3852,10 @@ Configuration details:
   uses an existing non-empty file in the project root, and fails the build
   when there is none. An iOS build also fails unless the plist's
   `BUNDLE_ID` equals `ios.bundleIdentifier` in `app.json` (a binary plist
-  is not checked). `app.json` → `android.googleServicesFile` and
+  is not checked). The Android file must come from an Android app registered
+  in `curious-reader-parent` with the package `org.curiouslearning.parent`; with
+  a file that lacks that package the Google services Gradle plugin fails the
+  build. `app.json` → `android.googleServicesFile` and
   `ios.googleServicesFile` point at the two files. The iOS file comes from
   the iOS app in project `curious-reader-parent`. The study config in
   `telemetryConfig.ts` holds an Android `appId` only, so a study build for
@@ -4137,8 +4144,8 @@ none.
 - **Upgrades:** reminders an older version scheduled are not cancelled by
   code (the library that could cancel them is gone). Android drops an app's
   pending alarms when the app is updated, and nothing reschedules them, so
-  they do not fire. To be confirmed on a phone upgraded from 1.2.0
-  (TESTSPEC §10.16).
+  they do not fire. This no longer applies to 1.2.0: 2.0 is another app (§1)
+  and does not update it.
 - The `cr-notifications` events and the `notification_plays` counter are no
   longer produced; data already reported is unaffected.
 - The parent notification badge (features doc P19) is an in-app indicator,
@@ -4403,3 +4410,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-28 — Ashwin Nair — Bump to v2.82: §7D.6, §2 and §15.9 add `plugins/withLaunchLinkOnce.js`, which drops an old coach link when Android restores the app and makes the link tapped last the one the app reads (issue 26).
 - 2026-12-28 — Ashwin Nair — Bump to v2.83: §4 says `app/+native-intent.tsx` leaves a link to a known screen to `DeepLinkRouter` while the app is running, with the shared rule in `lib/deepLinkRoutes.ts` (issue 102).
 - 2026-12-28 — Ashwin Nair — Bump to v2.84: §5.4 and §12 leave every preload role of the Play build empty, let another build name its own preload config in `CR_PRELOAD_CONFIG`, and run the baker at every Android prebuild instead of committing `bundled-content/`; §14.1 downloads a saved pre-loaded language that an update took out of the APK (issue 60).
+- 2026-12-29 — Ashwin Nair — Bump to v2.85: §1 gives 2.0 the bundle ID `org.curiouslearning.parent` on Android and iOS, §3, §15.0 and the note on old reminders say 2.0 does not update 1.2.0 or take over its data, and §15.9 says `google-services.json` must hold the new package (issue 58).

@@ -33,10 +33,13 @@ secret, a key file or `google-services.json`.
 
 - The contract with the content server is `docs/specs/DEVSPEC.md` §14.4. The
   three host values are set per profile in `eas.json`.
-- Do not change the Android package id, the EAS project, the deep-link
-  scheme, any storage key or value shape in DEVSPEC §3, or the `cr-offline/`
-  layout. Phones that already have the app depend on them
-  (`docs/parent-app-extraction.md` section 6).
+- The Android package id and the iOS bundle id are `org.curiouslearning.parent`
+  from 2.0 on (issue #58). Do not change them again. Android 1.2.0 and
+  earlier used `org.curiouslearningparent.app`; 2.0 is a new app on a new Play
+  listing, with no upgrade path from 1.2.0.
+- Do not change the EAS project, the deep-link scheme, any storage key or
+  value shape in DEVSPEC §3, or the `cr-offline/` layout. Phones that already
+  have the app depend on them (`docs/parent-app-extraction.md` section 6).
 - Usage reporting is split by build type (DEVSPEC §15.0). Main builds report
   to Firebase project `curious-reader-parent` (collections `summary_v2` /
   `sessions_v2`, rules file `firestore.main.rules`). Study builds report to

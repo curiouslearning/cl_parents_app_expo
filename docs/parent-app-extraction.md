@@ -147,10 +147,11 @@ Configuration:
 
 ## 6. What must not change
 
-For a phone with 1.2.0 or 2.0.0 installed to upgrade and keep its children,
-progress, downloaded content and reporting identity:
+For a phone with 2.0.0 installed to upgrade and keep its children, progress,
+downloaded content and reporting identity (1.2.0 used the package
+`org.curiouslearningparent.app`, so it cannot upgrade to 2.0.0; issue 58):
 
-- Android package `org.curiouslearningparent.app` and the upload signing key
+- Android package `org.curiouslearning.parent` and the upload signing key
   held in the EAS project (`owner: curiouslearning`, project id in
   `app.json`). Build from the same EAS project or move the credentials.
 - `versionCode` above 6.

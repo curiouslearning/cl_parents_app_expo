@@ -17,7 +17,7 @@ describe('offline QA log', () => {
   it('emits the complete source-scoped local URI', () => {
     const log = jest.spyOn(console, 'log').mockImplementation();
     const uri =
-      'file:///data/user/0/org.curiouslearningparent.app/files/cr-offline/apps/_scoped/CMS/manifest/app/index.html';
+      'file:///data/user/0/org.curiouslearning.parent/files/cr-offline/apps/_scoped/CMS/manifest/app/index.html';
 
     logOfflineQaLoadEnd('187', uri);
 
@@ -26,7 +26,7 @@ describe('offline QA log', () => {
 
   it.each([
     'https://example.com/game?token=secret',
-    'file:///data/user/0/org.curiouslearningparent.app/files/unrelated/private.txt',
+    'file:///data/user/0/org.curiouslearning.parent/files/unrelated/private.txt',
     undefined,
   ])('does not emit non-content URI %s', (uri) => {
     const log = jest.spyOn(console, 'log').mockImplementation();

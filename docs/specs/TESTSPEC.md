@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.90 (§3.15, §10.32: no language in the Play build) · **Last updated:** 2026-12-28
-**Trace targets:** PRD v1.49 · DEVSPEC v2.84 · UISPEC v1.50
+**Status:** v1.91 (§10.33: new app id for 2.0, Android and iOS) · **Last updated:** 2026-12-29
+**Trace targets:** PRD v1.50 · DEVSPEC v2.85 · UISPEC v1.50
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -1615,7 +1615,8 @@ the main ones for a main build.)
       appears in `crparent-cms`.
 - [ ] **Split (study build):** the reverse — documents arrive in
       `crparent-cms` only.
-- [x] **Upgrade from 1.2.0 (main):** install the new build over the published
+- [x] **Upgrade from 1.2.0 (main)** (history: no longer possible since the
+      package id changed, §10.33)**:** install the new build over the published
       1.2.0. `cr_user_id` is unchanged, the install's `user_profiles`
       document is left as it was, and its new records appear in `summary_v2`.
       (Passed 2026-11-25 from a locally built v1.2.0 tag, not the Play-signed
@@ -2194,9 +2195,6 @@ are how the arrival cases are driven without a second phone.
       profile screen.
 - [x] Add child on the Parent screen shows the same screen with no speaker
       button.
-- [ ] A phone upgraded from the released 1.2.0 with reminders switched on:
-      no reminder fires after the update. Not done: the test phone had no
-      reminders scheduled.
 - [ ] Onboarding with no preset language: the language screen, then Choose
       Avatar.
 - [ ] Resuming an install that stopped on the old reminder screen: it opens
@@ -2332,7 +2330,7 @@ Build set-up, checked by hand on 2026-12-15 by running
       exits 1.
 - [x] `EAS_BUILD_PLATFORM=ios`: `GOOGLE_SERVICE_INFO_PLIST` is written to
       `GoogleService-Info.plist` and the script exits 0 when its
-      `BUNDLE_ID` is `org.curiouslearningparent.app`; it exits 1 for
+      `BUNDLE_ID` equals `ios.bundleIdentifier` in `app.json`; it exits 1 for
       another bundle ID, a plist with no `BUNDLE_ID`, or no plist at all;
       an iOS run does not need `google-services.json`.
 - [x] Any other `EAS_BUILD_PLATFORM` exits 1.
@@ -2754,6 +2752,34 @@ release builds:
 - [x] Update of a phone with four children playing a downloaded language: the
       children and the language are kept.
 
+### 10.33 The new app id (issue 58)
+
+**Scope: app.** DEVSPEC §1, §15.9; PRD C3. Needs the Firebase Android and iOS
+apps for `org.curiouslearning.parent`, with their `google-services.json` and
+`GoogleService-Info.plist` on EAS.
+
+Run on 2026-12-29 with the EAS preview APK of commit bd0a9d3, on a Redmi
+23129RN51H (Android 16):
+
+- [x] `npm run eas:android:preview` builds, and the APK's package is
+      `org.curiouslearning.parent` (`aapt dump badging`).
+- [x] The APK installs beside a sideloaded 2.0.0 that has the old package
+      `org.curiouslearningparent.app`: both apps open, the old one keeps its
+      child, and the new one starts at the language screen with no children.
+- [x] After onboarding and opening Feed The Monster, its records are in
+      `sessions_v2` (3) and `summary_v2` (install, child and app) in
+      `curious-reader-parent`, with `metadata.app_package` =
+      `org.curiouslearning.parent` (read from the BigQuery export).
+
+Open:
+
+- [ ] The APK installs beside the released 1.2.0 on the same phone; both apps
+      open, and 2.0 starts at onboarding with none of the children from 1.2.0.
+- [ ] `npm run eas:ios:preview` builds, which includes the `BUNDLE_ID` check
+      of the plist against `org.curiouslearning.parent`.
+- [ ] Links are checked again on the new package under issue 61; the passes
+      in §10.30 were on `org.curiouslearningparent.app`.
+
 ## 11. Validation criteria
 
 **Scope: app.**
@@ -2903,3 +2929,4 @@ the change log of every doc they touch.
 - 2026-12-28 — Ashwin Nair — Bump to v1.88: new §3.38 (a coach link acts once) and §10.30 (the coach link flow on a phone, with three failures found and fixed), §10.14 and §10.17 mark Send update through WhatsApp, the camera scan and the coach fields in the uploaded data as passed, and §11 counts 602 tests (issue 26).
 - 2026-12-28 — Ashwin Nair — Bump to v1.89: new §3.39 (`deepLinkRoutes.test.ts`) and §10.31 (a link to a screen while the app is running), §10.11 marks the warm start of the Settings link as passed, and §11 counts 605 tests (issue 102).
 - 2026-12-28 — Ashwin Nair — Bump to v1.90: §3.15 guards the empty preload config and index of the Play build and the choice of another config, §7.1 names `CR_PRELOAD_CONFIG`, new §10.32 records the build and phone checks, and §11 counts 606 tests (issue 60).
+- 2026-12-29 — Ashwin Nair — Bump to v1.91: new §10.33 records the EAS build, side-by-side install and reporting checks (passed on a phone; beside the released 1.2.0, iOS and links still open) for `org.curiouslearning.parent` on Android and iOS, and §10.8 marks the upgrade from 1.2.0 as history, and §10.16 drops the reminder check after an update from 1.2.0 (issue 58).

@@ -35,7 +35,7 @@
 // outside resources. Everything after "?" and after "#" is copied into the
 // Play Store referrer, so the app receives it on first open after install.
 (function () {
-  var PACKAGE = 'org.curiouslearningparent.app';
+  var PACKAGE = 'org.curiouslearning.parent';
   var parts = [location.search.replace(/^\?/, ''), location.hash.replace(/^#/, '')];
   var params = parts.filter(function (p) { return p; }).join('&');
   if (!/(^|&)utm_source=/.test(params)) params += (params ? '&' : '') + 'utm_source=litcoach&utm_medium=coach_link';

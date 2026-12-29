@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PACKAGE="${ANDROID_QA_PACKAGE:-org.curiouslearningparent.app}"
+PACKAGE="${ANDROID_QA_PACKAGE:-org.curiouslearning.parent}"
 EVIDENCE_DIR="${ANDROID_QA_EVIDENCE_DIR:-evidence-android-offline-$(date -u +%Y%m%dT%H%M%SZ)}"
 SCENARIOS=(01-preloaded 02-downloaded 03-collision 04-refresh 05-rollback 06-finalize)
 LOGCAT_PID=""

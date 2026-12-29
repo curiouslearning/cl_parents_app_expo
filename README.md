@@ -249,10 +249,12 @@ To publish a release:
 
 ## What must not change
 
-A phone with version 1.2.0 or 2.0.0 keeps its children, progress, downloaded
-content and reporting identity only if these stay as they are:
+A phone with version 2.0.0 keeps its children, progress, downloaded content
+and reporting identity through an update only if these stay as they are.
+(Version 1.2.0 had another package, so 2.0.0 installs beside it as a new app
+and takes over none of its data.)
 
-- Android package `org.curiouslearningparent.app` and the signing key.
+- Android package `org.curiouslearning.parent` and the signing key.
 - The storage keys and value shapes in `docs/specs/DEVSPEC.md` section 3.
 - The on-disk layout under `cr-offline/`.
 - The Firebase projects, collections and document ids in DEVSPEC section 15.

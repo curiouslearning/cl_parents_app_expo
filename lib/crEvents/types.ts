@@ -64,7 +64,7 @@ export interface RecentIngest {
 export interface DocMetadata {
   container_app_version: string;
   // Android applicationId / iOS bundle id of the build that wrote the doc
-  // (e.g. 'org.curiouslearningparent.app'); 'unknown' on web.
+  // (e.g. 'org.curiouslearning.parent'); 'unknown' on web.
   app_package: string;
   country: string; // current device country, or 'unknown'
   language?: string; // langCode where applicable

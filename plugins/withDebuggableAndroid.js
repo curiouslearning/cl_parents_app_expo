@@ -1,7 +1,7 @@
 // Makes the Android *release* build type debuggable when (and only when) the
 // build profile sets CR_ANDROID_DEBUGGABLE=1 (see the "preview-debuggable"
 // profile in eas.json). A debuggable-release APK lets `adb shell run-as
-// org.curiouslearningparent.app` read the app's private files directory, so
+// org.curiouslearning.parent` read the app's private files directory, so
 // device validation can directly observe cr-offline/replacement-backup/ and
 // the replacement journal instead of inferring cleanup from UI cache sizes.
 //
