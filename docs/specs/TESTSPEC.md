@@ -2758,13 +2758,23 @@ release builds:
 apps for `org.curiouslearning.parent`, with their `google-services.json` and
 `GoogleService-Info.plist` on EAS.
 
-- [ ] `npm run eas:android:preview` builds, and the APK's package is
+Run on 2026-12-29 with the EAS preview APK of commit bd0a9d3, on a Redmi
+23129RN51H (Android 16):
+
+- [x] `npm run eas:android:preview` builds, and the APK's package is
       `org.curiouslearning.parent` (`aapt dump badging`).
-- [ ] The APK installs beside 1.2.0 on the same phone; both apps open, and
-      2.0 starts at onboarding with none of the children from 1.2.0.
-- [ ] After a play session and a summary flush its records are in
-      `sessions_v2` / `summary_v2` in `curious-reader-parent`, with
-      `metadata.app_package` = `org.curiouslearning.parent`.
+- [x] The APK installs beside a sideloaded 2.0.0 that has the old package
+      `org.curiouslearningparent.app`: both apps open, the old one keeps its
+      child, and the new one starts at the language screen with no children.
+- [x] After onboarding and opening Feed The Monster, its records are in
+      `sessions_v2` (3) and `summary_v2` (install, child and app) in
+      `curious-reader-parent`, with `metadata.app_package` =
+      `org.curiouslearning.parent` (read from the BigQuery export).
+
+Open:
+
+- [ ] The APK installs beside the released 1.2.0 on the same phone; both apps
+      open, and 2.0 starts at onboarding with none of the children from 1.2.0.
 - [ ] `npm run eas:ios:preview` builds, which includes the `BUNDLE_ID` check
       of the plist against `org.curiouslearning.parent`.
 - [ ] Links are checked again on the new package under issue 61; the passes
@@ -2919,4 +2929,4 @@ the change log of every doc they touch.
 - 2026-12-28 — Ashwin Nair — Bump to v1.88: new §3.38 (a coach link acts once) and §10.30 (the coach link flow on a phone, with three failures found and fixed), §10.14 and §10.17 mark Send update through WhatsApp, the camera scan and the coach fields in the uploaded data as passed, and §11 counts 602 tests (issue 26).
 - 2026-12-28 — Ashwin Nair — Bump to v1.89: new §3.39 (`deepLinkRoutes.test.ts`) and §10.31 (a link to a screen while the app is running), §10.11 marks the warm start of the Settings link as passed, and §11 counts 605 tests (issue 102).
 - 2026-12-28 — Ashwin Nair — Bump to v1.90: §3.15 guards the empty preload config and index of the Play build and the choice of another config, §7.1 names `CR_PRELOAD_CONFIG`, new §10.32 records the build and phone checks, and §11 counts 606 tests (issue 60).
-- 2026-12-29 — Ashwin Nair — Bump to v1.91: new §10.33 lists the open build, side-by-side install and reporting checks for `org.curiouslearning.parent` on Android and iOS, and §10.8 marks the upgrade from 1.2.0 as history, and §10.16 drops the reminder check after an update from 1.2.0 (issue 58).
+- 2026-12-29 — Ashwin Nair — Bump to v1.91: new §10.33 records the EAS build, side-by-side install and reporting checks (passed on a phone; beside the released 1.2.0, iOS and links still open) for `org.curiouslearning.parent` on Android and iOS, and §10.8 marks the upgrade from 1.2.0 as history, and §10.16 drops the reminder check after an update from 1.2.0 (issue 58).
