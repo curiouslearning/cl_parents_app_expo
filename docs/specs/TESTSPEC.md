@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.91 (§10.33: new app id for 2.0, Android and iOS) · **Last updated:** 2026-12-29
-**Trace targets:** PRD v1.50 · DEVSPEC v2.85 · UISPEC v1.50
+**Status:** v1.92 (§3.40, §10.34: links on the 2.0 package) · **Last updated:** 2026-12-29
+**Trace targets:** PRD v1.50 · DEVSPEC v2.86 · UISPEC v1.51
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -1153,6 +1153,8 @@ next game. Two source checks: the return from the background uses
   dropped before `super.onCreate`, a newer link becomes the activity's
   intent, applying it twice or to CRLF text gives the same result, and a file
   of another shape stops the build. The plugin is listed in `app.json`.
+- A `/coach` link counts as a coach link only with a coach id, before or
+  after the `#`; `/coach?manifests=…` does not, so it is kept.
 - What the edit does on a phone is checked by hand (§10.30).
 
 ### 3.39 Links to a known screen (`lib/__tests__/deepLinkRoutes.test.ts`; DEVSPEC §4) [auto]
@@ -1160,6 +1162,18 @@ next game. Two source checks: the return from the background uses
 - The screen is read from the host or the path of a link; `home`, `settings`,
   `parent-home` and `onboarding` are known; coach links, unknown screens and
   empty links are left alone.
+
+### 3.40 Coach link host files (`lib/__tests__/coachLinkSite.test.ts`; DEVSPEC §7D.6) [auto]
+
+- `app.json` has the package `org.curiouslearning.parent`, the scheme and the
+  verified https filter for the address in `lib/litCoach.ts`.
+- `assetlinks.template.json` names the same package; each fingerprint is a
+  full SHA-256 or a placeholder, and none is the Android debug key.
+- The landing page's own script, run on a coach link: "Open Curious Reader"
+  names the 2.0 package and carries the coach, the store link is the 2.0
+  listing with the coach, language and campaign in its referrer, and the
+  first falls back to the second. A `?manifests=` link passes its three IDs
+  on. A phone that is not Android gets no app link.
 
 ## 4. Native module tests [not automated]
 
@@ -2777,8 +2791,58 @@ Open:
       open, and 2.0 starts at onboarding with none of the children from 1.2.0.
 - [ ] `npm run eas:ios:preview` builds, which includes the `BUNDLE_ID` check
       of the plist against `org.curiouslearning.parent`.
-- [ ] Links are checked again on the new package under issue 61; the passes
-      in §10.30 were on `org.curiouslearningparent.app`.
+- Links on the new package: §10.34. The passes in §10.30 were on
+  `org.curiouslearningparent.app`.
+
+### 10.34 Links on the 2.0 package (issue 61)
+
+**Scope: app.** DEVSPEC §5.4, §7D.6; UISPEC S0.1.
+
+Run on 2026-12-29 on a Redmi 23129RN51H (Android 16) with the EAS preview APK
+of commit bd0a9d3 and a 2.0.0 of the old package `org.curiouslearningparent.app`
+installed beside it. Android was asked which app takes a link
+(`adb shell cmd package query-activities`); no link was opened.
+
+- [x] The https `/coach` link, with a coach or with `?manifests=`, is claimed
+      by `org.curiouslearning.parent`.
+- [x] `curiouslearningparent://` links are claimed by both apps, and Android
+      would ask which one to open. A link that names the 2.0 package, as the
+      landing page's does, goes to 2.0 only.
+- [x] The APK's signing key (`apksigner verify --print-certs`) is the EAS
+      fingerprint in `docs/coach-link-site/assetlinks.template.json`.
+- [x] `/coach` and `/.well-known/assetlinks.json` still answer 404 and the
+      domain is not verified on the phone, so an https link does not open the
+      app directly yet.
+
+Run on the same phone and day with an EAS preview APK that has the change of
+issue 61, in a temporary work profile, so each run was a first open. Links
+were sent with `adb` and aimed at the app. "Phone closes the app" is
+`adb shell am kill` while the app is in the background; it was reopened with
+its launcher icon's intent (Recents does not list a work profile's apps here).
+
+- [x] `https://…/coach?manifests=<Afrikaans>,<Setswana>` as the first thing
+      that opens the app starts "Language 1 of 2: Afrikaans" with no language
+      screen.
+- [x] Phone closes the app during that download; reopened: the download of
+      the link's languages starts again and both are installed, then Choose a
+      picture. (Before, on the build of bd0a9d3: the language screen, and the
+      link's languages were lost.)
+- [x] The same with a coach id in the link (`?c=…&manifests=…`): reopened, the
+      link is dropped and the language screen opens. A coach link still acts
+      once; keeping its languages belongs to issue 89.
+
+Open, after the two host files are uploaded:
+
+- [ ] `adb shell pm get-app-links org.curiouslearning.parent` says `verified`
+      for `crparentcontent.curiouslearning.net`, for a sideloaded EAS build
+      and for an install from the Play Store.
+- [ ] An https coach link tapped in WhatsApp, and scanned as a QR code with
+      the phone's camera, opens 2.0 directly and adds the coach, also with
+      1.2.0 installed.
+- [ ] `https://…/coach?manifests=<ids>` tapped in WhatsApp opens 2.0 directly
+      on first open and installs those languages.
+- [ ] Without 2.0, also with 1.2.0 installed, the landing page leads to the
+      Play Store listing of `org.curiouslearning.parent` (needs issue 62).
 
 ## 11. Validation criteria
 
@@ -2786,8 +2850,8 @@ Open:
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (60 suites, 606 tests on
-   2026-12-28), with `npm run verify:lockfile`, `npm run verify:install` and
+1. The client suite is green: `npm test` (61 suites, 612 tests on
+   2026-12-29), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
 2. (Removed 2026-11-30: the CMS server suite of the source repository.)
@@ -2930,3 +2994,4 @@ the change log of every doc they touch.
 - 2026-12-28 — Ashwin Nair — Bump to v1.89: new §3.39 (`deepLinkRoutes.test.ts`) and §10.31 (a link to a screen while the app is running), §10.11 marks the warm start of the Settings link as passed, and §11 counts 605 tests (issue 102).
 - 2026-12-28 — Ashwin Nair — Bump to v1.90: §3.15 guards the empty preload config and index of the Play build and the choice of another config, §7.1 names `CR_PRELOAD_CONFIG`, new §10.32 records the build and phone checks, and §11 counts 606 tests (issue 60).
 - 2026-12-29 — Ashwin Nair — Bump to v1.91: new §10.33 records the EAS build, side-by-side install and reporting checks (passed on a phone; beside the released 1.2.0, iOS and links still open) for `org.curiouslearning.parent` on Android and iOS, and §10.8 marks the upgrade from 1.2.0 as history, and §10.16 drops the reminder check after an update from 1.2.0 (issue 58).
+- 2026-12-29 — Ashwin Nair — Bump to v1.92: new §3.40 (`coachLinkSite.test.ts`), §3.38 covers a language link on the `/coach` path, new §10.34 records which app takes each link on a phone with both packages and that an interrupted https language link carries on (passed on a phone), and lists the checks that wait for the host files, and §11 counts 612 tests (issue 61).

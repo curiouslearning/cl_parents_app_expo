@@ -2,7 +2,11 @@
 //
 // A link that opens the app may carry one to three language manifest IDs:
 //
+//   https://crparentcontent.curiouslearning.net/coach?manifests=<id1>,<id2>,<id3>
 //   curiouslearningparent://onboarding?manifests=<id1>,<id2>,<id3>
+//
+// Share the https form. The app's own scheme is also claimed by 1.2.0 (another
+// package), so on a phone with both apps Android asks which one to open.
 //
 // On first open the app installs those languages with no language screen and
 // no confirmation: the first ID goes into the primary slot, the second into

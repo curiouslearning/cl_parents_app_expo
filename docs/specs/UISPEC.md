@@ -1,7 +1,7 @@
 # UISPEC — Curious Reader
 
-**Status:** v1.50 (S1: the Google Play build opens at the language screen) · **Last updated:** 2026-12-28
-**Trace targets:** PRD v1.49 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.84 (§3–§15B)
+**Status:** v1.51 (S0.1: which app a link opens) · **Last updated:** 2026-12-29
+**Trace targets:** PRD v1.50 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.86 (§3–§15B)
 
 This document defines every user-facing surface — every screen, every
 state, every status-dependent visibility rule, and every acceptance
@@ -60,6 +60,12 @@ slide in from the right with the back gesture enabled.
 - A link `?lang=<language>` on the URL that opened the app preselects the
   onboarding language (S1).
 - A coach link is handled in S0.3.
+- An `https://crparentcontent.curiouslearning.net/coach…` link opens this app
+  with no browser and no question once the host files are uploaded (DEVSPEC
+  §7D.6). Until then, or without the app, it opens the landing page: "Open
+  Curious Reader" opens this app or its Play Store listing.
+- With 1.2.0 also on the phone, Android asks which app opens a
+  `curiouslearningparent://` link.
 
 ### S0.2 Return from background (screen-lock reset)
 
@@ -74,8 +80,8 @@ Back does not return to it. It does **not** reset:
 
 ### S0.3 Coach link
 
-A coach link that opens or reaches the app (custom scheme
-`curiouslearningparent://coach?...`) is held until the stored coach has been
+A coach link that opens or reaches the app (the https link, or the custom
+scheme `curiouslearningparent://coach?...`) is held until the stored coach has been
 read from the phone, then handled exactly like a scanned code: the popups in
 S5.3. A link can therefore never replace an existing coach.
 
@@ -211,7 +217,7 @@ The second and third language are the second and third rows ticked; they
 can also be changed later in Settings (S6.1).
 
 **A link with manifest IDs** (`?manifests=<id1>,<id2>,<id3>` on the URL
-that opened the app, DEVSPEC §5.4) skips the language screen. The IDs fill
+that opened the app, https or custom scheme, DEVSPEC §5.4) skips the language screen. The IDs fill
 the first, second and third language in order; IDs the server does not
 list are skipped. While the languages download, only the download screen
 (S0.4, test ID `onboarding-deep-link-install`) is shown, with no question,
@@ -1526,3 +1532,4 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 - 2026-12-28 — Ashwin Nair — Bump to v1.48: S6.1 loses the "Your child plays in" buttons and their scenario, S3.1 makes the globe the only place to change a child's language, S8.8 and S9 drop the caption, and the language rows in S1.1 and S6.1 use the globe icon (issue 99).
 - 2026-12-28 — Ashwin Nair — Bump to v1.49: S0.3 says a coach link acts once, with two scenarios: a removed coach does not come back, and the link tapped last counts (issue 26).
 - 2026-12-28 — Ashwin Nair — Bump to v1.50: S1 says the Google Play build has no baked first language and opens at the language screen (issue 60).
+- 2026-12-29 — Ashwin Nair — Bump to v1.51: S0.1 says which app an https link and a custom-scheme link open, with and without 1.2.0 on the phone, and S0.3 and S1 name the https form of the coach link and the language link (issue 61).

@@ -49,7 +49,8 @@ https://crparentcontent.curiouslearning.net/coach?c=<coach id>&l=<language>&utm_
 - Parameters the reader does not know are ignored.
 - The same parameters may be sent with the app's own scheme,
   `curiouslearningparent://coach?c=...`. That form only works when the app is
-  already installed; use it for testing, not for coaches.
+  already installed; use it for testing, not for coaches. On a phone that
+  also has 1.2.0, Android asks which of the two apps to open.
 - Not signed: anyone who knows this format can write a link.
 
 ### Examples
@@ -102,11 +103,12 @@ recorded as for any install.
 
 ### Hosting (not uploaded yet)
 
-- **The coach link is hosted by the CMS**, at the public content address
-  above. The two files are ready in `docs/coach-link-site/`, with upload
+- **The coach link is hosted on Cloudflare**, at the public content address
+  above unless another one is agreed (issue #61). The two files are ready in `docs/coach-link-site/`, with upload
   instructions: the page served at `/coach`, and
   `/.well-known/assetlinks.json`, which needs the Parent App's signing
-  fingerprint from the Play Console.
+  fingerprint from the Play Console. Both name the 2.0 package,
+  `org.curiouslearning.parent`.
 - The page forwards to the Play Store, copying every parameter (including
   those after the `#`) into the Play Store `referrer`. Its one button opens
   the app when it is installed and the Play Store when it is not.

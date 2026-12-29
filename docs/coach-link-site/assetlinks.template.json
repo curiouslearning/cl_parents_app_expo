@@ -4,7 +4,10 @@
     "target": {
       "namespace": "android_app",
       "package_name": "org.curiouslearning.parent",
-      "sha256_cert_fingerprints": ["REPLACE_WITH_THE_APP_SIGNING_KEY_SHA256_FROM_THE_PLAY_CONSOLE"]
+      "sha256_cert_fingerprints": [
+        "REPLACE_WITH_THE_APP_SIGNING_KEY_SHA256_FROM_THE_PLAY_CONSOLE",
+        "47:9B:AC:98:B1:2C:72:EB:4B:7C:4B:3B:2C:44:3F:9B:61:6F:97:EE:BF:BF:B2:36:71:65:34:72:0B:55:FD:6A"
+      ]
     }
   }
 ]
