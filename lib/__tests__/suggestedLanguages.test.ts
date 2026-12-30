@@ -8,7 +8,8 @@
 // under test takes the locale as arguments, so a stub is enough.
 jest.mock('expo-localization', () => ({ getLocales: () => [] }), { virtual: true });
 
-import { computeSuggestedLanguages } from '../useSuggestedLanguages';
+import localeMap from '../localeLanguages.json';
+import { computeSuggestedLanguages, MAX_SUGGESTED } from '../useSuggestedLanguages';
 
 const LISTED = ['Afrikaans', 'English', 'SAenglish', 'Setswana', 'Swahili', 'Zulu', 'isiXhosa'];
 
@@ -96,5 +97,62 @@ describe('first-open short list (issue #53)', () => {
     const r = computeSuggestedLanguages(ZA_LISTED, 'ZA', ['zulu'], { isWeb: true });
     expect(r.hideSuggestions).toBe(true);
     expect(r.suggested).toEqual([]);
+  });
+});
+
+// Issue #91: the team's review of the per-country lists. A language can be in
+// a list before its content is live: it is suggested only once the content
+// server lists it under one of its names in languages.json.
+describe('reviewed country lists (issue #91)', () => {
+  const ZA_ALL = [
+    'SAenglish', 'Zulu', 'isiXhosa', 'Afrikaans', 'Sepedi', 'Sesotho', 'Setswana',
+    'siSwati', 'Xitsonga', 'Tshivenda', 'isiNdebele',
+  ];
+
+  test('South Africa shows all 11 languages, isiNdebele included', () => {
+    const r = computeSuggestedLanguages([...ZA_ALL, 'English', 'Swahili'], 'ZA', ['english']);
+    expect(r.suggested).toEqual(ZA_ALL);
+  });
+
+  test('a phone language from outside the South African list cuts none of the 11', () => {
+    const r = computeSuggestedLanguages([...ZA_ALL, 'English', 'Swahili'], 'ZA', ['swahili']);
+    expect(r.suggested).toEqual(['Swahili', ...ZA_ALL]);
+  });
+
+  test('every country and region list fits with one extra phone language', () => {
+    const lists = [
+      ...Object.values(localeMap.countries),
+      ...Object.values(localeMap.regions).flatMap((regions) => Object.values(regions)),
+    ];
+    for (const list of lists) expect(list.length + 1).toBeLessThanOrEqual(MAX_SUGGESTED);
+  });
+
+  const CASES: [string, string, string[], string[]][] = [
+    ['MW', 'Malawi', ['English'], ['Chichewa', 'English']],
+    [
+      'ET',
+      'Ethiopia',
+      ['Amharic', 'Oromo', 'Tigrinya', 'Somali', 'English'],
+      ['Amharic', 'Oromo', 'Tigrinya', 'Somali', 'Hadiyyisa', 'Kambaata', 'Tembarsa', 'English'],
+    ],
+    ['KE', 'Kenya', ['Swahili', 'Somali', 'English'], ['Swahili', 'Somali', 'Maa', 'English']],
+  ];
+
+  // An unsupported phone language adds nothing, so the country list shows as it is.
+  test.each(CASES)('%s (%s): languages that are not live yet are not suggested', (country, _name, live) => {
+    const r = computeSuggestedLanguages(live, country, ['georgian']);
+    expect(r.suggested).toEqual(live);
+  });
+
+  test.each(CASES)('%s (%s): once live, they are suggested in the agreed order', (country, _name, _live, all) => {
+    const r = computeSuggestedLanguages([...all].reverse(), country, ['georgian']);
+    expect(r.suggested).toEqual(all);
+  });
+
+  test('capitals do not matter, but another spelling is never suggested', () => {
+    expect(computeSuggestedLanguages(['KAMBAATA'], 'ET', []).suggested).toEqual(['KAMBAATA']);
+    const r = computeSuggestedLanguages(['Kembata'], 'ET', []);
+    expect(r.suggested).toEqual([]);
+    expect(r.others).toEqual(['Kembata']);
   });
 });

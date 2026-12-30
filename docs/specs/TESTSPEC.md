@@ -1,6 +1,6 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.92 (§3.40, §10.34: links on the 2.0 package) · **Last updated:** 2026-12-29
+**Status:** v1.93 (§3.8, §10.35: reviewed suggested languages) · **Last updated:** 2026-12-30
 **Trace targets:** PRD v1.50 · DEVSPEC v2.86 · UISPEC v1.51
 
 This document defines how to verify the requirements in the DEVSPEC and
@@ -342,7 +342,7 @@ only `text.json`). Runs under `npm test` and CI in well under a second.
 
 ### 3.8 `lib/useSuggestedLanguages.ts`
 
-**Scope: app.** Two layers. `lib/__tests__/suggestedLanguages.test.ts` (12 tests) runs in `npm test` and CI: a language listed under its display name (`Zulu`, `Setswana`, `Swahili`) is still suggested and comes back in the list's spelling; `suggested` and `others` never overlap and together cover the list; a list that uses tagIds keeps working; with no known country the phone's language alone is suggested, and with an unsupported phone language too there are no suggestions and every language is in `others` once. Issue 53 cases: the phone's language is first (Swahili ahead of the ZA list); an English phone in ZA gets South African English first; an unsupported phone language adds nothing; region ZA-EC gives exactly isiXhosa, South African English, Afrikaans, Sesotho; an unknown region falls back to the country list; web hides suggestions. The fuller harness below is run by hand with `node scripts/test-suggested-languages.js`; it is not part of `npm test` or CI.
+**Scope: app.** Two layers. `lib/__tests__/suggestedLanguages.test.ts` (22 tests) runs in `npm test` and CI: a language listed under its display name (`Zulu`, `Setswana`, `Swahili`) is still suggested and comes back in the list's spelling; `suggested` and `others` never overlap and together cover the list; a list that uses tagIds keeps working; with no known country the phone's language alone is suggested, and with an unsupported phone language too there are no suggestions and every language is in `others` once. Issue 53 cases: the phone's language is first (Swahili ahead of the ZA list); an English phone in ZA gets South African English first; an unsupported phone language adds nothing; region ZA-EC gives exactly isiXhosa, South African English, Afrikaans, Sesotho; an unknown region falls back to the country list; web hides suggestions. Issue 91 cases: all 11 South African languages show, also with a phone language from outside the list; every country and region list fits under the cap with one extra phone language; in Malawi, Ethiopia and Kenya a language that is not live is left out and, once live, shows in the agreed order; capitals do not matter and another spelling is never suggested. The fuller harness below is run by hand with `node scripts/test-suggested-languages.js`; it is not part of `npm test` or CI.
 
 Test harness: `scripts/test-suggested-languages.js` calls the pure
 `computeSuggestedLanguages` with synthetic `(availableTagIds, country,
@@ -373,7 +373,7 @@ deviceLanguageCodes, { isWeb, region })` tuples — no React, no
   `suggested === []`, and `others` equals the full input sorted
   alphabetically.
 - **Dedup**: any name in `suggested` does NOT appear in `others`.
-- **Cap**: `suggested.length <= MAX_SUGGESTED` (10).
+- **Cap**: `suggested.length <= MAX_SUGGESTED` (12).
 - **Availability filter**: a language with no name in `availableTagIds`
   (matched on tagId, display name, native name or English name) is
   dropped from `suggested` (never pushed into `others`).
@@ -2844,14 +2844,36 @@ Open, after the two host files are uploaded:
 - [ ] Without 2.0, also with 1.2.0 installed, the landing page leads to the
       Play Store listing of `org.curiouslearning.parent` (needs issue 62).
 
+### 10.35 Suggested languages after the team's review (issue 91)
+
+**Scope: app.** DEVSPEC §6A; UISPEC S1.
+
+Not run yet. On a phone with a build of issue 91 and internet, set the phone's
+language and Region as below (or, for a phone in English (United States), its
+time zone), clear the app's data and open it, so the language screen shows.
+Only languages that are live on the content server appear.
+
+- [ ] English (South Africa): "Suggested for you" ends with isiNdebele, and
+      every live language of the South African list is there. All rows can be
+      reached by scrolling, and "See all languages" follows them.
+- [ ] French (France), with the time zone of Johannesburg: French is first
+      when it is live, and isiNdebele is still there.
+- [ ] English (Malawi): only English while Chichewa is not live.
+- [ ] English (Kenya): English first (the phone's language), then Swahili and
+      Somali; no Maa while it is not live.
+- [ ] English (United States), with the time zone of Addis Ababa: English first, then Amharic, Oromo, Tigrinya and
+      Somali; no Hadiyyisa, Kambaata or Tembarsa while they are not live.
+- [ ] After Chichewa, Hadiyyisa, Kambaata, Tembarsa or Maa goes live: it is
+      suggested in its country without an app update.
+
 ## 11. Validation criteria
 
 **Scope: app.**
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (61 suites, 612 tests on
-   2026-12-29), with `npm run verify:lockfile`, `npm run verify:install` and
+1. The client suite is green: `npm test` (61 suites, 622 tests on
+   2026-12-30), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
 2. (Removed 2026-11-30: the CMS server suite of the source repository.)
@@ -2995,3 +3017,4 @@ the change log of every doc they touch.
 - 2026-12-28 — Ashwin Nair — Bump to v1.90: §3.15 guards the empty preload config and index of the Play build and the choice of another config, §7.1 names `CR_PRELOAD_CONFIG`, new §10.32 records the build and phone checks, and §11 counts 606 tests (issue 60).
 - 2026-12-29 — Ashwin Nair — Bump to v1.91: new §10.33 records the EAS build, side-by-side install and reporting checks (passed on a phone; beside the released 1.2.0, iOS and links still open) for `org.curiouslearning.parent` on Android and iOS, and §10.8 marks the upgrade from 1.2.0 as history, and §10.16 drops the reminder check after an update from 1.2.0 (issue 58).
 - 2026-12-29 — Ashwin Nair — Bump to v1.92: new §3.40 (`coachLinkSite.test.ts`), §3.38 covers a language link on the `/coach` path, new §10.34 records which app takes each link on a phone with both packages and that an interrupted https language link carries on (passed on a phone), and lists the checks that wait for the host files, and §11 counts 612 tests (issue 61).
+- 2026-12-30 — Ashwin Nair — Bump to v1.93: §3.8 adds the issue 91 cases to `suggestedLanguages.test.ts` (22 tests) and the cap of 12, new §10.35 lists the phone checks, and §11 counts 622 tests (issue 91).

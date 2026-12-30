@@ -1,6 +1,6 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.86 (§5.4, §7D.6: links on the 2.0 package) · **Last updated:** 2026-12-29
+**Status:** v2.87 (§6.1, §6A: reviewed suggested languages) · **Last updated:** 2026-12-30
 **Trace target:** PRD v1.50 (R-01…R-27, G1…G6) · UISPEC v1.51 · TESTSPEC v1.92
 
 This document is the source of truth for **what the system does and how it
@@ -964,7 +964,8 @@ are compiled into the app: `languages.json` (§6A) and the generated
   locale-aware shortlist (§ 6A) and other operator-facing surfaces; it
   may equal `displayName` when the display name is already English.
   The file is the canonical source of truth for which language codes
-  the app knows about. **Invariant**: every `<…>-lang-<langCode>.zip`
+  the app knows about; a row may exist before the language has any content
+  (§6A.1). **Invariant**: every `<…>-lang-<langCode>.zip`
   in `assets/standalone-games/` (whether 2-tier or 3-tier) MUST have a
   matching `languages.json` row and a matching `<appId>.png` in
   `assets/standalone-icons/`. The manifest generator (§ 6.2) will fail
@@ -1575,7 +1576,12 @@ languages" row below the shortlist.
   It is **not** fetched from the content server, so a language added on
   the server can be chosen from the full list but is never *suggested*
   until this file (and `localeLanguages.json`) is updated and the app
-  rebuilt.
+  rebuilt. A language may be added to both files before its content is
+  live: the hook drops it until the content server lists it under one of
+  these four names, and suggests it from then on with no app release.
+  Waiting this way (issue 91): `chichewa` (Malawi), `hadiyyisa`,
+  `kambaata` and `tembarsa` (Ethiopia), `maa` (Kenya). The content server
+  must use the same spelling.
 - **`expo-localization`** — `Localization.getLocales()` and
   `getCalendars()`. Every locale in the list, in order, contributes a
   preferred language (`languageTag` / `languageCode`, mapped and
@@ -1635,7 +1641,8 @@ deviceLanguageCodes, { isWeb, region })`, issue 53):
    each internal code to the listed name (§6A.1) and dropping codes with
    no match or already present. With an unknown country only step 2
    applies.
-4. Cap the shortlist at `MAX_SUGGESTED = 10`.
+4. Cap the shortlist at `MAX_SUGGESTED = 12`: the longest list (South
+   Africa, 11 languages) plus a phone language from outside it.
 5. `others` is the full list minus everything already in `suggested`,
    alphabetised.
 6. `hideSuggestions` is `true` when the shortlist is empty; the picker
@@ -4430,3 +4437,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-28 — Ashwin Nair — Bump to v2.84: §5.4 and §12 leave every preload role of the Play build empty, let another build name its own preload config in `CR_PRELOAD_CONFIG`, and run the baker at every Android prebuild instead of committing `bundled-content/`; §14.1 downloads a saved pre-loaded language that an update took out of the APK (issue 60).
 - 2026-12-29 — Ashwin Nair — Bump to v2.85: §1 gives 2.0 the bundle ID `org.curiouslearning.parent` on Android and iOS, §3, §15.0 and the note on old reminders say 2.0 does not update 1.2.0 or take over its data, and §15.9 says `google-services.json` must hold the new package (issue 58).
 - 2026-12-29 — Ashwin Nair — Bump to v2.86: §5.4 makes `https://…/coach?manifests=` the language link to share, because 1.2.0 also claims the app's own scheme, and §7D.6 says which package each link opens, keeps that language link when Android restores the app, and lists the signing keys in the `assetlinks.json` template (issue 61).
+- 2026-12-30 — Ashwin Nair — Bump to v2.87: §6A.2 raises `MAX_SUGGESTED` from 10 to 12, and §6.1 and §6A.1 say a language can be listed before its content is live, naming Chichewa, Hadiyyisa, Kambaata, Tembarsa and Maa (issue 91).
