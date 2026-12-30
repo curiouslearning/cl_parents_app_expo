@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.93 (§3.8, §10.35: reviewed suggested languages) · **Last updated:** 2026-12-30
-**Trace targets:** PRD v1.50 · DEVSPEC v2.86 · UISPEC v1.51
+**Status:** v1.94 (§10.35: phone checks of the suggested languages passed) · **Last updated:** 2026-12-30
+**Trace targets:** PRD v1.50 · DEVSPEC v2.87 · UISPEC v1.52
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -2848,23 +2848,38 @@ Open, after the two host files are uploaded:
 
 **Scope: app.** DEVSPEC §6A; UISPEC S1.
 
-Not run yet. On a phone with a build of issue 91 and internet, set the phone's
+Run on 2026-12-30 on a Redmi 23129RN51H (Android 16) with a local release
+build of commit 2ff8126 (its own app id, so it sat beside the installed 2.0.0;
+reporting off) and the live content server. To repeat: set the phone's
 language and Region as below (or, for a phone in English (United States), its
 time zone), clear the app's data and open it, so the language screen shows.
 Only languages that are live on the content server appear.
 
-- [ ] English (South Africa): "Suggested for you" ends with isiNdebele, and
-      every live language of the South African list is there. All rows can be
-      reached by scrolling, and "See all languages" follows them.
-- [ ] French (France), with the time zone of Johannesburg: French is first
-      when it is live, and isiNdebele is still there.
-- [ ] English (Malawi): only English while Chichewa is not live.
-- [ ] English (Kenya): English first (the phone's language), then Swahili and
+- [x] English (South Africa): "Suggested for you" shows all 11 languages of
+      the South African list and ends with isiNdebele. All rows can be
+      reached by scrolling, and "See all languages" follows them; it adds the
+      rest, so each of the 62 live languages is listed once.
+- [x] French (France), with the time zone of Johannesburg: French is first,
+      then the 11 South African languages, isiNdebele still last (12 rows).
+      Three rows can be ticked; a tap on a fourth does nothing.
+- [x] English (Malawi): only English while Chichewa is not live.
+- [x] English (Kenya): English first (the phone's language), then Swahili and
       Somali; no Maa while it is not live.
-- [ ] English (United States), with the time zone of Addis Ababa: English first, then Amharic, Oromo, Tigrinya and
-      Somali; no Hadiyyisa, Kambaata or Tembarsa while they are not live.
-- [ ] After Chichewa, Hadiyyisa, Kambaata, Tembarsa or Maa goes live: it is
-      suggested in its country without an app update.
+- [x] English (United States), with the time zone of Addis Ababa: English
+      first, then Amharic, Oromo, Tigrinya and Somali; no Hadiyyisa, Kambaata
+      or Tembarsa while they are not live.
+- [x] With a mock content server whose listing gains the five languages, and
+      the test app's own language set to English of that country: the same
+      installed app then suggests Hadiyyisa, Kambaata and Tembarsa after
+      Somali (Ethiopia), Chichewa after English (Malawi) and Maa after Somali
+      (Kenya). The app matches the listing's `displayName` (its `name` when
+      that is empty).
+
+Open:
+
+- [ ] After Chichewa, Hadiyyisa, Kambaata, Tembarsa or Maa goes live on the
+      real content server: it is suggested in its country without an app
+      update.
 
 ## 11. Validation criteria
 
@@ -3018,3 +3033,4 @@ the change log of every doc they touch.
 - 2026-12-29 — Ashwin Nair — Bump to v1.91: new §10.33 records the EAS build, side-by-side install and reporting checks (passed on a phone; beside the released 1.2.0, iOS and links still open) for `org.curiouslearning.parent` on Android and iOS, and §10.8 marks the upgrade from 1.2.0 as history, and §10.16 drops the reminder check after an update from 1.2.0 (issue 58).
 - 2026-12-29 — Ashwin Nair — Bump to v1.92: new §3.40 (`coachLinkSite.test.ts`), §3.38 covers a language link on the `/coach` path, new §10.34 records which app takes each link on a phone with both packages and that an interrupted https language link carries on (passed on a phone), and lists the checks that wait for the host files, and §11 counts 612 tests (issue 61).
 - 2026-12-30 — Ashwin Nair — Bump to v1.93: §3.8 adds the issue 91 cases to `suggestedLanguages.test.ts` (22 tests) and the cap of 12, new §10.35 lists the phone checks, and §11 counts 622 tests (issue 91).
+- 2026-12-30 — Ashwin Nair — Bump to v1.94: §10.35 records the phone checks of the suggested languages (passed; the five new languages were checked with a mock content server and stay open until they are live) (issue 91).
