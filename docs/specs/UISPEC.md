@@ -1,6 +1,6 @@
 # UISPEC — Curious Reader
 
-**Status:** v1.51 (S0.1: which app a link opens) · **Last updated:** 2026-12-29
+**Status:** v1.52 (S1: up to 12 suggested languages) · **Last updated:** 2026-12-30
 **Trace targets:** PRD v1.50 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.86 (§3–§15B)
 
 This document defines every user-facing surface — every screen, every
@@ -286,7 +286,7 @@ and Settings):
 | Element | Details |
 |---------|---------|
 | Suggestion line | The small line "Suggested for you" under the "More languages" header, shown when the phone's region gives a shortlist. |
-| Shortlist | Up to `MAX_SUGGESTED = 10` language rows in the order returned by `useSuggestedLanguages` (DEVSPEC §6A.2): the phone's own language first (the regional English for an English phone in a country that has one), then the languages of the phone's region when it is known (for example the Eastern Cape for a phone set to isiXhosa in South Africa), otherwise of its country. The country comes from the phone's Region setting when the parent chose it (for example English (South Africa)), otherwise from its time zone; a Region of United States or United Kingdom, or a language's own country such as French (France), counts as a factory setting and the time zone is used. |
+| Shortlist | Up to `MAX_SUGGESTED = 12` language rows in the order returned by `useSuggestedLanguages` (DEVSPEC §6A.2): the phone's own language first (the regional English for an English phone in a country that has one), then the languages of the phone's region when it is known (for example the Eastern Cape for a phone set to isiXhosa in South Africa), otherwise of its country. The country comes from the phone's Region setting when the parent chose it (for example English (South Africa)), otherwise from its time zone; a Region of United States or United Kingdom, or a language's own country such as French (France), counts as a factory setting and the time zone is used. |
 | Toggle | Row "See all languages" with a `chevron-down`, shown while the shortlist is displayed and other languages exist. Tapping it appends the remaining languages, alphabetical, directly under the shortlist (no sub-header); suggested languages are not repeated. The toggle resets each time the Settings sheet opens. |
 | No suggestions | On web, or when the shortlist is empty (no known country and the phone's language is not offered): no suggestion line and no toggle; every language is listed **once**. |
 
@@ -1533,3 +1533,4 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 - 2026-12-28 — Ashwin Nair — Bump to v1.49: S0.3 says a coach link acts once, with two scenarios: a removed coach does not come back, and the link tapped last counts (issue 26).
 - 2026-12-28 — Ashwin Nair — Bump to v1.50: S1 says the Google Play build has no baked first language and opens at the language screen (issue 60).
 - 2026-12-29 — Ashwin Nair — Bump to v1.51: S0.1 says which app an https link and a custom-scheme link open, with and without 1.2.0 on the phone, and S0.3 and S1 name the https form of the coach link and the language link (issue 61).
+- 2026-12-30 — Ashwin Nair — Bump to v1.52: the suggested languages shortlist shows up to 12 rows instead of 10, so all 11 South African languages fit (issue 91).

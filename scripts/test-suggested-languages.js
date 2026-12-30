@@ -84,7 +84,8 @@ run('ZA en+zu — UI language (regional english) leads, zulu from the country li
 run('ZA en only — leads with regional english', 'ZA', ['english'], undefined, (r) => {
   check('first is South African English', r.suggested[0] === 'English - South African');
   check('plain english NOT in suggested', !r.suggested.includes('English'));
-  check('cap respected (≤10)', r.suggested.length <= 10);
+  check('cap respected', r.suggested.length <= MAX_SUGGESTED);
+  check('isiNdebele, last of the ZA list, is not cut off', r.suggested.includes('isiNdebele'));
 });
 
 // ── US: leads with US English then immigrant languages ─────────────
@@ -152,7 +153,7 @@ run('Web override — hides even with ZA region', 'ZA', ['english'], { isWeb: tr
 
 // ── Cap is enforced ────────────────────────────────────────────────
 run('ZA shortlist length cap', 'ZA', [], undefined, (r) => {
-  check('≤ MAX_SUGGESTED (10)', r.suggested.length <= MAX_SUGGESTED);
+  check('≤ MAX_SUGGESTED (12)', r.suggested.length <= MAX_SUGGESTED);
 });
 
 // ── Region with no mapping (made-up XX) → hidden ───────────────────

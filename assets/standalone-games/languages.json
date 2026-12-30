@@ -378,6 +378,36 @@
       "displayName": "Mixe",
       "displayNameNative": "Ayüük",
       "languageInEnglishName": "Mixe"
+    },
+    "chichewa": {
+      "tagId": "Chichewa",
+      "displayName": "Chichewa",
+      "displayNameNative": "Chicheŵa",
+      "languageInEnglishName": "Chichewa"
+    },
+    "hadiyyisa": {
+      "tagId": "Hadiyyisa",
+      "displayName": "Hadiyyisa",
+      "displayNameNative": "Hadiyyisa",
+      "languageInEnglishName": "Hadiyyisa"
+    },
+    "kambaata": {
+      "tagId": "Kambaata",
+      "displayName": "Kambaata",
+      "displayNameNative": "Kambaata",
+      "languageInEnglishName": "Kambaata"
+    },
+    "tembarsa": {
+      "tagId": "Tembarsa",
+      "displayName": "Tembarsa",
+      "displayNameNative": "Tembarsa",
+      "languageInEnglishName": "Tembarsa"
+    },
+    "maa": {
+      "tagId": "Maa",
+      "displayName": "Maa",
+      "displayNameNative": "Maa",
+      "languageInEnglishName": "Maa"
     }
   }
 }

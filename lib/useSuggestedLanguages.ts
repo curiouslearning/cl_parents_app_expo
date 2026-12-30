@@ -52,7 +52,9 @@ function availableNameResolver(
   };
 }
 
-export const MAX_SUGGESTED = 10;
+/** Room for the longest country list (South Africa, 11 languages) plus a phone
+ *  language from outside it, so no language of the place is cut off (#91). */
+export const MAX_SUGGESTED = 12;
 
 export interface SuggestedLanguagesResult {
   /** Language names (in the available list's own spelling) to feature at
