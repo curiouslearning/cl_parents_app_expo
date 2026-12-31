@@ -39,6 +39,7 @@ https://crparentcontent.curiouslearning.net/coach?c=<coach id>&l=<language>&utm_
 | `c` | Coach ID | **Required.** 1 to 32 characters: letters, digits and single dashes (`ng-0417`). Case does not matter; the Parent App lower-cases it. No spaces, no other punctuation, because the ID also travels inside the visit code. |
 | `n` | Coach's name | **Required.** At most 40 characters, any script, URL-encoded. |
 | `p` | Coach's phone number | **Required.** Use the international form, `+` then 7 to 15 digits (`%2B2348012345678`); WhatsApp needs it. Spaces and dashes are ignored. A local number is accepted but can only be sent a text message. |
+| `manifests` | One to three languages | Optional. Language manifest IDs from the content server's listing, separated by commas, in order: first, second, third language. Must be before the `#`. Without the app they install by themselves after the Play Store install; on a phone that is already set up the parent is asked once. Wins over `l`. |
 | `l` | Primary language code | Optional. A language code as used by the app (`hausa`, `englishwestafrican`). Used only on a first install. |
 | `utm_campaign` | Campaign | Optional. Recorded only on an install, exactly as an advertising campaign is today. |
 
@@ -52,6 +53,15 @@ https://crparentcontent.curiouslearning.net/coach?c=<coach id>&l=<language>&utm_
   already installed; use it for testing, not for coaches. On a phone that
   also has 1.2.0, Android asks which of the two apps to open.
 - Not signed: anyone who knows this format can write a link.
+
+### A link with languages only
+
+Leave out `c`, `n` and `p` to give languages without a coach. It is not a
+coach link; the Parent App reads it the same way (DEVSPEC §5.4):
+
+```
+https://crparentcontent.curiouslearning.net/coach?manifests=<id 1>,<id 2>,<id 3>
+```
 
 ### Examples
 
@@ -82,7 +92,8 @@ often by a low-end camera.
 - **Changing coach is always remove, then add.** The parent removes the
   coach in Settings and scans the new coach's code. Scanning the same
   coach's code again does not refresh the name or number.
-- Language and campaign are used only when the link causes a first install.
+- `l` and the campaign are used only when the link causes a first install.
+  `manifests` also works on a phone that has the app.
 - A phone with no coach shows **no visit code**. In person the order is
   always: the parent scans the coach's code, then the coach scans the
   family's visit code.
@@ -98,7 +109,8 @@ often by a low-end camera.
 
 On a first install the app reads the Play Store `referrer` once. If it holds
 a complete coach link, the coach is added with no popup, and `l` picks the
-language when that language is available on the phone. `utm_campaign` is
+language when that language is available on the phone. `manifests` installs
+its languages with no question. `utm_campaign` is
 recorded as for any install.
 
 ### Hosting (not uploaded yet)
@@ -175,4 +187,5 @@ not know.
 |---|---|
 | 2026-11-20 | First version. |
 | 2026-11-20 | Install hand-over and the `https` link built in the app; landing page and app-link file added in `docs/coach-link-site/`. |
+| 2026-12-31 | Optional `manifests`: one to three languages, with or without a coach. The IDs are still to be agreed with the Coach App and the CMS (issue #88). |
 | 2026-11-23 | Every link must carry ID, name and number (`n` and `p` are now required). Removed: the ID-only printed code, the pending state, the confirmed state and the roster lookup, the `m` channel preference, switching coach by link, and the `lit_coach_confirmed` upload field. Changing coach is remove, then add. The role is "Reading Coach" to parents. |

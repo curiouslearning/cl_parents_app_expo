@@ -1,7 +1,7 @@
 # DEVSPEC — Curious Reader
 
-**Status:** v2.87 (§6.1, §6A: reviewed suggested languages) · **Last updated:** 2026-12-30
-**Trace target:** PRD v1.50 (R-01…R-27, G1…G6) · UISPEC v1.51 · TESTSPEC v1.92
+**Status:** v2.88 (§5.4: language links after a Play Store install and on a set-up phone) · **Last updated:** 2026-12-31
+**Trace target:** PRD v1.51 (R-01…R-27, G1…G6) · UISPEC v1.53 · TESTSPEC v1.96
 
 This document is the source of truth for **what the system does and how it
 must behave**. UI presentation lives in the UISPEC; verification lives in
@@ -41,7 +41,7 @@ is §14.4.
 │                                                                          │
 │  app/_layout.tsx ──► AppProvider (lib/AppContext.tsx)                    │
 │       ├─ DeepLinkRouter     custom-scheme links to a known route (§4)    │
-│       ├─ CoachLinkListener  tapped coach links (§7D.3)                   │
+│       ├─ LinkListener       coach and language links (§7D.3, §5.4)       │
 │       ├─ ScreenLockGuard    return from background → profile screen (§4) │
 │       ├─ OnboardingGate     /onboarding until onboarded, then / (§4)     │
 │       └─ OfflineSetup       global download progress modal               │
@@ -431,7 +431,8 @@ No `SafeAreaProvider` is mounted in app code; screens call
   file returns null, so the router does nothing and the screen stays open;
   it returned `/` for these links until issue 102, and the profile screen
   replaced the one asked for.
-- **`CoachLinkListener`** — coach links (§7D.3).
+- **`LinkListener`** — coach links (§7D.3) and, on a phone that is already
+  set up, language links (§5.4).
 - **`ScreenLockGuard`** — when the app returns to `active` after having been
   `background` or `inactive`, it calls `router.dismissTo('/')`, so whoever
   picks the phone up next lands on the profile screen. This closes every
@@ -798,9 +799,9 @@ choice exists, and the child home later shows the offline banner (§8).
   the same way. The app's own scheme is also claimed by 1.2.0, which is
   another package, so on a phone with both apps Android asks which one to
   open; an https link opens 2.0 directly once the host files are in place
-  (§7D.6). The IDs must be before any `#`. After a Play Store install the IDs
-  are not read (issue 89). Only the URL that opened the app on
-  first run is read, and only before onboarding is complete. Each ID is
+  (§7D.6). The IDs must be before any `#`. This bullet is about first run,
+  before onboarding is complete; the next two are about the Play Store and a
+  phone that is already set up. Each ID is
   looked up among the `language` manifests of the active bucket's listing;
   IDs that are not there are skipped. The first known ID goes into the
   Primary slot, the second into Secondary and the third into Tertiary
@@ -821,6 +822,31 @@ choice exists, and the child home later shows the offline banner (§8).
   `shouldAutoEnterJourneyFromPreload` permits preload auto-entry only when
   a Primary slot is committed, `deepLinkedLanguage` is absent, and the
   current Primary exactly matches a preloaded choice.
+- **After a Play Store install (issue 89).** The landing page copies
+  `manifests` into the Play Store `referrer` with the link's other parameters
+  (§7D.6). On first run `onboardingManifestIds` picks the IDs onboarding
+  uses: those of the URL that opened the app, else those of the install
+  referrer. The referrer's are ignored when that URL has `?lang=`, on a build
+  with a baked PRIMARY role, and once the parent has ticked a language, so a
+  referrer that answers after the 2-second wait never downloads over the
+  parent's own choice. From there the flow is the one above, with no
+  question. `l` (§7D.6) is used only when no ID is known.
+- **On a phone that is already set up (issue 89).** `LinkListener`
+  (`app/_layout.tsx`) passes the IDs to `hooks/useLanguageLink.ts`, which acts
+  once loading has finished and no language change is running. While
+  onboarding is not complete it does nothing. `decideLinkOnSetUpPhone`
+  returns: `have` when every ID is in a slot; `wait` while the listing loads;
+  `offline` in Server-Free Mode or when the listing failed (it is asked for
+  once more first, because the failure may be old); `unknown` when the
+  listing knows none of the missing IDs; otherwise `add`. For `add` the
+  parent is asked once (UISPEC S0.8), because a link is not signed and the
+  download uses data. The phone's languages stay, in their order, and the
+  missing ones follow. Only when more than three would result are languages
+  the link does not name removed, the last one first; the question names
+  them. The slot changes come from `planLanguageSave` and run through
+  `runSlotChanges`, as a Settings save does (§11.1), so each is atomic
+  (§14.2) and a failure keeps what was there. A link that Android hands over
+  again (`cr_reopened=1`, §7D.6) is ignored here.
 
 **`primary`** renders `components/LanguageSelect.tsx`, **the one language
 selection screen in the app**. Settings uses the same component for its
@@ -2104,9 +2130,11 @@ the store unchanged, so no code path can replace or refresh a coach.
 `withoutCoach` clears the coach and records `previousId`. **Changing coach
 is remove, then add.**
 
-`app/_layout.tsx` mounts `CoachLinkListener`, which hands a tapped coach
+`app/_layout.tsx` mounts `LinkListener`, which hands a tapped coach
 link to the same hook. It holds the link until `litCoachLoaded` is true, so a
-link that starts the app is judged against the stored coach.
+link that starts the app is judged against the stored coach. When the link
+also carries `manifests`, its languages (§5.4) are offered once the parent
+has closed the coach popup, because Android shows one alert at a time.
 
 The in-app scanner is `expo-camera` (`CameraView`, QR only), opened only
 from the "Add my Reading Coach" button. The plugin is configured with
@@ -2142,7 +2170,9 @@ before any release.) Warehouse columns for these fields are not added yet.
   runs `coachLinkFromParams(parseReferrerParams(raw))`; a coach found there
   is added through `setLitCoach`, with no popup, **once**
   (`@cr_coach_referrer_done_v1`) and **only when the phone has no coach**.
-- **Language.** On a build with no first language baked in
+- **Languages.** `manifests` in the referrer installs one to three languages
+  with no question (§5.4). The older `l` names one and only ticks it, as
+  follows. On a build with no first language baked in
   (`hasPreloadedPrimary` false), `app/onboarding.tsx` resolves the
   referrer's `l` to an available language (by `langCode`, then by name) and
   ticks it first when no deep link named one. Onboarding waits up to 2
@@ -2158,14 +2188,17 @@ before any release.) Warehouse columns for these fields are not added yet.
   stamps; nothing new.
 - **https link.** `app.json` declares an Android intent filter (`VIEW`,
   `autoVerify`, `https://crparentcontent.curiouslearning.net/coach…`).
-  `CoachLinkListener` (§7D.3) receives the URL; `+native-intent.tsx` still
+  `LinkListener` (§7D.3) receives the URL; `+native-intent.tsx` still
   routes the path to the profile screen. Android opens the app directly only
   once `/.well-known/assetlinks.json` on that host names the package
   `org.curiouslearning.parent` and the fingerprint of the key that signed the
   installed build. Until then the link opens the browser and the landing page.
 - **One package.** The landing page's "Open Curious Reader" link is an
   `intent://` link that names `org.curiouslearning.parent`, and its store link
-  is that package's listing, so neither leads to 1.2.0. A bare
+  is that package's listing, so neither leads to 1.2.0. The page's wording
+  follows the link: with a coach id it speaks of the Reading Coach, without
+  one of languages. A link with no `utm_source` is stamped
+  `litcoach` / `coach_link` or `curiouslearning` / `language_link`. A bare
   `curiouslearningparent://` link names no package: with both apps installed
   Android asks. Use it for testing only.
 - **A link acts once.** Android keeps the link that started the app and hands
@@ -2176,10 +2209,13 @@ before any release.) Warehouse columns for these fields are not added yet.
   (`FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`), an old **coach** link is dropped
   before React Native reads it; in `onNewIntent`, an intent that carries a
   link becomes the activity's intent, so `Linking.getInitialURL()` returns
-  the link tapped last. Other links are kept, so a `?manifests=` link (§5.4)
-  still finishes an onboarding that was cut short. Its https form shares the
-  `/coach` path; the plugin treats a `/coach` link as a coach link only when
-  it carries a coach id (`c`). The plugin stops prebuild
+  the link tapped last. When the old link names languages, with or without a
+  coach, it becomes
+  `curiouslearningparent://coach?manifests=<ids>&cr_reopened=1`: onboarding
+  that was cut short still finishes it (§5.4), the coach is not added again,
+  and a set-up phone does not offer the languages again. The plugin treats a
+  `/coach` link as a coach link only when it carries a coach id (`c`). Any
+  other link is left alone. The plugin stops prebuild
   with an error if the generated file no longer has the expected shape.
 - **Host files.** `docs/coach-link-site/` holds the landing page
   (`coach.html`, served as `/coach`), the `assetlinks.json` template and
@@ -4438,3 +4474,4 @@ retranslated from `en.json` before the next study build.
 - 2026-12-29 — Ashwin Nair — Bump to v2.85: §1 gives 2.0 the bundle ID `org.curiouslearning.parent` on Android and iOS, §3, §15.0 and the note on old reminders say 2.0 does not update 1.2.0 or take over its data, and §15.9 says `google-services.json` must hold the new package (issue 58).
 - 2026-12-29 — Ashwin Nair — Bump to v2.86: §5.4 makes `https://…/coach?manifests=` the language link to share, because 1.2.0 also claims the app's own scheme, and §7D.6 says which package each link opens, keeps that language link when Android restores the app, and lists the signing keys in the `assetlinks.json` template (issue 61).
 - 2026-12-30 — Ashwin Nair — Bump to v2.87: §6A.2 raises `MAX_SUGGESTED` from 10 to 12, and §6.1 and §6A.1 say a language can be listed before its content is live, naming Chichewa, Hadiyyisa, Kambaata, Tembarsa and Maa (issue 91).
+- 2026-12-31 — Ashwin Nair — Bump to v2.88: §5.4 installs a `?manifests=` link's one to three languages after a Play Store install (from the referrer) and adds the missing ones on a set-up phone after one question; §7D.3 orders the coach and language popups; §7D.6 keeps an old link's languages without its coach, marked `cr_reopened`, and words the landing page for language links (issue 89).

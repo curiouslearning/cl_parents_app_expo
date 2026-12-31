@@ -20,10 +20,11 @@
 <main>
   <h1>Curious Reader</h1>
   <div id="android" class="hidden">
-    <p>Your Reading Coach has invited you. Tap the button to open the app, or to get it from the Play Store.</p>
+    <p id="coach-intro" class="hidden">Your Reading Coach has invited you. Tap the button to open the app, or to get it from the Play Store.</p>
+    <p id="language-intro" class="hidden">Tap the button to open the app, or to get it from the Play Store. Your languages will download in the app.</p>
     <a id="open" class="button" href="#">Open Curious Reader</a>
     <a id="store" class="plain" href="#">Get the app from the Play Store</a>
-    <p>If the app opens without your coach, update the app in the Play Store, then tap your coach's link again.</p>
+    <p id="coach-help" class="hidden">If the app opens without your coach, update the app in the Play Store, then tap your coach's link again.</p>
   </div>
   <div id="other" class="hidden">
     <p>Curious Reader is an app for Android phones. Open this link on your Android phone.</p>
@@ -38,7 +39,13 @@
   var PACKAGE = 'org.curiouslearning.parent';
   var parts = [location.search.replace(/^\?/, ''), location.hash.replace(/^#/, '')];
   var params = parts.filter(function (p) { return p; }).join('&');
-  if (!/(^|&)utm_source=/.test(params)) params += (params ? '&' : '') + 'utm_source=litcoach&utm_medium=coach_link';
+  // A link with a coach id is a coach link; any other names languages only.
+  var isCoach = /(^|&)c=/i.test(params);
+  if (!/(^|&)utm_source=/.test(params)) {
+    params += (params ? '&' : '') + (isCoach
+      ? 'utm_source=litcoach&utm_medium=coach_link'
+      : 'utm_source=curiouslearning&utm_medium=language_link');
+  }
   var store = 'https://play.google.com/store/apps/details?id=' + PACKAGE +
     '&referrer=' + encodeURIComponent(params);
   // Opens the app when it is installed; otherwise the browser goes to the store.
@@ -47,6 +54,8 @@
   var isAndroid = /Android/i.test(navigator.userAgent);
   document.getElementById(isAndroid ? 'android' : 'other').className = '';
   if (!isAndroid) return;
+  document.getElementById(isCoach ? 'coach-intro' : 'language-intro').className = '';
+  if (isCoach) document.getElementById('coach-help').className = '';
   document.getElementById('open').href = open;
   document.getElementById('store').href = store;
 })();

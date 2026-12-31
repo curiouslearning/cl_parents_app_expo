@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { REOPENED_LINK_PARAM } from '../deepLinkManifests';
 
 // DEVSPEC §7D.6 (issue #26): a coach link acts once. The plugin edits the
 // MainActivity that prebuild generates; what the edit does on a phone is
@@ -27,7 +28,7 @@ describe('withLaunchLinkOnce', () => {
   const edited = addLaunchLinkOnce(GENERATED);
 
   it('drops an old coach link before React Native reads the intent', () => {
-    const drop = edited.indexOf('if (reopened && isCoachLink(intent.data))');
+    const drop = edited.indexOf('else if (isCoachLink(intent.data))');
     expect(drop).toBeGreaterThan(0);
     expect(drop).toBeLessThan(edited.indexOf('super.onCreate(null)'));
     expect(edited).toContain('savedInstanceState != null');
@@ -45,6 +46,20 @@ describe('withLaunchLinkOnce', () => {
     expect(hasCoachId('curiouslearningparent://coach?c=ng-0417')).toBe(true);
     expect(hasCoachId(`${page}?manifests=a,b,c`)).toBe(false);
     expect(hasCoachId(`${page}?manifests=abc=&utm_campaign=kano`)).toBe(false);
+  });
+
+  it('keeps only the languages of an old link, marked as reopened', () => {
+    const source = /Regex\("(\^\[\^#\][^"]+)"\)/.exec(edited)?.[1];
+    expect(source).toBeDefined();
+    const languages = (link: string) => new RegExp(source!).exec(link)?.[1] ?? null;
+    const page = 'https://crparentcontent.curiouslearning.net/coach';
+    expect(languages(`${page}?manifests=a,b,c`)).toBe('a,b,c');
+    expect(languages(`${page}?c=ng-0417&manifests=a%2Cb&utm_campaign=kano#n=Amina`)).toBe('a%2Cb');
+    expect(languages('curiouslearningparent://?manifests=a')).toBe('a');
+    expect(languages(`${page}?c=ng-0417#n=Amina`)).toBeNull();
+    expect(languages(`${page}?manifests=`)).toBeNull();
+    expect(edited).toContain(`"&${REOPENED_LINK_PARAM}=1"`);
+    expect(edited.indexOf('if (languages != null)')).toBeLessThan(edited.indexOf('super.onCreate(null)'));
   });
 
   it('keeps the newest link as the one that opened the app', () => {

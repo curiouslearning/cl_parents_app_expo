@@ -8,10 +8,11 @@
 //
 // Two changes to the generated MainActivity:
 //   onCreate     when the activity is restored, or opened from Recents, an old
-//                coach link is dropped. Other links are kept: a language link
-//                (§5.4) must still finish an onboarding that was cut short. Its
-//                https form shares the /coach path, so the coach id (`c`)
-//                is what tells the two apart.
+//                coach link is dropped. The languages a link names (§5.4) are
+//                kept, without the coach, because they must still finish an
+//                onboarding that was cut short. `cr_reopened=1` tells the app
+//                not to offer them again on a phone that is already set up.
+//                A link with neither is left alone.
 //   onNewIntent  a newer link replaces the old one, so Linking.getInitialURL()
 //                returns the link that was tapped last.
 const { withMainActivity } = require('expo/config-plugins');
@@ -23,8 +24,15 @@ const COMPONENT_NAME = /\n  \/\*\*\n(?:   \*[^\n]*\n)+  override fun getMainComp
 const DROP_OLD_LINK = `${MARKER}
     val reopened = savedInstanceState != null ||
         (intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
-    if (reopened && isCoachLink(intent.data)) {
-      intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+    if (reopened) {
+      val languages = linkLanguages(intent.data)
+      if (languages != null) {
+        intent = android.content.Intent(
+            android.content.Intent.ACTION_VIEW,
+            android.net.Uri.parse("curiouslearningparent://coach?manifests=" + languages + "&cr_reopened=1"))
+      } else if (isCoachLink(intent.data)) {
+        intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+      }
     }
     `;
 
@@ -33,6 +41,10 @@ const METHODS = `
     if (intent.data != null) setIntent(intent)
     super.onNewIntent(intent)
   }
+
+  /** The \`manifests\` value of a link, still encoded, or null (lib/deepLinkManifests.ts). */
+  private fun linkLanguages(link: android.net.Uri?): String? =
+      Regex("^[^#]*[?&]manifests=([^&#]+)").find(link?.toString().orEmpty())?.groupValues?.get(1)
 
   /**
    * \`https://<host>/coach\`, \`<scheme>://coach\` or \`<scheme>:///coach\` with a coach id

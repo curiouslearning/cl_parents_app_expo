@@ -65,6 +65,7 @@ import {
   MAX_CHOSEN_LANGUAGES,
   choicesFromSlots,
   planLanguageSave,
+  runSlotChanges,
   toggleLanguageChoice,
   type LanguageChoice,
 } from '@/lib/languageChoices';
@@ -548,21 +549,7 @@ export default function SettingsScreen() {
       setIsReplacingLanguage(true);
       try {
         const { changes } = planLanguageSave(currentSlots, target);
-        // Number only the languages that download; a removal is quick.
-        const downloads = changes.filter((change) => change.selection);
-        for (const change of changes) {
-          const at = change.selection ? downloads.indexOf(change) : -1;
-          setLanguageInstallStep(
-            change.selection && at >= 0
-              ? {
-                  index: at + 1,
-                  total: downloads.length,
-                  name: change.selection.displayName || change.selection.language,
-                }
-              : null,
-          );
-          await replaceManifestSlot(change.kind, change.selection);
-        }
+        await runSlotChanges(changes, replaceManifestSlot, setLanguageInstallStep);
         setPendingSave(null);
         await loadCacheSizes();
       } catch (e) {
@@ -575,7 +562,6 @@ export default function SettingsScreen() {
         console.warn('[settings] language save failed:', e);
         setReplacementError(message);
       } finally {
-        setLanguageInstallStep(null);
         setIsReplacingLanguage(false);
       }
     },

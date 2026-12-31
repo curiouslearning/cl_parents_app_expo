@@ -26,6 +26,7 @@ import { deepLinkRoute } from "@/lib/deepLinkRoutes";
 import { parseCoachLink } from "@/lib/litCoach";
 import { isScreenLockResetHeld } from "@/lib/screenLockHold";
 import { useCoachArrival } from "@/hooks/useCoachArrival";
+import { languageIdsOfLink, useLanguageLink } from "@/hooks/useLanguageLink";
 import OfflineSetup from "@/components/OfflineSetup";
 
 SplashScreen.preventAutoHideAsync();
@@ -141,24 +142,33 @@ function OnboardingGate() {
  * form once the app is registered for it) sets or switches the family's Lit
  * Coach (DEVSPEC §7D.3). It waits for the stored coach to be read first, so a
  * link that opens the app can never replace a coach without asking.
+ *
+ * A link may also name languages (`?manifests=`, §5.4). On a phone that is
+ * already set up they are offered here, after the coach popup; before that,
+ * onboarding installs them.
  */
-function CoachLinkListener() {
+function LinkListener() {
   const { litCoachLoaded } = useAppContext();
   const receive = useCoachArrival();
+  const offerLanguages = useLanguageLink();
   const [pendingUrl, setPendingUrl] = useState<string | null>(null);
   useEffect(() => {
     const note = (url: string | null) => {
-      if (url && parseCoachLink(url)) setPendingUrl(url);
+      if (!url) return;
+      if (parseCoachLink(url)) setPendingUrl(url);
+      else offerLanguages({ ids: languageIdsOfLink(url), withCoach: false });
     };
     Linking.getInitialURL().then(note).catch(() => {});
     const sub = Linking.addEventListener('url', (event) => note(event.url));
     return () => sub.remove();
-  }, []);
+  }, [offerLanguages]);
   useEffect(() => {
     if (!litCoachLoaded || !pendingUrl) return;
     setPendingUrl(null);
-    receive(pendingUrl);
-  }, [litCoachLoaded, pendingUrl, receive]);
+    receive(pendingUrl, () =>
+      offerLanguages({ ids: languageIdsOfLink(pendingUrl), withCoach: true }),
+    );
+  }, [litCoachLoaded, offerLanguages, pendingUrl, receive]);
   return null;
 }
 
@@ -178,7 +188,7 @@ function RootLayoutNav() {
   return (
     <>
       <DeepLinkRouter />
-      <CoachLinkListener />
+      <LinkListener />
       <ScreenLockGuard />
       <OnboardingGate />
       <OfflineSetup

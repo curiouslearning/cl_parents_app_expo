@@ -1,7 +1,7 @@
 # TESTSPEC — Curious Reader
 
-**Status:** v1.94 (§10.35: phone checks of the suggested languages passed) · **Last updated:** 2026-12-30
-**Trace targets:** PRD v1.50 · DEVSPEC v2.87 · UISPEC v1.52
+**Status:** v1.96 (§10.36: phone checks of language links) · **Last updated:** 2026-12-31
+**Trace targets:** PRD v1.51 · DEVSPEC v2.88 · UISPEC v1.53
 
 This document defines how to verify the requirements in the DEVSPEC and
 the acceptance criteria in the UISPEC. It is **derivative** — it never
@@ -1064,7 +1064,7 @@ One entry per file in `lib/__tests__/`; the number is its test count on
 
 ### 3.32 Country, region and `?manifests=` links (`countryDetection.test.ts`, `deepLinkManifests.test.ts`; DEVSPEC §5.4, §6A.1) [auto]
 
-**Scope: app.** Issues 52, 54 and 55. 40 tests.
+**Scope: app.** Issues 52, 54, 55 and 89. 50 tests.
 
 - `countryForTimeZone`: `Africa/Johannesburg` → ZA, `Africa/Lagos` → NG,
   `Asia/Kolkata` and the legacy `Asia/Calcutta` → IN, `Africa/Nairobi` →
@@ -1102,10 +1102,19 @@ One entry per file in `lib/__tests__/`; the number is its test count on
 - `decideDeepLinkManifests`: `none` with no IDs; `wait` while the listing
   is loading or failed, or belongs to the other bucket; `install` with a
   plan; `fallback` when no ID is known.
+- `onboardingManifestIds` (issue 89): one to three IDs from the install
+  referrer; the URL's `manifests` or `?lang=` wins; the referrer is ignored
+  on a build with a baked language and once the parent has ticked one; no
+  referrer, or an organic one, → [].
+- `decideLinkOnSetUpPhone` (issue 89): missing languages fill the free slots
+  with nothing removed; with no room the last language the link does not name
+  goes; three others replace all three; `have` also offline; `wait` for the
+  active listing; `offline` on a failed listing and in Server-Free Mode;
+  unknown IDs are skipped, all unknown is `unknown`.
 
 ### 3.33 Language tick list and save plan (`lib/__tests__/languageChoices.test.ts`; DEVSPEC §5.1, §11.1, §14.1) [auto]
 
-**Scope: app.** 12 tests.
+**Scope: app.** 14 tests.
 
 - `toggleLanguageChoice`: at most three (`MAX_CHOSEN_LANGUAGES`); taps add
   in order and a second tap removes; a fourth language is ignored; a
@@ -1117,6 +1126,8 @@ One entry per file in `lib/__tests__/`; the number is its test count on
   order; removing the second moves the third up (set before cleared);
   removing the first moves the others up; replacing the second moves the
   third up and puts the new one last; an empty list changes nothing.
+- `runSlotChanges`: runs in order, numbers only the downloads, stops at the
+  first failure and always clears the step.
 
 ### 3.34 Supported Android versions (`lib/__tests__/androidVersionRange.test.ts`; DEVSPEC §1) [auto]
 
@@ -1154,7 +1165,10 @@ next game. Two source checks: the return from the background uses
   intent, applying it twice or to CRLF text gives the same result, and a file
   of another shape stops the build. The plugin is listed in `app.json`.
 - A `/coach` link counts as a coach link only with a coach id, before or
-  after the `#`; `/coach?manifests=…` does not, so it is kept.
+  after the `#`; `/coach?manifests=…` does not.
+- An old link's `manifests` value is kept, with or without a coach, and the
+  rewritten link carries `cr_reopened=1`; blank IDs or IDs after the `#` are
+  not languages.
 - What the edit does on a phone is checked by hand (§10.30).
 
 ### 3.39 Links to a known screen (`lib/__tests__/deepLinkRoutes.test.ts`; DEVSPEC §4) [auto]
@@ -1173,7 +1187,9 @@ next game. Two source checks: the return from the background uses
   names the 2.0 package and carries the coach, the store link is the 2.0
   listing with the coach, language and campaign in its referrer, and the
   first falls back to the second. A `?manifests=` link passes its three IDs
-  on. A phone that is not Android gets no app link.
+  on, and the Play Store referrer carries one, two or three IDs, alone or with
+  a coach. The wording follows the kind of link. A phone that is not Android
+  gets no app link.
 
 ## 4. Native module tests [not automated]
 
@@ -2881,14 +2897,66 @@ Open:
       real content server: it is suggested in its country without an app
       update.
 
+### 10.36 Language links after an install and on a set-up phone (issue 89)
+
+**Scope: app.** DEVSPEC §5.4, §7D.6; UISPEC S0.8, S1.
+
+Run on 2026-12-31 on an Android 16 emulator (API 36) with a debug build.
+https links were sent with `adb` and aimed at the app. The Play Store was not
+used: its referrer was simulated by writing the stored record
+(`@cr_install_referrer_v1`) before the first open.
+
+- [x] Referrer with three IDs: "Language 1 of 3: Zulu", no language screen,
+      then the picture screen; the three slots hold them in the link's order.
+- [x] Set-up phone, all languages there: "Already on this phone".
+- [x] Set-up phone with three languages, link with another: the question names
+      the last one as removed; "Download" replaces it and keeps the others.
+- [x] App closed, coach link with a language: "Reading Coach added", then the
+      language question. "Cancel" changes nothing.
+- [x] Android closes the app after that; reopened from the launcher: no popup.
+- [x] App opened by a link with no internet: "No internet"; online again, the
+      same link asks to add the language.
+- [x] Connection lost before "Download": "Some languages were not added"; the
+      phone keeps its languages.
+
+Run on 2026-12-31 on an Android 16 phone with a release build signed with the
+debug key. The landing page was served to the phone's Chrome over USB, because
+it is not hosted yet, and its button was tapped. The link held a coach and
+three languages (SAenglish, Setswana, Afrikaans).
+
+- [x] Set-up phone with Punjabi: "Reading Coach added", then the language
+      question naming Punjabi as removed. After "Download" the three games
+      open in airplane mode.
+- [x] App installed but never opened, link tapped: the three languages
+      download with no language screen, then the coach popup.
+- [x] App not installed: the button opens the Play Store ("Item not found",
+      because the 2.0 listing does not exist yet).
+- [x] First open from the launcher, with the text the page gives the Play
+      Store returned by a stand-in for the referrer call: coach and three
+      languages arrive with no question; the games open in airplane mode.
+
+The real referrer cannot be checked before the listing exists: the Play Store
+answers "organic" for an app it does not list, and did not answer at all for a
+debug-signed build under the listed 1.2.0 package.
+
+Open:
+
+- [ ] If the connection drops while a request is open, the download screen can
+      stay on "Getting ready…" and Stop does not end it: the manifest request
+      (`lib/manifest.ts`) has no time limit. Settings uses the same request.
+- [ ] A real Play Store install through the landing page with one, two and
+      three languages, with and without a coach (needs issues 61 and 62).
+- [ ] An onboarding cut short after a coach link with languages finishes them
+      when the app is reopened.
+
 ## 11. Validation criteria
 
 **Scope: app.**
 
 A release is considered passing when:
 
-1. The client suite is green: `npm test` (61 suites, 622 tests on
-   2026-12-30), with `npm run verify:lockfile`, `npm run verify:install` and
+1. The client suite is green: `npm test` (61 suites, 639 tests on
+   2026-12-31), with `npm run verify:lockfile`, `npm run verify:install` and
    `npm run typecheck`. The "Portable test toolchain" workflow runs all four
    on the pull request.
 2. (Removed 2026-11-30: the CMS server suite of the source repository.)
@@ -3034,3 +3102,5 @@ the change log of every doc they touch.
 - 2026-12-29 — Ashwin Nair — Bump to v1.92: new §3.40 (`coachLinkSite.test.ts`), §3.38 covers a language link on the `/coach` path, new §10.34 records which app takes each link on a phone with both packages and that an interrupted https language link carries on (passed on a phone), and lists the checks that wait for the host files, and §11 counts 612 tests (issue 61).
 - 2026-12-30 — Ashwin Nair — Bump to v1.93: §3.8 adds the issue 91 cases to `suggestedLanguages.test.ts` (22 tests) and the cap of 12, new §10.35 lists the phone checks, and §11 counts 622 tests (issue 91).
 - 2026-12-30 — Ashwin Nair — Bump to v1.94: §10.35 records the phone checks of the suggested languages (passed; the five new languages were checked with a mock content server and stay open until they are live) (issue 91).
+- 2026-12-31 — Ashwin Nair — Bump to v1.95: §3.32, §3.33, §3.38 and §3.40 cover language links from the install referrer and on a set-up phone, new §10.36 records the emulator checks and what is open, and §11 counts 639 tests (issue 89).
+- 2026-12-31 — Ashwin Nair — Bump to v1.96: §10.36 records the phone checks of language links and why the real Play Store referrer cannot be checked before the 2.0 listing exists (issue 89).

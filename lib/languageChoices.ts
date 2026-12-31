@@ -104,3 +104,35 @@ export function planLanguageSave(
   });
   return { changes, added, removed };
 }
+
+/** "Language <index> of <total>: <name>" on the download screen. */
+export interface InstallStep {
+  index: number;
+  total: number;
+  name: string;
+}
+
+/**
+ * Run the slot changes of a plan one after another. Only the languages that
+ * download are numbered; a removal is quick. Stops at the first failure.
+ */
+export async function runSlotChanges(
+  changes: SlotChange[],
+  replaceSlot: (kind: ManifestSlotKind, selection: ManifestSlotSelection | null) => Promise<void>,
+  showStep: (step: InstallStep | null) => void,
+): Promise<void> {
+  const total = changes.filter((change) => change.selection).length;
+  let index = 0;
+  try {
+    for (const { kind, selection } of changes) {
+      showStep(
+        selection
+          ? { index: ++index, total, name: selection.displayName || selection.language }
+          : null,
+      );
+      await replaceSlot(kind, selection);
+    }
+  } finally {
+    showStep(null);
+  }
+}
