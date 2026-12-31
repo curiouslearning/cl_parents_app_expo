@@ -51,6 +51,7 @@ import {
 } from '@/lib/listingRetry';
 import {
   decideDeepLinkManifests,
+  onboardingManifestIds,
   parseDeepLinkManifestIds,
   type DeepLinkSlotPlan,
 } from '@/lib/deepLinkManifests';
@@ -185,7 +186,8 @@ export default function OnboardingScreen() {
   // A deep link can name the onboarding languages in two ways (DEVSPEC §5.4):
   // - `?manifests=<id1>,<id2>,<id3>` (issue #52): one to three language
   //   manifest IDs, installed on first open with no language screen and no
-  //   confirmation (primary, secondary, tertiary slot in that order).
+  //   confirmation (primary, secondary, tertiary slot in that order). After a
+  //   Play Store install they come from the install referrer (issue #89).
   // - `?lang=<name>`: preselects one row on the language screen; the parent
   //   still taps to confirm the download.
   // Either wins over the build-time preload. `?secondary=` is parsed and
@@ -234,10 +236,29 @@ export default function OnboardingScreen() {
       return none;
     }
   }, [incomingUrl]);
+  const bakedPrimary = hasPreloadedPrimary(preloadedManifestChoices);
+  const referrerParams = useMemo(
+    () => (installReferrer?.raw ? parseReferrerParams(installReferrer.raw) : null),
+    [installReferrer],
+  );
+  // Set by the parent's first tap on a language: a late referrer must not
+  // start a download over the parent's own choice.
+  const [parentHasChosen, setParentHasChosen] = useState(false);
+  const linkManifestIds = useMemo(
+    () =>
+      onboardingManifestIds({
+        urlIds: deepLinkLangs.manifestIds,
+        urlLanguage: deepLinkLangs.primary,
+        referrerParams,
+        bakedPrimary,
+        parentHasChosen,
+      }),
+    [bakedPrimary, deepLinkLangs, parentHasChosen, referrerParams],
+  );
   const deepLinkManifestDecision = useMemo(
     () =>
       decideDeepLinkManifests({
-        ids: deepLinkLangs.manifestIds,
+        ids: linkManifestIds,
         listingStatus: manifestListing.status,
         listingSource: manifestListing.source,
         activeSource: activeContentSource,
@@ -247,7 +268,7 @@ export default function OnboardingScreen() {
     [
       activeContentSource,
       availableManifests,
-      deepLinkLangs.manifestIds,
+      linkManifestIds,
       manifestListing.source,
       manifestListing.status,
       preloadedManifestChoices,
@@ -259,7 +280,6 @@ export default function OnboardingScreen() {
   // language code or a language name, and only applies here, on first run,
   // and only on a build with no first language baked in: a baked language
   // rules, so the app starts the same way online and offline.
-  const bakedPrimary = hasPreloadedPrimary(preloadedManifestChoices);
   // With nothing baked in, give the Play Store a moment to answer before the
   // language screen appears, so a link's language is already marked on it.
   const [referrerWaitElapsed, setReferrerWaitElapsed] = useState(false);
@@ -278,15 +298,17 @@ export default function OnboardingScreen() {
       waitElapsed: referrerWaitElapsed,
     });
   const referrerPrimary = useMemo(() => {
-    if (bakedPrimary) return null;
-    if (!installReferrer?.raw) return null;
-    const wanted = coachLinkFromParams(parseReferrerParams(installReferrer.raw))?.language;
+    if (bakedPrimary || !referrerParams) return null;
+    // The link's manifest IDs come first; `l` is used when none is known.
+    const { action } = deepLinkManifestDecision;
+    if (action === 'wait' || action === 'install') return null;
+    const wanted = coachLinkFromParams(referrerParams)?.language;
     if (!wanted) return null;
     const byCode = availableManifests.find(
       (entry) => entry.type === 'language' && (entry.langCode ?? '').toLowerCase() === wanted,
     );
     return matchAvailableLanguage(byCode?.displayName ?? byCode?.name ?? wanted, languages);
-  }, [availableManifests, bakedPrimary, installReferrer, languages]);
+  }, [availableManifests, bakedPrimary, deepLinkManifestDecision, languages, referrerParams]);
 
   const deepLinkedPrimary = useMemo(
     () => matchAvailableLanguage(deepLinkLangs.primary, languages) ?? referrerPrimary,
@@ -415,7 +437,7 @@ export default function OnboardingScreen() {
         currentPrimary: primaryManifest,
         preloaded: preloadedManifestChoices,
         deepLinkedLanguage:
-          deepLinkedPrimary ?? deepLinkLangs.manifestIds[0] ?? null,
+          deepLinkedPrimary ?? linkManifestIds[0] ?? null,
       })
     ) return;
     autoStartedRef.current = true;
@@ -423,7 +445,7 @@ export default function OnboardingScreen() {
   }, [
     enterJourney,
     deepLinkedPrimary,
-    deepLinkLangs.manifestIds,
+    linkManifestIds,
     hasCommittedPrimarySelection,
     initialUrlChecked,
     isLoading,
@@ -568,6 +590,7 @@ export default function OnboardingScreen() {
     // until Continue.
     const choose = (label: string, selection: ManifestSlotSelection) => {
       if (isStarting) return;
+      setParentHasChosen(true);
       setChosen((list) => toggleLanguageChoice(list, { label, selection }));
     };
     // Continue: languages already on the phone need no internet; any other

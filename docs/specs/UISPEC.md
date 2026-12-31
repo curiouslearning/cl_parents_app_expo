@@ -1,7 +1,7 @@
 # UISPEC — Curious Reader
 
-**Status:** v1.52 (S1: up to 12 suggested languages) · **Last updated:** 2026-12-30
-**Trace targets:** PRD v1.50 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.86 (§3–§15B)
+**Status:** v1.53 (S0.8: a language link on a set-up phone) · **Last updated:** 2026-12-31
+**Trace targets:** PRD v1.51 (S1–S6, R-22, R-24, R-25, R-26, R-27) · DEVSPEC v2.88 (§3–§15B)
 
 This document defines every user-facing surface — every screen, every
 state, every status-dependent visibility rule, and every acceptance
@@ -59,11 +59,14 @@ slide in from the right with the back gesture enabled.
   does.
 - A link `?lang=<language>` on the URL that opened the app preselects the
   onboarding language (S1).
-- A coach link is handled in S0.3.
+- A coach link is handled in S0.3, a language link (`?manifests=`) in S1
+  before onboarding is complete and in S0.8 after it.
 - An `https://crparentcontent.curiouslearning.net/coach…` link opens this app
   with no browser and no question once the host files are uploaded (DEVSPEC
   §7D.6). Until then, or without the app, it opens the landing page: "Open
-  Curious Reader" opens this app or its Play Store listing.
+  Curious Reader" opens this app or its Play Store listing. For a link with
+  a coach the page says the Reading Coach has invited the parent; for a link
+  with languages only, that the languages will download in the app.
 - With 1.2.0 also on the phone, Android asks which app opens a
   `curiouslearningparent://` link.
 
@@ -168,6 +171,34 @@ Scenario: A crash shows the error fallback
   Then the app reloads
 ```
 
+### S0.8 Language link on a phone that is already set up (`hooks/useLanguageLink.ts`)
+
+A `?manifests=` link (DEVSPEC §5.4) opened after onboarding. All popups are
+system alerts. With a coach in the same link, the coach popup (S5.3) comes
+first.
+
+| Case | Popup |
+|------|-------|
+| Languages are missing and there is room | "Add these languages?"; their names; "This needs the internet."; "Cancel" / "Download" |
+| Languages are missing and more than three would result | The same, with "To make room, this will be removed: <names>." as the last line and "Download" as a destructive button |
+| All are on the phone | "Already on this phone" (nothing when the link also carried a coach) |
+| No internet, or Server-Free Mode is on | "No internet" / "Connect to the internet and try again." |
+| The server lists none of the missing languages | "Some languages were not added" / "They are not available right now." |
+| A download failed | "Some languages were not added" / "Open the link to try again." |
+
+"Download" shows the download screen (S0.4) with "Language <x> of <n>:
+<name>". Stop keeps what the phone has. Coming back to the app from Recents
+does not ask again.
+
+```gherkin
+Scenario: A language link on a phone that has the app
+  Given the phone is set up with English
+  When the parent opens a link for Zulu and Afrikaans
+  Then "Add these languages?" names Zulu and Afrikaans
+  When the parent taps "Download"
+  Then the languages are English, Zulu and Afrikaans
+```
+
 ## S1. Onboarding wizard (`app/onboarding.tsx`)
 
 First-run onboarding is **at most two screens**:
@@ -205,7 +236,8 @@ are two sources:
   build default: the language screen is shown even when the build presets
   a primary language.
 - The language carried by a coach link in the Play install referrer
-  (DEVSPEC §7D.6), used when no `?lang=` names one and **only on a build
+  (DEVSPEC §7D.6), used when no `?lang=` names one, the link names
+  no known manifest ID, and **only on a build
   with no baked `PRIMARY` choice**. On a build that has one, the baked
   language rules and the link's language is not applied (the coach is
   still added). So that the row is already marked when the screen appears,
@@ -217,7 +249,8 @@ The second and third language are the second and third rows ticked; they
 can also be changed later in Settings (S6.1).
 
 **A link with manifest IDs** (`?manifests=<id1>,<id2>,<id3>` on the URL
-that opened the app, https or custom scheme, DEVSPEC §5.4) skips the language screen. The IDs fill
+that opened the app, https or custom scheme, or on the link that led to the
+Play Store install, DEVSPEC §5.4) skips the language screen. The IDs fill
 the first, second and third language in order; IDs the server does not
 list are skipped. While the languages download, only the download screen
 (S0.4, test ID `onboarding-deep-link-install`) is shown, with no question,
@@ -1423,7 +1456,7 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 | `/onboarding` route | `isOnboarded === false` (an onboarded user on it is sent to `/`) |
 | Onboarding spinner "Loading…" | Wizard step is the language screen AND no manifest error AND (`isLoading`; OR waiting for the install referrer, which means no pre-loaded choice with the role `PRIMARY` AND the referrer has not answered AND less than 2 seconds since the wizard mounted, while the pause conditions below do not hold) |
 | Onboarding pause ("Please connect to the internet") | Wizard step is the language screen (never `journey`) AND (not loading AND no languages AND no pre-loaded choices; OR not loading AND `isOfflineFallback` AND no pre-loaded choices; OR a manifest error while loading or while waiting for the install referrer; OR a `?manifests=` link is waiting AND the listing failed) |
-| Deep-link install screen (`onboarding-deep-link-install`) | A `?manifests=` link with at least one known ID is being installed |
+| Deep-link install screen (`onboarding-deep-link-install`) | A `?manifests=` link, or the link that led to the install, with at least one known ID is being installed |
 | Language screen in onboarding | Neither row above applies AND (no exact committed baked `PRIMARY` pre-loaded choice is eligible for auto-entry, or a `?lang=` link language overrides it) |
 | Onboarding journey (S1.2) | After a primary language is committed (chosen and downloaded, or preset) or an Android resume into a persisted journey level, until "Play" |
 | "Play" / "Add child" button on the picture screen | An avatar is selected; otherwise the "Tap a picture" pill |
@@ -1534,3 +1567,4 @@ each day ("5", not "5m"); the Pending / Not confirmed / Confirmed tags.
 - 2026-12-28 — Ashwin Nair — Bump to v1.50: S1 says the Google Play build has no baked first language and opens at the language screen (issue 60).
 - 2026-12-29 — Ashwin Nair — Bump to v1.51: S0.1 says which app an https link and a custom-scheme link open, with and without 1.2.0 on the phone, and S0.3 and S1 name the https form of the coach link and the language link (issue 61).
 - 2026-12-30 — Ashwin Nair — Bump to v1.52: the suggested languages shortlist shows up to 12 rows instead of 10, so all 11 South African languages fit (issue 91).
+- 2026-12-31 — Ashwin Nair — Bump to v1.53: new S0.8 lists the popups of a language link on a phone that is already set up, S0.1 describes the landing page's wording, and S1 also skips the language screen for a link that led to a Play Store install (issue 89).

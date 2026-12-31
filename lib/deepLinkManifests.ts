@@ -1,4 +1,4 @@
-// Languages named by a deep link (DEVSPEC §5.4, issue #52).
+// Languages named by a deep link (DEVSPEC §5.4, issues #52 and #89).
 //
 // A link that opens the app may carry one to three language manifest IDs:
 //
@@ -14,10 +14,19 @@
 // live listing does not know is skipped and the later ones move up. When no ID
 // is known the parent chooses from the short list as usual (§6A).
 //
-// Pure functions only; app/onboarding.tsx runs the installs.
+// The same link reaches the app in three ways:
+//   - it opens the app before onboarding is complete;
+//   - the app was not installed: the landing page sends the parent to the Play
+//     Store with the link's parameters in the install referrer;
+//   - the app is already set up: the parent is asked once, then the languages
+//     that are missing are added (`decideLinkOnSetUpPhone`).
+//
+// Pure functions only; app/onboarding.tsx and hooks/useLanguageLink.ts run
+// the installs.
 import type { BucketSource } from './bakerConfig';
 import type { ManifestListingEntry } from './manifest';
 import type { PreloadedManifestChoice } from './manifestPicker';
+import { planLanguageSave, type LanguageSavePlan } from './languageChoices';
 import {
   MANIFEST_SLOT_KINDS,
   type ManifestSlotKind,
@@ -26,6 +35,11 @@ import {
 
 /** Query parameter that carries the manifest IDs. */
 export const DEEP_LINK_MANIFESTS_PARAM = 'manifests';
+/**
+ * Added by plugins/withLaunchLinkOnce.js when Android hands over an old link
+ * again. Onboarding still finishes such a link; a set-up phone ignores it.
+ */
+export const REOPENED_LINK_PARAM = 'cr_reopened';
 /** One ID per language slot. */
 export const MAX_DEEP_LINK_MANIFESTS = MANIFEST_SLOT_KINDS.length;
 
@@ -140,4 +154,89 @@ export function decideDeepLinkManifests({
     preloaded,
   });
   return plan.length > 0 ? { action: 'install', plan } : { action: 'fallback' };
+}
+
+/**
+ * The manifest IDs first-run onboarding installs. The link that opened the app
+ * comes first, whichever way it names a language. The Play install referrer
+ * counts only on a build with no baked first language, and only until the
+ * parent has ticked a language: the Play Store may answer late.
+ */
+export function onboardingManifestIds({
+  urlIds,
+  urlLanguage,
+  referrerParams,
+  bakedPrimary,
+  parentHasChosen,
+}: {
+  urlIds: string[];
+  urlLanguage: string | null;
+  referrerParams: Record<string, string> | null;
+  bakedPrimary: boolean;
+  parentHasChosen: boolean;
+}): string[] {
+  if (urlIds.length > 0) return urlIds;
+  if (urlLanguage || bakedPrimary || parentHasChosen) return [];
+  return parseDeepLinkManifestIds(referrerParams);
+}
+
+/**
+ * What a language link does on a phone that is already set up:
+ * - `wait`: the listing for the active bucket is still loading.
+ * - `have`: every language of the link is on the phone.
+ * - `offline`: something is missing and the listing cannot be used.
+ * - `unknown`: the listing knows none of the missing languages.
+ * - `add`: ask the parent, then run `plan`.
+ */
+export type SetUpPhoneLinkDecision =
+  | { action: 'wait' }
+  | { action: 'have' }
+  | { action: 'offline' }
+  | { action: 'unknown' }
+  | { action: 'add'; plan: LanguageSavePlan };
+
+/**
+ * The phone's languages stay, in their order, and the link's missing ones
+ * follow. Only when more than three would result are languages the link does
+ * not name removed, the last one first.
+ */
+export function decideLinkOnSetUpPhone({
+  ids,
+  slots,
+  serverFreeMode,
+  listingStatus,
+  listingSource,
+  activeSource,
+  listing,
+  preloaded,
+}: {
+  ids: string[];
+  slots: Record<ManifestSlotKind, ManifestSlotSelection | null>;
+  serverFreeMode: boolean;
+  listingStatus: 'loading' | 'ready' | 'error';
+  listingSource: BucketSource | null;
+  activeSource: BucketSource;
+  listing: ManifestListingEntry[];
+  preloaded?: PreloadedManifestChoice[];
+}): SetUpPhoneLinkDecision {
+  const current = MANIFEST_SLOT_KINDS.map((kind) => slots[kind]).filter(
+    (selection): selection is ManifestSlotSelection => !!selection,
+  );
+  const missing = ids.filter((id) => !current.some((s) => s.manifestId === id));
+  if (missing.length === 0) return { action: 'have' };
+  if (serverFreeMode) return { action: 'offline' };
+  if (listingStatus === 'loading' || listingSource !== activeSource) return { action: 'wait' };
+  if (listingStatus === 'error') return { action: 'offline' };
+  const added = planDeepLinkManifestSlots({
+    ids: missing,
+    listing,
+    source: activeSource,
+    preloaded,
+  }).map(({ selection }) => selection);
+  if (added.length === 0) return { action: 'unknown' };
+  const inLink = current.filter((s) => ids.includes(s.manifestId));
+  const others = current.filter((s) => !ids.includes(s.manifestId));
+  const room = MANIFEST_SLOT_KINDS.length - inLink.length - added.length;
+  const kept = [...inLink, ...others.slice(0, room)];
+  return { action: 'add', plan: planLanguageSave(slots, [...kept, ...added]) };
 }

@@ -14,7 +14,8 @@ is in `../coach-link-format.md`. **Neither file is uploaded yet** (issue #61).
 
 ## What each does
 
-- `coach` is what a browser shows when the link does not open the app. It
+- `coach` is what a browser shows when a coach link, or a link with languages
+  only (`?manifests=`), does not open the app. It
   offers "Open Curious Reader" (opens the 2.0 app if installed, otherwise its
   Play Store listing) and copies every parameter of the link into the Play
   Store `referrer`, which the app reads on first open after install. Its link

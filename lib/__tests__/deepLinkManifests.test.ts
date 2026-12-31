@@ -2,9 +2,12 @@
 // languages on first open, without the language screen (DEVSPEC §5.4).
 import type { ManifestListingEntry } from '../manifest';
 import type { PreloadedManifestChoice } from '../manifestPicker';
+import type { ManifestSlotSelection } from '../manifestSlots';
 import {
   MAX_DEEP_LINK_MANIFESTS,
   decideDeepLinkManifests,
+  decideLinkOnSetUpPhone,
+  onboardingManifestIds,
   parseDeepLinkManifestIds,
   planDeepLinkManifestSlots,
 } from '../deepLinkManifests';
@@ -159,5 +162,124 @@ describe('decideDeepLinkManifests', () => {
 
   test('all IDs unknown falls back to the short list', () => {
     expect(decideDeepLinkManifests({ ...base, ids: ['x', 'y'] })).toEqual({ action: 'fallback' });
+  });
+});
+
+describe('onboardingManifestIds (issue #89)', () => {
+  const base = {
+    urlIds: [] as string[],
+    urlLanguage: null,
+    referrerParams: { manifests: 'm-zu,m-en,m-xh', utm_source: 'litcoach' } as Record<string, string>,
+    bakedPrimary: false,
+    parentHasChosen: false,
+  };
+
+  test('after a Play Store install the referrer names one to three languages', () => {
+    expect(onboardingManifestIds(base)).toEqual(['m-zu', 'm-en', 'm-xh']);
+    expect(onboardingManifestIds({ ...base, referrerParams: { manifests: 'm-zu' } })).toEqual(['m-zu']);
+    expect(onboardingManifestIds({ ...base, referrerParams: { manifests: 'a,b,c,d' } })).toHaveLength(3);
+  });
+
+  test('the link that opened the app wins over the referrer', () => {
+    expect(onboardingManifestIds({ ...base, urlIds: ['m-af'] })).toEqual(['m-af']);
+    expect(onboardingManifestIds({ ...base, urlLanguage: 'English' })).toEqual([]);
+  });
+
+  test('the referrer is not used over a baked language or the parent own choice', () => {
+    expect(onboardingManifestIds({ ...base, bakedPrimary: true })).toEqual([]);
+    expect(onboardingManifestIds({ ...base, parentHasChosen: true })).toEqual([]);
+  });
+
+  test('an install with no referrer, or one with no languages, names none', () => {
+    expect(onboardingManifestIds({ ...base, referrerParams: null })).toEqual([]);
+    expect(onboardingManifestIds({ ...base, referrerParams: { utm_source: 'google-play' } })).toEqual([]);
+  });
+});
+
+describe('decideLinkOnSetUpPhone (issue #89)', () => {
+  const slot = (manifestId: string): ManifestSlotSelection => ({
+    manifestId,
+    type: 'language',
+    displayName: manifestId,
+    langCode: manifestId,
+    language: manifestId,
+    delivery: 'remote',
+    source: 'PUBLIC',
+  });
+  const decide = (
+    phone: string[],
+    ids: string[],
+    over: Partial<Parameters<typeof decideLinkOnSetUpPhone>[0]> = {},
+  ) =>
+    decideLinkOnSetUpPhone({
+      ids,
+      slots: {
+        primary: phone[0] ? slot(phone[0]) : null,
+        secondary: phone[1] ? slot(phone[1]) : null,
+        tertiary: phone[2] ? slot(phone[2]) : null,
+      },
+      serverFreeMode: false,
+      listingStatus: 'ready',
+      listingSource: 'PUBLIC',
+      activeSource: 'PUBLIC',
+      listing: LISTING,
+      ...over,
+    });
+  const summary = (decision: ReturnType<typeof decide>) => {
+    if (decision.action !== 'add') return decision.action;
+    return {
+      changes: decision.plan.changes.map((c) => `${c.kind}:${c.selection?.manifestId ?? '-'}`),
+      removed: decision.plan.removed.map((s) => s.manifestId),
+    };
+  };
+
+  test('missing languages go into the free slots; nothing is removed', () => {
+    expect(summary(decide(['m-en'], ['m-zu', 'm-xh']))).toEqual({
+      changes: ['secondary:m-zu', 'tertiary:m-xh'],
+      removed: [],
+    });
+    expect(summary(decide(['m-en', 'm-zu'], ['m-zu', 'm-xh']))).toEqual({
+      changes: ['tertiary:m-xh'],
+      removed: [],
+    });
+  });
+
+  test('with no free slot, the last language the link does not name is removed', () => {
+    expect(summary(decide(['m-en', 'm-zu', 'm-xh'], ['m-af']))).toEqual({
+      changes: ['tertiary:m-af'],
+      removed: ['m-xh'],
+    });
+    expect(summary(decide(['m-en', 'm-zu', 'm-xh'], ['m-xh', 'm-af']))).toEqual({
+      changes: ['secondary:m-xh', 'tertiary:m-af'],
+      removed: ['m-zu'],
+    });
+  });
+
+  test('three other languages replace all three', () => {
+    const listing = [...LISTING, entry('m-so', 'Sotho')];
+    expect(summary(decide(['m-en', 'old-1', 'old-2'], ['m-zu', 'm-xh', 'm-so'], { listing }))).toEqual({
+      changes: ['primary:m-zu', 'secondary:m-xh', 'tertiary:m-so'],
+      removed: ['m-en', 'old-1', 'old-2'],
+    });
+  });
+
+  test('nothing to add when all are on the phone, also offline', () => {
+    expect(summary(decide(['m-en', 'm-zu'], ['m-zu', 'm-en']))).toBe('have');
+    expect(summary(decide(['m-en'], ['m-en'], { listingStatus: 'error' }))).toBe('have');
+  });
+
+  test('waits for the active listing, and needs the internet', () => {
+    expect(summary(decide(['m-en'], ['m-zu'], { listingStatus: 'loading' }))).toBe('wait');
+    expect(summary(decide(['m-en'], ['m-zu'], { listingSource: 'CMS' }))).toBe('wait');
+    expect(summary(decide(['m-en'], ['m-zu'], { listingStatus: 'error' }))).toBe('offline');
+    expect(summary(decide(['m-en'], ['m-zu'], { serverFreeMode: true, listingSource: null }))).toBe('offline');
+  });
+
+  test('an unknown ID is skipped; all unknown adds nothing', () => {
+    expect(summary(decide(['m-en'], ['nope', 'm-zu']))).toEqual({
+      changes: ['secondary:m-zu'],
+      removed: [],
+    });
+    expect(summary(decide(['m-en'], ['nope', 'm-pilot']))).toBe('unknown');
   });
 });

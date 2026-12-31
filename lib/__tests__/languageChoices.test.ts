@@ -2,6 +2,7 @@ import {
   MAX_CHOSEN_LANGUAGES,
   choicesFromSlots,
   planLanguageSave,
+  runSlotChanges,
   sameSelection,
   toggleLanguageChoice,
   type LanguageChoice,
@@ -117,5 +118,30 @@ describe('saving the ticked languages', () => {
 
   test('an empty list changes nothing (at least one language stays)', () => {
     expect(planLanguageSave(slots('zu', null, null), []).changes).toEqual([]);
+  });
+});
+
+describe('runSlotChanges', () => {
+  const changes = [
+    { kind: 'secondary' as const, selection: sel('zu') },
+    { kind: 'tertiary' as const, selection: null },
+  ];
+
+  test('runs in order, numbers only the downloads and clears the step', async () => {
+    const log: string[] = [];
+    await runSlotChanges(
+      changes,
+      async (kind, selection) => void log.push(`${kind}:${selection?.manifestId ?? '-'}`),
+      (step) => log.push(step ? `${step.index}/${step.total} ${step.name}` : 'no step'),
+    );
+    expect(log).toEqual(['1/1 zu', 'secondary:zu', 'no step', 'tertiary:-', 'no step']);
+  });
+
+  test('stops at the first failure and clears the step', async () => {
+    const showStep = jest.fn();
+    const replace = jest.fn().mockRejectedValue(new Error('no internet'));
+    await expect(runSlotChanges(changes, replace, showStep)).rejects.toThrow('no internet');
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(showStep).toHaveBeenLastCalledWith(null);
   });
 });

@@ -20,7 +20,7 @@ const PACKAGE = 'org.curiouslearning.parent';
 function openPage(search: string, hash: string, userAgent = 'Mozilla/5.0 (Linux; Android 16)') {
   const script = /<script>([\s\S]*?)<\/script>/.exec(read('docs', 'coach-link-site', 'coach.html'))![1];
   const elements: Record<string, { className: string; href: string }> = {};
-  for (const id of ['android', 'other', 'open', 'store']) {
+  for (const id of ['android', 'other', 'open', 'store', 'coach-intro', 'coach-help', 'language-intro']) {
     elements[id] = { className: 'hidden', href: '#' };
   }
   runInNewContext(script, {
@@ -91,6 +91,26 @@ describe('coach link host files', () => {
     const manifests = new URL(link).searchParams.get('manifests');
     expect(parseDeepLinkManifestIds({ manifests })).toEqual(['id-1', 'id-2', 'id-3']);
     expect(parseCoachLink(link)).toBeNull();
+  });
+
+  it.each([1, 2, 3])('the Play Store referrer carries %i language(s) (issue #89)', (count) => {
+    const ids = ['id-1', 'id-2', 'id-3'].slice(0, count);
+    const page = openPage(`?manifests=${ids.join(',')}`, '');
+    const params = parseReferrerParams(new URL(page.store.href).searchParams.get('referrer')!);
+    expect(parseDeepLinkManifestIds(params)).toEqual(ids);
+    expect(coachLinkFromParams(params)).toBeNull();
+    expect(params.utm_medium).toBe('language_link');
+    expect(page['language-intro'].className).toBe('');
+    expect(page['coach-intro'].className).toBe('hidden');
+  });
+
+  it('a coach link with languages carries both to the Play Store', () => {
+    const page = openPage('?c=ng-0417&manifests=id-1%2Cid-2', '#n=Amina&p=%2B2348012345678');
+    const params = parseReferrerParams(new URL(page.store.href).searchParams.get('referrer')!);
+    expect(parseDeepLinkManifestIds(params)).toEqual(['id-1', 'id-2']);
+    expect(coachLinkFromParams(params)?.coach.id).toBe('ng-0417');
+    expect(params.utm_medium).toBe('coach_link');
+    expect(page['coach-intro'].className).toBe('');
   });
 
   it('the page offers no app link on another kind of phone', () => {
